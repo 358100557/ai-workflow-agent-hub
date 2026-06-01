@@ -1,7 +1,7 @@
 {
   "version": "Hermes V2.1",
   "title": "Failure Review + Human Recovery",
-  "status": "phase_4_completed",
+  "status": "phase_5_completed",
   "phases": [
     {
       "phase": 1,
@@ -49,6 +49,25 @@
         "Support failure review sorting and filtering",
         "Add Phase 4 verification"
       ]
+    },
+    {
+      "phase": 5,
+      "name": "Human review action loop",
+      "status": "completed",
+      "scope": [
+        "Add human_decision_log to TaskContext",
+        "Add proposed replan_candidates placeholders",
+        "Add store method for manual failure review actions",
+        "Add Console API action endpoint",
+        "Add Console action controls for failure reviews",
+        "Add Phase 5 verification"
+      ]
+    },
+    {
+      "phase": 6,
+      "name": "Retry/replan execution from human decisions",
+      "status": "pending",
+      "scope": []
     }
   ]
 }

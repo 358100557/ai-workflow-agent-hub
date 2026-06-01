@@ -9,12 +9,28 @@ from pydantic import BaseModel, Field
 from hermes.schemas.task_request import now_iso, sanitize_for_storage
 
 
-FAILURE_REVIEW_STATUSES = {"created", "pending", "waiting_review", "in_review", "resolved", "rejected", "cancelled"}
+FAILURE_REVIEW_STATUSES = {
+    "created",
+    "pending",
+    "waiting_review",
+    "in_review",
+    "resolved",
+    "ignored",
+    "retry_requested",
+    "replan_requested",
+    "stopped",
+    "rejected",
+    "cancelled",
+}
 FAILURE_REVIEW_DECISIONS = {
     "pending",
     "need_human_review",
     "retryable",
     "ignored",
+    "resolved",
+    "retry_requested",
+    "replan_requested",
+    "stopped",
     "manual_review",
     "ask_user_for_input",
     "retry_later",

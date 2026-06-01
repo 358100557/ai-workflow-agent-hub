@@ -48,6 +48,8 @@ class TaskContext(BaseModel):
     error_events: list[dict[str, Any]] = Field(default_factory=list)
     retry_attempts: list[dict[str, Any]] = Field(default_factory=list)
     failure_reviews: list[dict[str, Any]] = Field(default_factory=list)
+    human_decision_log: list[dict[str, Any]] = Field(default_factory=list)
+    replan_candidates: list[dict[str, Any]] = Field(default_factory=list)
     error_reason: str | None = None
     error_detail: dict[str, Any] | None = None
     related_files: list[str] = Field(default_factory=list)

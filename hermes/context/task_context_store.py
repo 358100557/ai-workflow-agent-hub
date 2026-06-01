@@ -14,6 +14,10 @@ from hermes.schemas.task_request import StandardTaskRequest, now_iso, sanitize_f
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+HUMAN_REVIEW_ACTIONS = {"ignore", "mark_resolved", "request_retry", "request_replan", "stop"}
+HANDLED_REVIEW_STATUSES = {"ignored", "resolved", "retry_requested", "replan_requested", "stopped", "cancelled"}
+WAITING_REVIEW_STATUSES = {"waiting_review", "in_review", "pending"}
+WAITING_REVIEW_DECISIONS = {"need_human_review"}
 
 
 def _warn(message: str) -> None:
@@ -255,6 +259,173 @@ class TaskContextStore:
         context.updated_at = now_iso()
         self.save_context(context)
         return context
+
+    def append_human_decision_log(self, task_id: str | Path, decision_log: dict[str, Any]) -> TaskContext:
+        context = self.load_context(task_id)
+        context.human_decision_log.append(sanitize_for_storage(dict(decision_log or {})))
+        context.updated_at = now_iso()
+        self.save_context(context)
+        return context
+
+    def append_replan_candidate(self, task_id: str | Path, candidate: dict[str, Any]) -> TaskContext:
+        context = self.load_context(task_id)
+        context.replan_candidates.append(sanitize_for_storage(dict(candidate or {})))
+        context.updated_at = now_iso()
+        self.save_context(context)
+        return context
+
+    def apply_human_review_action(
+        self,
+        task_id: str | Path,
+        review_id: str,
+        action: str,
+        *,
+        reason: str = "",
+        operator: str = "local_user",
+        metadata: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        context = self.load_context(task_id)
+        action_value = str(action or "").strip().lower()
+        if action_value not in HUMAN_REVIEW_ACTIONS:
+            raise ValueError(f"unsupported human review action: {action}")
+
+        review = self._find_failure_review(context, review_id)
+        if review is None:
+            raise ValueError(f"failure review not found: {review_id}")
+        if self._review_already_handled(review):
+            raise ValueError(f"failure review already handled: {review_id}")
+
+        now = now_iso()
+        review_snapshot = sanitize_for_storage(dict(review))
+        decision_id = f"decision_{now.replace(':', '').replace('-', '').replace('+', '_')}_{uuid.uuid4().hex[:6]}"
+        status, decision, candidate_type = self._human_action_update(action_value)
+        log_entry = {
+            "decision_id": decision_id,
+            "review_id": str(review.get("review_id") or review_id),
+            "task_id": str(context.task_id),
+            "trace_id": str(review.get("trace_id") or context.trace_id or ""),
+            "plan_id": str(review.get("plan_id") or ""),
+            "step_id": str(review.get("step_id") or ""),
+            "action": action_value,
+            "reason": str(reason or ""),
+            "operator": str(operator or "local_user"),
+            "created_at": now,
+            "metadata": sanitize_for_storage(
+                {
+                    "review_snapshot": review_snapshot,
+                    "context_status_before": context.status,
+                    "context_summary": {
+                        "task_type": context.task_type,
+                        "current_step": context.current_step,
+                        "failure_reviews": len(context.failure_reviews),
+                    },
+                    **(metadata or {}),
+                }
+            ),
+        }
+
+        review["status"] = status
+        review["decision"] = decision
+        review["updated_at"] = now
+        review_metadata = review.get("metadata") if isinstance(review.get("metadata"), dict) else {}
+        review["metadata"] = sanitize_for_storage(
+            {
+                **review_metadata,
+                "human_action": action_value,
+                "human_decision_id": decision_id,
+                "human_reason": str(reason or ""),
+                "operator": str(operator or "local_user"),
+            }
+        )
+        context.human_decision_log.append(sanitize_for_storage(log_entry))
+
+        candidate = None
+        if candidate_type:
+            candidate = self._build_replan_candidate(context, review, log_entry, candidate_type, action_value)
+            context.replan_candidates.append(candidate)
+
+        if action_value == "stop":
+            context.status = "cancelled"
+            context.current_step = None
+        elif self._has_open_waiting_reviews(context):
+            context.status = "waiting_review"
+        elif context.status == "waiting_review":
+            context.status = "created"
+        context.updated_at = now
+        self.save_context(context)
+        return {
+            "context": context,
+            "updated_review": sanitize_for_storage(dict(review)),
+            "human_decision_log_entry": log_entry,
+            "replan_candidate": candidate,
+        }
+
+    def _find_failure_review(self, context: TaskContext, review_id: str) -> dict[str, Any] | None:
+        review_id_text = str(review_id or "").strip()
+        for item in context.failure_reviews:
+            if isinstance(item, dict) and str(item.get("review_id") or "") == review_id_text:
+                return item
+        return None
+
+    def _review_already_handled(self, review: dict[str, Any]) -> bool:
+        return str(review.get("status") or "") in HANDLED_REVIEW_STATUSES or str(review.get("decision") or "") in HANDLED_REVIEW_STATUSES
+
+    def _has_open_waiting_reviews(self, context: TaskContext) -> bool:
+        for item in context.failure_reviews:
+            if not isinstance(item, dict):
+                continue
+            if self._review_already_handled(item):
+                continue
+            status = str(item.get("status") or "")
+            decision = str(item.get("decision") or "")
+            if status in WAITING_REVIEW_STATUSES or decision in WAITING_REVIEW_DECISIONS:
+                return True
+        return False
+
+    def _human_action_update(self, action: str) -> tuple[str, str, str | None]:
+        if action == "ignore":
+            return "ignored", "ignored", "ignore_failure"
+        if action == "mark_resolved":
+            return "resolved", "resolved", None
+        if action == "request_retry":
+            return "retry_requested", "retry_requested", "retry_step"
+        if action == "request_replan":
+            return "replan_requested", "replan_requested", "replan_step"
+        if action == "stop":
+            return "stopped", "stopped", "stop_task"
+        raise ValueError(f"unsupported human review action: {action}")
+
+    def _build_replan_candidate(
+        self,
+        context: TaskContext,
+        review: dict[str, Any],
+        decision_log: dict[str, Any],
+        candidate_type: str,
+        action: str,
+    ) -> dict[str, Any]:
+        now = now_iso()
+        return sanitize_for_storage(
+            {
+                "candidate_id": f"candidate_{now.replace(':', '').replace('-', '').replace('+', '_')}_{uuid.uuid4().hex[:6]}",
+                "source_review_id": str(review.get("review_id") or ""),
+                "source_decision_id": str(decision_log.get("decision_id") or ""),
+                "task_id": str(context.task_id),
+                "plan_id": str(review.get("plan_id") or ""),
+                "step_id": str(review.get("step_id") or ""),
+                "type": candidate_type,
+                "status": "proposed",
+                "summary": f"Human action requested {action}; no execution performed in Phase 5.",
+                "created_at": now,
+                "metadata": {
+                    "action": action,
+                    "decision_id": str(decision_log.get("decision_id") or ""),
+                    "review_status": str(review.get("status") or ""),
+                    "review_decision": str(review.get("decision") or ""),
+                    "phase": "v2.1_phase5",
+                    "execution_performed": False,
+                },
+            }
+        )
 
     def write_classified_error(self, task_id: str | Path, error_event: ErrorEvent | dict[str, Any]) -> TaskContext:
         context = self.load_context(task_id)

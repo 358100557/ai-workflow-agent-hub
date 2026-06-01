@@ -26,6 +26,7 @@ const providerCapabilities = document.getElementById("providerCapabilities");
 
 let currentTasks = [];
 let currentWorkflows = [];
+let selectedTaskId = "";
 let selectedWorkflowId = "";
 let selectedWorkflowDetail = null;
 let videoProviderCapabilities = {};
@@ -113,6 +114,11 @@ function reviewNeedsHuman(review) {
   return normalized(review.status) === "waiting_review" || normalized(review.decision) === "need_human_review";
 }
 
+function reviewAlreadyHandled(review) {
+  return ["ignored", "resolved", "retry_requested", "replan_requested", "stopped", "cancelled"].includes(normalized(review.status))
+    || ["ignored", "resolved", "retry_requested", "replan_requested", "stopped", "cancelled"].includes(normalized(review.decision));
+}
+
 function reviewField(review, field) {
   return String(review[field] || "");
 }
@@ -184,6 +190,30 @@ function appendReviewField(container, label, value, className = "failure-review-
   container.appendChild(item);
 }
 
+function reviewActionButtons(review) {
+  const actions = document.createElement("div");
+  actions.className = "failure-review-actions";
+  if (reviewAlreadyHandled(review)) {
+    actions.appendChild(makeStatusLabel("Handled"));
+    return actions;
+  }
+  if (!reviewNeedsHuman(review)) {
+    actions.appendChild(makeStatusLabel("Read Only"));
+    return actions;
+  }
+  const actionItems = [
+    ["Ignore", "ignore"],
+    ["Resolve", "mark_resolved"],
+    ["Request Retry", "request_retry"],
+    ["Request Replan", "request_replan"],
+    ["Stop", "stop"],
+  ];
+  for (const [label, action] of actionItems) {
+    actions.appendChild(makeButton(label, () => submitFailureReviewAction(review, action), false, action === "stop" ? "" : "secondary"));
+  }
+  return actions;
+}
+
 function renderFailureReviews() {
   if (!failureReviewPanel) return;
   failureReviewPanel.innerHTML = "";
@@ -231,9 +261,43 @@ function renderFailureReviews() {
     appendReviewField(meta, "updated_at", review.updated_at);
 
     row.appendChild(meta);
+    row.appendChild(reviewActionButtons(review));
     failureReviewPanel.appendChild(row);
   }
 }
+
+async function submitFailureReviewAction(review, action) {
+  const taskId = review.task_id || selectedTaskId || selectedWorkflowId;
+  if (!taskId || !review.review_id) {
+    renderError(fileResult, "Missing task_id or review_id for failure review action.");
+    return;
+  }
+  const reason = window.prompt(`Reason for ${action}`, "") || "";
+  try {
+    const data = await requestJson(`${API_BASE}/api/failure-reviews/action`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        task_id: taskId,
+        review_id: review.review_id,
+        action,
+        reason,
+        operator: "local_user",
+        metadata: { source: "hermes_console" },
+      }),
+    });
+    renderJson(fileResult, data);
+    if (selectedWorkflowId) {
+      await loadWorkflowDetail(selectedWorkflowId);
+    } else if (selectedTaskId) {
+      await loadTaskDetail(selectedTaskId);
+    }
+    await refreshAll();
+  } catch (error) {
+    renderError(fileResult, error);
+  }
+}
+
 
 function makeButton(text, handler, disabled = false, variant = "") {
   const button = document.createElement("button");
@@ -708,6 +772,7 @@ async function retryTask(taskId) {
 }
 
 function renderTaskDetail(task) {
+  selectedTaskId = task.task_id || "";
   selectedWorkflowId = "";
   selectedWorkflowDetail = null;
   workflowSummary.textContent = "Select a workflow to inspect.";
@@ -755,6 +820,8 @@ function renderTaskDetail(task) {
     `latest_retry_status: ${retries.latest_status || ""}`,
     `failure_reviews: ${failureReviews.total || 0}`,
     `waiting_failure_reviews: ${failureReviews.waiting_review || 0}`,
+    `human_decision_log: ${failureReviews.human_decisions || 0}`,
+    `replan_candidates: ${failureReviews.replan_candidates || 0}`,
     `latest_failure_review_status: ${failureReviews.latest_status || ""}`,
     `latest_failure_review_decision: ${failureReviews.latest_decision || ""}`,
     `latest_failure_review_error_type: ${failureReviews.latest_error_type || ""}`,
@@ -816,6 +883,7 @@ async function loadTaskDetail(taskId) {
 }
 
 function renderWorkflowSummary(workflow) {
+  selectedTaskId = "";
   setFailureReviews(workflow.failure_reviews || [], workflow.status || "");
   const health = workflow.health_summary || {};
   const latestHealth = workflow.latest_health_check || {};
@@ -857,6 +925,8 @@ function renderWorkflowSummary(workflow) {
     `latest_retry_status: ${retries.latest_status || ""}`,
     `failure_reviews: ${failureReviews.total || 0}`,
     `waiting_failure_reviews: ${failureReviews.waiting_review || 0}`,
+    `human_decision_log: ${failureReviews.human_decisions || 0}`,
+    `replan_candidates: ${failureReviews.replan_candidates || 0}`,
     `latest_failure_review_status: ${failureReviews.latest_status || ""}`,
     `latest_failure_review_decision: ${failureReviews.latest_decision || ""}`,
     `latest_failure_review_error_type: ${failureReviews.latest_error_type || ""}`,

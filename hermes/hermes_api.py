@@ -111,6 +111,15 @@ class ReviewRequest(BaseModel):
     extra: dict[str, Any] = Field(default_factory=dict)
 
 
+class FailureReviewActionRequest(BaseModel):
+    task_id: str
+    review_id: str
+    action: str
+    reason: str = ""
+    operator: str = "local_user"
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
 def _relative_path(path: Path) -> str:
     try:
         return str(path.relative_to(PROJECT_ROOT))
@@ -260,6 +269,8 @@ def _error_retry_detail(context: dict[str, Any]) -> dict[str, Any]:
 def _failure_review_detail(context: dict[str, Any]) -> dict[str, Any]:
     raw_reviews = context.get("failure_reviews") if isinstance(context.get("failure_reviews"), list) else []
     reviews = [item for item in raw_reviews if isinstance(item, dict)]
+    decision_log = context.get("human_decision_log") if isinstance(context.get("human_decision_log"), list) else []
+    candidates = context.get("replan_candidates") if isinstance(context.get("replan_candidates"), list) else []
     waiting_reviews = [
         item
         for item in reviews
@@ -274,8 +285,12 @@ def _failure_review_detail(context: dict[str, Any]) -> dict[str, Any]:
             "latest_status": str(latest.get("status") or ""),
             "latest_decision": str(latest.get("decision") or ""),
             "latest_error_type": str(latest.get("error_type") or ""),
+            "human_decisions": len([item for item in decision_log if isinstance(item, dict)]),
+            "replan_candidates": len([item for item in candidates if isinstance(item, dict)]),
         },
         "failure_reviews": reviews,
+        "human_decision_log": [item for item in decision_log if isinstance(item, dict)],
+        "replan_candidates": [item for item in candidates if isinstance(item, dict)],
     }
 
 
@@ -1110,6 +1125,43 @@ def list_tasks() -> dict[str, Any]:
 @app.get("/tasks/{task_id}")
 def get_task(task_id: str) -> dict[str, Any]:
     return {"ok": True, "task": _task_detail(task_id)}
+
+
+@app.post("/api/failure-reviews/action")
+@app.post("/failure-reviews/action")
+def apply_failure_review_action(request: FailureReviewActionRequest) -> dict[str, Any]:
+    task_id = str(request.task_id or "").strip()
+    review_id = str(request.review_id or "").strip()
+    if not task_id:
+        raise HTTPException(status_code=400, detail="task_id is required")
+    if not review_id:
+        raise HTTPException(status_code=400, detail="review_id is required")
+    try:
+        result = TaskContextStore(PROJECT_ROOT).apply_human_review_action(
+            task_id,
+            review_id,
+            request.action,
+            reason=request.reason,
+            operator=request.operator or "local_user",
+            metadata=request.metadata,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409 if "already handled" in str(exc) else 400, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    context = result["context"]
+    return {
+        "ok": True,
+        "task_id": context.task_id,
+        "review_id": review_id,
+        "action": request.action,
+        "updated_review": result["updated_review"],
+        "context_status": context.status,
+        "human_decision_log_entry": result["human_decision_log_entry"],
+        "replan_candidate": result["replan_candidate"],
+        "retry_executed": False,
+        "replan_executed": False,
+    }
 
 
 @app.get("/api/providers/video")

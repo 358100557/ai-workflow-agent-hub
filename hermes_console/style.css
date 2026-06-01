@@ -294,6 +294,13 @@ textarea {
   align-items: center;
 }
 
+.failure-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
 .failure-review-field {
   overflow-wrap: anywhere;
   color: var(--muted);
