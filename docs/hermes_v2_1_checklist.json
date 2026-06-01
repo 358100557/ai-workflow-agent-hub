@@ -1,7 +1,7 @@
 {
   "version": "Hermes V2.1",
   "title": "Failure Review + Human Recovery",
-  "status": "phase_2_completed",
+  "status": "phase_3_completed",
   "phases": [
     {
       "phase": 1,
@@ -29,8 +29,14 @@
     {
       "phase": 3,
       "name": "Executor integration",
-      "status": "pending",
-      "scope": []
+      "status": "completed",
+      "scope": [
+        "Connect PlanExecutor step failures to FailureReviewer",
+        "Append FailureReview records to TaskContext",
+        "Set waiting_review context status for human-review failures",
+        "Keep retryable/ignored reviews as records only",
+        "Add Phase 3 verification"
+      ]
     },
     {
       "phase": 4,

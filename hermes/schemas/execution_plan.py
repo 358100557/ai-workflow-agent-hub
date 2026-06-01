@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from hermes.schemas.task_request import now_iso, sanitize_for_storage
 
 
-PLAN_STATUSES = {"planned", "executing", "done", "failed", "waiting_approval", "partial"}
+PLAN_STATUSES = {"planned", "executing", "done", "failed", "waiting_approval", "waiting_review", "partial"}
 STEP_STATUSES = {"planned", "running", "done", "failed", "skipped", "waiting_approval"}
 PLANNER_VERSION = "hermes_v1.7_planner"
 

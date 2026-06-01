@@ -110,12 +110,12 @@ def verify_context_store_failure_review_methods() -> None:
         error_type="provider_server_error",
         reason="failure requires human review before continuing",
     )
+    updated = store.append_failure_review(task_dir, waiting_review)
+    require(len(updated.failure_reviews) == 2, "append_failure_review should append waiting review")
     updated = store.write_waiting_review(task_dir, waiting_review)
     require(updated.status == "waiting_review", "write_waiting_review should set context.status=waiting_review")
-    require(len(updated.failure_reviews) == 2, "write_waiting_review should append review")
-    require(updated.failure_reviews[-1]["status"] == "waiting_review", "waiting review item should be marked waiting_review")
-    require(updated.error_reason and "human review" in updated.error_reason, "write_waiting_review should set error_reason")
-    require(updated.error_detail["review_id"] == waiting_review.review_id, "write_waiting_review should set error_detail")
+    require(len(updated.failure_reviews) == 2, "write_waiting_review should not append or clear reviews")
+    require(updated.failure_reviews[-1]["review_id"] == waiting_review.review_id, "waiting review item should be preserved")
 
 
 def verify_checklist_phase1() -> None:

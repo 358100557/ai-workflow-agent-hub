@@ -102,11 +102,12 @@ def verify_waiting_review_write() -> None:
     require(review["status"] == "waiting_review", "provider_error should wait for review")
     require(review["decision"] == "need_human_review", "provider_error should need human review")
 
+    updated = store.append_failure_review(task_dir, review)
+    require(len(updated.failure_reviews) == 1, "append_failure_review should append waiting review")
     updated = store.write_waiting_review(task_dir, review)
     require(updated.status == "waiting_review", "write_waiting_review should set context.status")
-    require(len(updated.failure_reviews) == 1, "write_waiting_review should append review")
+    require(len(updated.failure_reviews) == 1, "write_waiting_review should not append or clear reviews")
     require(updated.failure_reviews[-1]["review_id"] == review["review_id"], "waiting review id mismatch")
-    require(updated.error_detail["review_id"] == review["review_id"], "error_detail should point to waiting review")
 
 
 def verify_old_context_compatibility() -> None:
@@ -129,10 +130,10 @@ def verify_checklist_phase2() -> None:
     payload = json.loads(checklist_path.read_text(encoding="utf-8"))
     phase1 = next(item for item in payload["phases"] if item["phase"] == 1)
     phase2 = next(item for item in payload["phases"] if item["phase"] == 2)
-    later_phases = [item for item in payload["phases"] if item["phase"] > 2]
+    later_phases = [item for item in payload["phases"] if item["phase"] > 3]
     require(phase1["status"] == "completed", "Phase 1 should remain completed")
     require(phase2["status"] == "completed", "Phase 2 should be completed")
-    require(all(item["status"] == "pending" for item in later_phases), "later phases should remain pending")
+    require(all(item["status"] == "pending" for item in later_phases), "phases after Phase 3 should remain pending")
 
 
 def main() -> int:

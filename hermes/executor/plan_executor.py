@@ -10,6 +10,7 @@ from hermes.context.task_context_store import TaskContextStore, safe_context_cal
 from hermes.errors.error_classifier import ErrorClassifier
 from hermes.errors.retry_policy import RetryPolicy
 from hermes.executors import dry_run_executor, image_generation_executor
+from hermes.failure_reviewer import FailureReviewer
 from hermes.health.health_checker import HealthChecker
 from hermes.observability.trace_writer import safe_write_trace_event
 from hermes.schemas.error_event import ErrorEvent
@@ -30,11 +31,13 @@ class PlanExecutor:
         health_checker: HealthChecker | None = None,
         error_classifier: ErrorClassifier | None = None,
         retry_policy: RetryPolicy | None = None,
+        failure_reviewer: FailureReviewer | None = None,
     ) -> None:
         self.store = store or TaskContextStore(PROJECT_ROOT)
         self.health_checker = health_checker or HealthChecker()
         self.error_classifier = error_classifier or ErrorClassifier()
         self.retry_policy = retry_policy or RetryPolicy()
+        self.failure_reviewer = failure_reviewer or FailureReviewer()
 
     def execute_plan(
         self,
@@ -61,6 +64,7 @@ class PlanExecutor:
         failed = False
         partial = False
         waiting_approval = False
+        waiting_review = False
         for step in execution_plan.steps:
             started = time.perf_counter()
             gate = self._control_gate(execution_plan, step, resolved_task_dir, started_at=started)
@@ -223,6 +227,21 @@ class PlanExecutor:
                                 )
                                 continue
                             result = retry_result["result"]
+                            review = self._record_step_failure_review(
+                                execution_plan,
+                                step,
+                                resolved_task_dir,
+                                error=str(result.get("error_reason") or adapter_error.message),
+                                error_type=str(result.get("error_type") or adapter_error.error_type),
+                                metadata={
+                                    "stage": "adapter_execution",
+                                    "source": "adapter_result_retry_failed",
+                                    "adapter_result": result,
+                                    "error_event": adapter_error.to_dict(),
+                                    "retry_decision": decision,
+                                },
+                            )
+                            waiting_review = waiting_review or self._requires_waiting_review(review)
                             step_results.append(result)
                             self._write_failed_step(
                                 execution_plan,
@@ -238,6 +257,21 @@ class PlanExecutor:
                         step.status = "failed"
                         result["status"] = "failed"
                         result["error_reason"] = adapter_error.message
+                        review = self._record_step_failure_review(
+                            execution_plan,
+                            step,
+                            resolved_task_dir,
+                            error=str(result.get("error") or result.get("error_reason") or adapter_error.message),
+                            error_type=str(result.get("error_type") or adapter_error.error_type),
+                            metadata={
+                                "stage": "adapter_execution",
+                                "source": "adapter_result",
+                                "adapter_result": result,
+                                "error_event": adapter_error.to_dict(),
+                                "retry_decision": decision,
+                            },
+                        )
+                        waiting_review = waiting_review or self._requires_waiting_review(review)
                         step_results.append(result)
                         safe_context_call(
                             "append failed adapter-result step",
@@ -310,10 +344,11 @@ class PlanExecutor:
                     continue
                 failed = bool(handled.get("failed", True))
                 partial = partial or bool(handled.get("partial", False))
+                waiting_review = waiting_review or bool(handled.get("waiting_review", False))
                 break
 
-        execution_plan.status = "failed" if failed else "waiting_approval" if waiting_approval else "done"
-        final_status = "failed" if failed else "waiting_approval" if waiting_approval else "partial" if partial else "done"
+        execution_plan.status = "waiting_review" if waiting_review else "failed" if failed else "waiting_approval" if waiting_approval else "done"
+        final_status = "waiting_review" if waiting_review else "failed" if failed else "waiting_approval" if waiting_approval else "partial" if partial else "done"
         execution_result = {
             "task_id": execution_plan.task_id,
             "plan_id": execution_plan.plan_id,
@@ -402,8 +437,22 @@ class PlanExecutor:
                 )
                 return {"done": True, "failed": False, "result": result}
             result = retry_result["result"]
+            review = self._record_step_failure_review(
+                plan,
+                step,
+                task_dir,
+                error=str(result.get("error_reason") or error_event.message),
+                error_type=str(result.get("error_type") or error_event.error_type),
+                metadata={
+                    "stage": error_event.stage,
+                    "source": "exception_retry_failed",
+                    "error_event": error_event.to_dict(),
+                    "retry_decision": decision,
+                    "retry_result": result,
+                },
+            )
             self._write_failed_step(plan, step, task_dir, str(result.get("error_reason") or error_event.message), started_at, error_type=str(result.get("error_type") or error_event.error_type))
-            return {"done": False, "failed": True, "result": result}
+            return {"done": False, "failed": True, "waiting_review": self._requires_waiting_review(review), "result": result}
 
         step.status = "failed"
         reason = error_event.message or str(exc)
@@ -415,11 +464,26 @@ class PlanExecutor:
                 reason,
                 {"stage": error_event.stage, "error_event": error_event.to_dict(), "retry_decision": decision},
             )
+        review = self._record_step_failure_review(
+            plan,
+            step,
+            task_dir,
+            error=reason,
+            error_type=error_event.error_type,
+            metadata={
+                "stage": error_event.stage,
+                "source": "exception",
+                "exception_type": exc.__class__.__name__,
+                "error_event": error_event.to_dict(),
+                "retry_decision": decision,
+            },
+        )
         self._write_failed_step(plan, step, task_dir, reason, started_at, error_type=error_event.error_type)
         return {
             "done": False,
             "failed": bool(error_event.affects_task_status),
             "partial": not bool(error_event.affects_task_status),
+            "waiting_review": self._requires_waiting_review(review),
             "result": self._step_failure_result(plan, step, error_event, retry_decision=decision),
         }
 
@@ -601,6 +665,67 @@ class PlanExecutor:
             error_reason=error_event.message,
             metadata=payload,
         )
+
+    def _record_step_failure_review(
+        self,
+        plan: ExecutionPlan,
+        step: ExecutionStep,
+        task_dir: Path,
+        *,
+        error: Any,
+        error_type: str | None,
+        metadata: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        review_error_type = self._failure_review_error_type(error_type, error=error)
+        review = self.failure_reviewer.review_failure(
+            task_id=plan.task_id,
+            trace_id=plan.trace_id,
+            plan_id=plan.plan_id,
+            step_id=step.step_id,
+            error=error,
+            error_type=review_error_type,
+            metadata={
+                "executor": "plan_executor",
+                "step_name": step.step_name,
+                "step_type": step.step_type,
+                "adapter": step.adapter,
+                "provider": step.provider,
+                "raw_error_type": str(error_type or ""),
+                **(metadata or {}),
+            },
+        )
+        safe_context_call("append failure review", self.store.append_failure_review, task_dir, review)
+        if self._requires_waiting_review(review):
+            safe_context_call("write waiting review", self.store.write_waiting_review, task_dir, review)
+        return review
+
+    def _failure_review_error_type(self, error_type: str | None, *, error: Any = None) -> str:
+        value = str(error_type or "").strip().lower()
+        text = f"{value} {error}".lower()
+        if value in {"provider_error", "api_error", "model_error", "validation_error", "schema_error", "user_cancelled", "cancelled", "timeout", "rate_limit", "network_error"}:
+            return value
+        if "cancel" in text:
+            return "user_cancelled"
+        if "timeout" in text or "timed out" in text:
+            return "timeout"
+        if "rate_limit" in text or "rate limit" in text or "too many requests" in text or "429" in text:
+            return "rate_limit"
+        if "network" in text or "socket" in text or "connection" in text:
+            return "network_error"
+        if "model" in value:
+            return "model_error"
+        if "api" in value:
+            return "api_error"
+        if "provider" in value or value == "adapter_execution_error":
+            return "provider_error"
+        if any(item in value for item in ("validation", "schema", "invalid", "missing_output", "input_file")):
+            return "validation_error"
+        return "unknown_error"
+
+    def _requires_waiting_review(self, review: dict[str, Any] | None) -> bool:
+        if not isinstance(review, dict):
+            return False
+        return review.get("status") == "waiting_review" or review.get("decision") == "need_human_review"
 
     def _write_failed_step(
         self,

@@ -251,16 +251,7 @@ class TaskContextStore:
 
     def write_waiting_review(self, task_id: str | Path, failure_review: FailureReview | dict[str, Any]) -> TaskContext:
         context = self.load_context(task_id)
-        payload = failure_review.to_dict() if isinstance(failure_review, FailureReview) else sanitize_for_storage(dict(failure_review))
-        payload["status"] = str(payload.get("status") or "waiting_review")
-        if payload["status"] == "pending":
-            payload["status"] = "waiting_review"
-        payload["updated_at"] = now_iso()
-        context.failure_reviews.append(payload)
         context.status = "waiting_review"
-        context.error_reason = str(payload.get("reason") or payload.get("summary") or context.error_reason or "waiting failure review")
-        context.error_detail = sanitize_for_storage(payload)
-        context.current_step = None
         context.updated_at = now_iso()
         self.save_context(context)
         return context
