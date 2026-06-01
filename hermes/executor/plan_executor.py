@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from hermes.control.execution_scope import create_control_event
 from hermes.context.task_context_store import TaskContextStore, safe_context_call
 from hermes.executors import dry_run_executor, image_generation_executor
 from hermes.health.health_checker import HealthChecker
@@ -46,8 +47,23 @@ class PlanExecutor:
         health_results: list[dict[str, Any]] = []
         failed = False
         partial = False
+        waiting_approval = False
         for step in execution_plan.steps:
             started = time.perf_counter()
+            gate = self._control_gate(execution_plan, step, resolved_task_dir, started_at=started)
+            if gate is not None:
+                result, should_stop = gate
+                step_results.append(result)
+                if result.get("status") == "skipped":
+                    partial = True
+                if result.get("status") == "waiting_approval":
+                    waiting_approval = True
+                save_execution_plan(execution_plan, resolved_task_dir)
+                self.store.write_execution_plan(resolved_task_dir, execution_plan.to_dict())
+                if should_stop:
+                    break
+                continue
+
             self.store.update_current_step(resolved_task_dir, step.step_name)
             step.status = "running"
             save_execution_plan(execution_plan, resolved_task_dir)
@@ -193,8 +209,8 @@ class PlanExecutor:
                 )
                 break
 
-        execution_plan.status = "failed" if failed else "done"
-        final_status = "failed" if failed else "partial" if partial else "done"
+        execution_plan.status = "failed" if failed else "waiting_approval" if waiting_approval else "done"
+        final_status = "failed" if failed else "waiting_approval" if waiting_approval else "partial" if partial else "done"
         execution_result = {
             "task_id": execution_plan.task_id,
             "plan_id": execution_plan.plan_id,
@@ -203,6 +219,7 @@ class PlanExecutor:
             "dry_run": effective_dry_run,
             "steps": step_results,
             "health_checks": self._health_summary(health_results),
+            "control": self._control_summary(execution_plan),
             "created_at": now_iso(),
         }
         result_path = resolved_task_dir / "execution_result.json"
@@ -214,6 +231,192 @@ class PlanExecutor:
         self.store.write_execution_plan(resolved_task_dir, execution_plan.to_dict())
         save_execution_plan(execution_plan, resolved_task_dir)
         return execution_result
+
+    def _control_gate(
+        self,
+        plan: ExecutionPlan,
+        step: ExecutionStep,
+        task_dir: Path,
+        *,
+        started_at: float,
+    ) -> tuple[dict[str, Any], bool] | None:
+        if not bool(step.enabled):
+            step.status = "skipped"
+            reason = step.skip_reason or "disabled_by_control"
+            result = self._control_step_result(plan, step, "skipped", reason)
+            safe_context_call(
+                "append skipped control step",
+                self.store.append_step,
+                task_dir,
+                {
+                    "step_id": step.step_id,
+                    "step_name": step.step_name,
+                    "step_type": step.step_type,
+                    "status": "skipped",
+                    "input_summary": step.step_type,
+                    "output_summary": reason,
+                    "skip_reason": reason,
+                    "control_reason": step.control_reason,
+                    "approval_status": step.approval_status,
+                },
+            )
+            self._record_control_event(plan, step, task_dir, event_type="step_skipped", reason=reason)
+            safe_write_trace_event(
+                trace_id=plan.trace_id,
+                task_id=plan.task_id,
+                stage="executor",
+                step_name="executor_step_skipped",
+                status="skipped",
+                duration_ms=int((time.perf_counter() - started_at) * 1000),
+                input_summary=step.step_name,
+                output_summary=reason,
+                metadata={
+                    "plan_id": plan.plan_id,
+                    "step_id": step.step_id,
+                    "step_type": step.step_type,
+                    "skip_reason": reason,
+                    "control_reason": step.control_reason,
+                },
+            )
+            return result, False
+
+        approval_status = self._effective_approval_status(plan, step)
+        if approval_status == "rejected":
+            step.status = "skipped"
+            step.skip_reason = step.skip_reason or "approval_rejected"
+            step.control_reason = step.control_reason or "approval rejected by user"
+            result = self._control_step_result(plan, step, "skipped", step.skip_reason)
+            safe_context_call(
+                "append rejected approval step",
+                self.store.append_step,
+                task_dir,
+                {
+                    "step_id": step.step_id,
+                    "step_name": step.step_name,
+                    "step_type": step.step_type,
+                    "status": "skipped",
+                    "input_summary": step.step_type,
+                    "output_summary": step.skip_reason,
+                    "skip_reason": step.skip_reason,
+                    "control_reason": step.control_reason,
+                    "approval_status": approval_status,
+                },
+            )
+            self._record_control_event(plan, step, task_dir, event_type="approval_rejected", reason=step.skip_reason)
+            safe_write_trace_event(
+                trace_id=plan.trace_id,
+                task_id=plan.task_id,
+                stage="executor",
+                step_name="executor_step_skipped",
+                status="skipped",
+                duration_ms=int((time.perf_counter() - started_at) * 1000),
+                input_summary=step.step_name,
+                output_summary=step.skip_reason,
+                metadata={"plan_id": plan.plan_id, "step_id": step.step_id, "approval_status": approval_status},
+            )
+            return result, False
+
+        needs_approval = bool(step.requires_approval)
+        if not bool(plan.auto_continue) and bool(step.is_critical) and approval_status != "approved":
+            needs_approval = True
+            step.requires_approval = True
+        if needs_approval and approval_status != "approved":
+            step.status = "waiting_approval"
+            step.approval_status = "pending" if approval_status == "not_required" else approval_status
+            step.control_reason = step.control_reason or "approval required before execution"
+            result = self._control_step_result(plan, step, "waiting_approval", "approval_pending")
+            safe_context_call("update waiting approval context", self.store.update_status, task_dir, "waiting_approval", step.step_name)
+            safe_context_call(
+                "append waiting approval step",
+                self.store.append_step,
+                task_dir,
+                {
+                    "step_id": step.step_id,
+                    "step_name": step.step_name,
+                    "step_type": step.step_type,
+                    "status": "waiting_approval",
+                    "input_summary": step.step_type,
+                    "output_summary": "approval pending",
+                    "control_reason": step.control_reason,
+                    "approval_status": step.approval_status,
+                },
+            )
+            self._record_control_event(plan, step, task_dir, event_type="approval_pending", reason="approval_pending")
+            safe_write_trace_event(
+                trace_id=plan.trace_id,
+                task_id=plan.task_id,
+                stage="executor",
+                step_name="executor_step_waiting_approval",
+                status="waiting_approval",
+                duration_ms=int((time.perf_counter() - started_at) * 1000),
+                input_summary=step.step_name,
+                output_summary="approval pending",
+                metadata={
+                    "plan_id": plan.plan_id,
+                    "step_id": step.step_id,
+                    "step_type": step.step_type,
+                    "auto_continue": plan.auto_continue,
+                    "approval_status": step.approval_status,
+                    "is_critical": step.is_critical,
+                },
+            )
+            return result, True
+
+        return None
+
+    def _control_step_result(self, plan: ExecutionPlan, step: ExecutionStep, status: str, reason: str) -> dict[str, Any]:
+        return {
+            "task_id": plan.task_id,
+            "plan_id": plan.plan_id,
+            "step_id": step.step_id,
+            "step_name": step.step_name,
+            "step_type": step.step_type,
+            "status": status,
+            "executor": "plan_executor",
+            "dry_run": plan.dry_run,
+            "mock": False,
+            "enabled": bool(step.enabled),
+            "requires_approval": bool(step.requires_approval),
+            "approval_status": step.approval_status,
+            "skip_reason": step.skip_reason,
+            "control_reason": step.control_reason,
+            "reason": reason,
+            "created_at": now_iso(),
+        }
+
+    def _effective_approval_status(self, plan: ExecutionPlan, step: ExecutionStep) -> str:
+        step_status = str(step.approval_status or "not_required").strip()
+        if step_status != "not_required":
+            return step_status
+        plan_status = str(plan.approval_status or "not_required").strip()
+        return plan_status if plan_status in {"not_required", "pending", "approved", "rejected"} else "not_required"
+
+    def _record_control_event(
+        self,
+        plan: ExecutionPlan,
+        step: ExecutionStep,
+        task_dir: Path,
+        *,
+        event_type: str,
+        reason: str,
+    ) -> None:
+        event = create_control_event(plan, step, event_type=event_type, execution_scope=plan.execution_scope, reason=reason)
+        safe_context_call("append executor control event", self.store.append_control_event, task_dir, event)
+        safe_write_trace_event(
+            trace_id=plan.trace_id,
+            task_id=plan.task_id,
+            stage="executor",
+            step_name=str(event_type or "control_event"),
+            status=str(reason or event_type),
+            input_summary=step.step_name,
+            output_summary=str(reason or ""),
+            metadata={
+                "plan_id": plan.plan_id,
+                "step_id": step.step_id,
+                "step_type": step.step_type,
+                "execution_scope": plan.execution_scope,
+            },
+        )
 
     def _execute_step(
         self,
@@ -405,6 +608,27 @@ class PlanExecutor:
         return {
             "total": len(health_results),
             **counts,
+        }
+
+    def _control_summary(self, plan: ExecutionPlan) -> dict[str, Any]:
+        skipped = 0
+        waiting = 0
+        disabled = 0
+        for step in plan.steps:
+            if not bool(step.enabled):
+                disabled += 1
+            if step.status == "skipped":
+                skipped += 1
+            if step.status == "waiting_approval":
+                waiting += 1
+        return {
+            "execution_scope": plan.execution_scope,
+            "auto_continue": plan.auto_continue,
+            "approval_status": plan.approval_status,
+            "blocked_steps": list(plan.blocked_steps),
+            "skipped_steps": skipped,
+            "disabled_steps": disabled,
+            "waiting_approval_steps": waiting,
         }
 
     def _step_output_dir(self, step: ExecutionStep, task_dir: Path) -> Path:

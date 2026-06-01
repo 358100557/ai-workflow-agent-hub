@@ -6,7 +6,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+from hermes.control.execution_scope import normalize_execution_scope
 
 
 SENSITIVE_KEY_PARTS = (
@@ -137,6 +139,31 @@ class StandardTaskRequest(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
     files: list[str] = Field(default_factory=list)
     dry_run: bool = True
+    execution_scope: str = "task_default"
+    allowed_steps: list[str] = Field(default_factory=list)
+    blocked_steps: list[str] = Field(default_factory=list)
+    auto_continue: bool = False
+    requires_approval: bool = False
+    approval_status: str = "not_required"
+
+    @model_validator(mode="after")
+    def normalize_control_fields(self) -> "StandardTaskRequest":
+        control = normalize_execution_scope(self.raw_input, self.task_type, self.metadata)
+        if not str(self.execution_scope or "").strip() or self.execution_scope == "task_default":
+            self.execution_scope = str(control["execution_scope"])
+        self.allowed_steps = _merge_step_lists(control["allowed_steps"], self.allowed_steps)
+        self.blocked_steps = _merge_step_lists(control["blocked_steps"], self.blocked_steps)
+        self.auto_continue = bool(self.auto_continue or control["auto_continue"])
+        self.requires_approval = bool(self.requires_approval or control["requires_approval"])
+        if self.requires_approval and self.approval_status == "not_required":
+            self.approval_status = "pending"
+        elif self.approval_status == "not_required":
+            self.approval_status = str(control["approval_status"])
+        if self.approval_status not in {"not_required", "pending", "approved", "rejected"}:
+            self.approval_status = "not_required"
+        if self.requires_approval and self.approval_status == "not_required":
+            self.approval_status = "pending"
+        return self
 
     @classmethod
     def create_task_id(cls, prefix: str = "task") -> str:
@@ -212,6 +239,8 @@ class StandardTaskRequest(BaseModel):
         if task.get("status"):
             metadata.setdefault("legacy_status", str(task.get("status")))
 
+        control_source = _extract_control_fields(task, metadata)
+
         return cls(
             task_id=resolved_task_id,
             source=source or _metadata_source(metadata, task),
@@ -223,7 +252,46 @@ class StandardTaskRequest(BaseModel):
             metadata=sanitize_for_storage(metadata),
             files=_collect_file_paths(task),
             dry_run=_is_dry_run(task, dry_run),
+            **control_source,
         )
 
     def to_dict(self) -> dict[str, Any]:
         return self.dict()
+
+
+def _merge_step_lists(first: Any, second: Any) -> list[str]:
+    merged: list[str] = []
+    for value in (first, second):
+        if isinstance(value, str):
+            candidates = value.split(",")
+        elif isinstance(value, list):
+            candidates = value
+        else:
+            candidates = []
+        for item in candidates:
+            text = str(item or "").strip()
+            if text and text not in merged:
+                merged.append(text)
+    return merged
+
+
+def _extract_control_fields(task: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
+    values: dict[str, Any] = {}
+    sources = [task, metadata]
+    for nested_key in ("params", "control", "execution_control"):
+        nested = metadata.get(nested_key)
+        if isinstance(nested, dict):
+            sources.append(nested)
+        task_nested = task.get(nested_key)
+        if isinstance(task_nested, dict):
+            sources.append(task_nested)
+    for source in sources:
+        if not isinstance(source, dict):
+            continue
+        for key in ("execution_scope", "allowed_steps", "blocked_steps", "auto_continue", "requires_approval", "approval_status"):
+            if key in source and source[key] not in (None, ""):
+                values[key] = source[key]
+    for key in ("allowed_steps", "blocked_steps"):
+        if key in values:
+            values[key] = _merge_step_lists(values[key], [])
+    return values

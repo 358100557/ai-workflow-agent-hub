@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from hermes.schemas.task_request import StandardTaskRequest, now_iso, sanitize_for_storage
 
 
-CONTEXT_STATUSES = {"created", "running", "partial", "done", "failed", "cancelled"}
+CONTEXT_STATUSES = {"created", "running", "partial", "done", "failed", "cancelled", "waiting_approval"}
 
 
 def generate_trace_id() -> str:
@@ -44,6 +44,7 @@ class TaskContext(BaseModel):
     execution_result: dict[str, Any] | None = None
     adapter_results: list[dict[str, Any]] = Field(default_factory=list)
     health_checks: list[dict[str, Any]] = Field(default_factory=list)
+    control_events: list[dict[str, Any]] = Field(default_factory=list)
     error_reason: str | None = None
     error_detail: dict[str, Any] | None = None
     related_files: list[str] = Field(default_factory=list)

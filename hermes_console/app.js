@@ -580,6 +580,8 @@ function renderTaskDetail(task) {
   const files = task.files || {};
   const health = task.health_summary || {};
   const latestHealth = task.latest_health_check || {};
+  const control = task.control_summary || {};
+  const latestControl = task.latest_control_event || {};
   const lines = [
     `task_id: ${task.task_id || ""}`,
     `task_type: single_task`,
@@ -595,6 +597,14 @@ function renderTaskDetail(task) {
     `latest_health_provider: ${latestHealth.provider || ""}`,
     `latest_health_warnings: ${(latestHealth.warnings || []).join("; ")}`,
     `latest_health_errors: ${(latestHealth.errors || []).join("; ")}`,
+    `execution_scope: ${control.execution_scope || ""}`,
+    `auto_continue: ${control.auto_continue === true ? "true" : "false"}`,
+    `approval_status: ${control.approval_status || ""}`,
+    `blocked_steps: ${(control.blocked_steps || []).join(",")}`,
+    `skipped_steps: ${control.skipped_steps || 0}`,
+    `waiting_approval_steps: ${control.waiting_approval_steps || 0}`,
+    `latest_skip_reason: ${control.latest_skip_reason || ""}`,
+    `latest_control_event: ${latestControl.event_type || ""} ${latestControl.reason || ""}`,
     `current_step: ${task.current_step || ""}`,
     `error_reason: ${task.error_reason || ""}`,
     `prompt: ${task.prompt || ""}`,
@@ -655,6 +665,8 @@ async function loadTaskDetail(taskId) {
 function renderWorkflowSummary(workflow) {
   const health = workflow.health_summary || {};
   const latestHealth = workflow.latest_health_check || {};
+  const control = workflow.control_summary || {};
+  const latestControl = workflow.latest_control_event || {};
   const lines = [
     `workflow_id: ${workflow.workflow_id || ""}`,
     `workflow_type: ${workflow.workflow_type || ""}`,
@@ -671,6 +683,14 @@ function renderWorkflowSummary(workflow) {
     `latest_health_provider: ${latestHealth.provider || ""}`,
     `latest_health_warnings: ${(latestHealth.warnings || []).join("; ")}`,
     `latest_health_errors: ${(latestHealth.errors || []).join("; ")}`,
+    `execution_scope: ${control.execution_scope || ""}`,
+    `auto_continue: ${control.auto_continue === true ? "true" : "false"}`,
+    `approval_status: ${control.approval_status || ""}`,
+    `blocked_steps: ${(control.blocked_steps || []).join(",")}`,
+    `skipped_steps: ${control.skipped_steps || 0}`,
+    `waiting_approval_steps: ${control.waiting_approval_steps || 0}`,
+    `latest_skip_reason: ${control.latest_skip_reason || ""}`,
+    `latest_control_event: ${latestControl.event_type || ""} ${latestControl.reason || ""}`,
     `current_step: ${workflow.current_step || ""}`,
     `error_reason: ${workflow.error_reason || ""}`,
     `path: ${workflow.path || ""}`,

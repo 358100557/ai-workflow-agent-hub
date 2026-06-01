@@ -53,6 +53,12 @@ class CreateTaskRequest(BaseModel):
     prompt: str
     real_run: bool = False
     params: dict[str, Any] = Field(default_factory=dict)
+    execution_scope: str = "task_default"
+    allowed_steps: list[str] = Field(default_factory=list)
+    blocked_steps: list[str] = Field(default_factory=list)
+    auto_continue: bool = False
+    requires_approval: bool = False
+    approval_status: str = "not_required"
 
 
 class RunTaskRequest(BaseModel):
@@ -203,6 +209,31 @@ def _health_detail(context: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _control_detail(context: dict[str, Any]) -> dict[str, Any]:
+    plan = context.get("execution_plan") if isinstance(context.get("execution_plan"), dict) else {}
+    steps = plan.get("steps") if isinstance(plan.get("steps"), list) else []
+    events = context.get("control_events") if isinstance(context.get("control_events"), list) else []
+    skipped_steps = [step for step in steps if isinstance(step, dict) and str(step.get("status") or "") == "skipped"]
+    waiting_steps = [step for step in steps if isinstance(step, dict) and str(step.get("status") or "") == "waiting_approval"]
+    disabled_steps = [step for step in steps if isinstance(step, dict) and step.get("enabled") is False]
+    latest_skip = skipped_steps[-1] if skipped_steps else {}
+    latest_event = events[-1] if events and isinstance(events[-1], dict) else {}
+    return {
+        "control_summary": {
+            "execution_scope": str(plan.get("execution_scope") or "task_default"),
+            "auto_continue": bool(plan.get("auto_continue", False)),
+            "approval_status": str(plan.get("approval_status") or "not_required"),
+            "blocked_steps": plan.get("blocked_steps") if isinstance(plan.get("blocked_steps"), list) else [],
+            "skipped_steps": len(skipped_steps),
+            "disabled_steps": len(disabled_steps),
+            "waiting_approval_steps": len(waiting_steps),
+            "latest_skip_reason": str(latest_skip.get("skip_reason") or ""),
+            "control_events": len(events),
+        },
+        "latest_control_event": latest_event,
+    }
+
+
 def _task_log_path(task_id: str, output_dir: Path) -> Path:
     output_log = output_dir / "logs.txt"
     if output_log.exists():
@@ -330,6 +361,7 @@ def _workflow_summary(workflow_dir: Path) -> dict[str, Any]:
         "planner_version": str(plan.get("planner_version") or ""),
         "plan_steps_count": len(plan_steps),
         **_health_detail(context),
+        **_control_detail(context),
         "current_step": str(context.get("current_step") or ""),
         "error_reason": str(context.get("error_reason") or ""),
         "mode": str(workflow_result.get("mode") or workflow_task.get("mode") or summary.get("mode") or ""),
@@ -878,6 +910,7 @@ def _task_detail(task_id: str) -> dict[str, Any]:
         "error_reason": context.get("error_reason"),
         "output_files": context.get("output_files") if isinstance(context.get("output_files"), list) else [],
         **_health_detail(context),
+        **_control_detail(context),
         "plan_id": str(plan.get("plan_id") or ""),
         "planner_version": str(plan.get("planner_version") or ""),
         "execution_plan_path": _relative_path(execution_plan_path)
@@ -936,7 +969,24 @@ def create_task(request: CreateTaskRequest) -> dict[str, Any]:
         "run_mode": "real_run" if request.real_run else "dry_run",
         "output_dir": str(output_dir),
         "params": request.params,
-        "metadata": {"source": "console", "params": request.params},
+        "execution_scope": request.execution_scope,
+        "allowed_steps": request.allowed_steps,
+        "blocked_steps": request.blocked_steps,
+        "auto_continue": request.auto_continue,
+        "requires_approval": request.requires_approval,
+        "approval_status": request.approval_status,
+        "metadata": {
+            "source": "console",
+            "params": {
+                **request.params,
+                "execution_scope": request.execution_scope,
+                "allowed_steps": request.allowed_steps,
+                "blocked_steps": request.blocked_steps,
+                "auto_continue": request.auto_continue,
+                "requires_approval": request.requires_approval,
+                "approval_status": request.approval_status,
+            },
+        },
         "created_at": timestamp,
         "updated_at": timestamp,
     }
@@ -1234,6 +1284,7 @@ def get_workflow(workflow_id: str) -> dict[str, Any]:
         "planner_version": str(plan.get("planner_version") or summary.get("planner_version") or ""),
         "plan_steps_count": len(plan_steps),
         **_health_detail(context),
+        **_control_detail(context),
         "step_statuses": [
             {
                 "step_id": str(step.get("step_id") or ""),

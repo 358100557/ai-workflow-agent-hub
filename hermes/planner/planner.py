@@ -4,6 +4,10 @@ import json
 from pathlib import Path
 from typing import Any
 
+from hermes.control.execution_scope import (
+    apply_execution_scope_to_plan,
+    mark_critical_steps,
+)
 from hermes.context.task_context_store import TaskContextStore, safe_context_call
 from hermes.observability.trace_writer import safe_write_trace_event
 from hermes.schemas.execution_plan import (
@@ -51,12 +55,15 @@ class HermesPlanner:
                 planner_version=PLANNER_VERSION,
                 dry_run=request.dry_run,
                 preferred_provider=request.preferred_provider,
-                steps=[self._create_step(request)],
+                steps=self._create_steps(request),
                 metadata={
                     "context_task_id": task_context.task_id,
                     "planner_boundary": "planner_only_creates_execution_plan",
                 },
             )
+            mark_critical_steps(plan)
+            apply_execution_scope_to_plan(plan, request)
+            self._write_control_events(plan, resolved_task_dir)
             plan_path = save_execution_plan(plan, resolved_task_dir)
             self.store.write_execution_plan(resolved_task_dir, plan.to_dict())
             safe_write_trace_event(
@@ -90,6 +97,21 @@ class HermesPlanner:
             )
             raise
 
+    def _create_steps(self, request: StandardTaskRequest) -> list[ExecutionStep]:
+        scope = str(request.execution_scope or "task_default").strip()
+        task_type = str(request.task_type or "unknown").strip() or "unknown"
+        if scope == "manual_only":
+            return [self._manual_review_step(request)]
+        if scope == "video_only":
+            return [self._video_generation_step(request)]
+        if scope == "full_pipeline" and task_type != "workflow_task":
+            return [
+                self._image_generation_step(request),
+                self._video_generation_step(request),
+                self._publish_step(request),
+            ]
+        return [self._create_step(request)]
+
     def _create_step(self, request: StandardTaskRequest) -> ExecutionStep:
         task_type = str(request.task_type or "unknown").strip() or "unknown"
         if task_type in {"auto", "image_edit", "image_expand", "image_variation"}:
@@ -104,16 +126,7 @@ class HermesPlanner:
         }
         provider = request.preferred_provider
         if task_type == "image_generation":
-            return ExecutionStep(
-                step_id="step_image_generation_001",
-                step_name="image_generation",
-                step_type="image_generation",
-                adapter="image_generation",
-                provider=provider,
-                input=base_input,
-                expected_output={"type": "image_file"},
-                retry_policy={"max_attempts": 0},
-            )
+            return self._image_generation_step(request, base_input=base_input)
         if task_type in {"batch_image", "batch_image_generation"}:
             return ExecutionStep(
                 step_id="step_batch_image_001",
@@ -148,17 +161,97 @@ class HermesPlanner:
                 retry_policy={"max_attempts": 0},
                 metadata={"placeholder": True},
             )
+        return self._manual_review_step(request, base_input=base_input)
+
+    def _base_input(self, request: StandardTaskRequest) -> dict[str, Any]:
+        return {
+            "raw_input": request.raw_input,
+            "metadata": sanitize_for_storage(request.metadata),
+            "files": list(request.files),
+            "dry_run": request.dry_run,
+        }
+
+    def _image_generation_step(self, request: StandardTaskRequest, base_input: dict[str, Any] | None = None) -> ExecutionStep:
+        return ExecutionStep(
+            step_id="step_image_generation_001",
+            step_name="image_generation",
+            step_type="image_generation",
+            adapter="image_generation",
+            provider=request.preferred_provider,
+            input=base_input or self._base_input(request),
+            expected_output={"type": "image_file"},
+            retry_policy={"max_attempts": 0},
+        )
+
+    def _video_generation_step(self, request: StandardTaskRequest, base_input: dict[str, Any] | None = None) -> ExecutionStep:
+        return ExecutionStep(
+            step_id="step_video_generation_001",
+            step_name="video_generation",
+            step_type="video_generation",
+            adapter="workflow_runner",
+            provider=request.preferred_provider,
+            input=base_input or self._base_input(request),
+            expected_output={"type": "video_file"},
+            retry_policy={"max_attempts": 0},
+            is_critical=True,
+        )
+
+    def _publish_step(self, request: StandardTaskRequest, base_input: dict[str, Any] | None = None) -> ExecutionStep:
+        return ExecutionStep(
+            step_id="step_publish_001",
+            step_name="publish",
+            step_type="publish",
+            adapter=None,
+            provider=request.preferred_provider,
+            input=base_input or self._base_input(request),
+            expected_output={"type": "publish_result"},
+            retry_policy={"max_attempts": 0},
+            is_critical=True,
+        )
+
+    def _manual_review_step(self, request: StandardTaskRequest, base_input: dict[str, Any] | None = None) -> ExecutionStep:
         return ExecutionStep(
             step_id="step_manual_review_001",
             step_name="manual_review_required",
             step_type="unknown",
             adapter=None,
-            provider=provider,
-            input=base_input,
+            provider=request.preferred_provider,
+            input=base_input or self._base_input(request),
             expected_output={"type": "manual_review"},
             retry_policy={"max_attempts": 0},
             metadata={"reason": "unknown task_type requires manual review"},
         )
+
+    def _write_control_events(self, plan: ExecutionPlan, task_dir: Path) -> None:
+        metadata = plan.metadata if isinstance(plan.metadata, dict) else {}
+        events = metadata.get("control_events") if isinstance(metadata.get("control_events"), list) else []
+        trace_names = {
+            "scope_resolved": "control_scope_resolved",
+            "step_enabled": "control_step_enabled",
+            "step_blocked": "control_step_blocked",
+            "step_requires_approval": "control_step_requires_approval",
+            "approval_pending": "approval_pending",
+        }
+        for event in events:
+            if not isinstance(event, dict):
+                continue
+            safe_context_call("append planner control event", self.store.append_control_event, task_dir, event)
+            event_type = str(event.get("event_type") or "")
+            safe_write_trace_event(
+                trace_id=plan.trace_id,
+                task_id=plan.task_id,
+                stage="planner",
+                step_name=trace_names.get(event_type, f"control_{event_type}" if event_type else "control_event"),
+                status=str(event.get("reason") or event_type or "control"),
+                input_summary=str(event.get("step_type") or plan.task_type),
+                output_summary=str(event.get("reason") or ""),
+                metadata={
+                    "plan_id": plan.plan_id,
+                    "step_id": event.get("step_id"),
+                    "execution_scope": event.get("execution_scope"),
+                    "event_type": event_type,
+                },
+            )
 
     def _resolve_task_dir(
         self,

@@ -40,15 +40,19 @@ def _as_path(value: str | Path, project_root: Path) -> Path:
 def _step_payload(step_info: dict[str, Any]) -> dict[str, Any]:
     now = now_iso()
     status = str(step_info.get("status") or "done")
-    return {
+    payload = {
         "step_name": str(step_info.get("step_name") or step_info.get("name") or step_info.get("stage_id") or "step"),
-        "status": normalize_context_status(status) if status in {"success", "done", "failed", "running", "created", "partial", "cancelled"} else status,
+        "status": normalize_context_status(status) if status in {"success", "done", "failed", "running", "created", "partial", "cancelled", "waiting_approval"} else status,
         "started_at": str(step_info.get("started_at") or now),
         "ended_at": str(step_info.get("ended_at") or now),
         "input_summary": str(step_info.get("input_summary") or ""),
         "output_summary": str(step_info.get("output_summary") or ""),
         "error_reason": step_info.get("error_reason"),
     }
+    for key in ("step_id", "step_type", "skip_reason", "control_reason", "approval_status"):
+        if step_info.get(key) is not None:
+            payload[key] = step_info.get(key)
+    return payload
 
 
 class TaskContextStore:
@@ -151,7 +155,7 @@ class TaskContextStore:
         context = self.load_context(task_id)
         step = _step_payload(step_info)
         context.previous_steps.append(sanitize_for_storage(step))
-        context.current_step = None if step["status"] in {"done", "failed"} else step["step_name"]
+        context.current_step = None if step["status"] in {"done", "failed", "skipped"} else step["step_name"]
         context.updated_at = now_iso()
         self.save_context(context)
         return context
@@ -180,6 +184,35 @@ class TaskContextStore:
     def append_health_check(self, task_id: str | Path, health_check_result: dict[str, Any]) -> TaskContext:
         context = self.load_context(task_id)
         context.health_checks.append(sanitize_for_storage(health_check_result))
+        context.updated_at = now_iso()
+        self.save_context(context)
+        return context
+
+    def append_control_event(self, task_id: str | Path, control_event: dict[str, Any]) -> TaskContext:
+        context = self.load_context(task_id)
+        context.control_events.append(sanitize_for_storage(control_event))
+        context.updated_at = now_iso()
+        self.save_context(context)
+        return context
+
+    def update_approval_status(
+        self,
+        task_id: str | Path,
+        approval_status: str,
+        step_id: str | None = None,
+    ) -> TaskContext:
+        context = self.load_context(task_id)
+        status = str(approval_status or "").strip()
+        if status not in {"not_required", "pending", "approved", "rejected"}:
+            status = "not_required"
+        if isinstance(context.execution_plan, dict):
+            if step_id:
+                steps = context.execution_plan.get("steps") if isinstance(context.execution_plan.get("steps"), list) else []
+                for step in steps:
+                    if isinstance(step, dict) and str(step.get("step_id") or "") == str(step_id):
+                        step["approval_status"] = status
+            else:
+                context.execution_plan["approval_status"] = status
         context.updated_at = now_iso()
         self.save_context(context)
         return context

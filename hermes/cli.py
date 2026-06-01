@@ -196,6 +196,7 @@ def plan_task_dir(task_dir: str | Path) -> dict[str, Any]:
         "steps": len(plan.steps),
         "execution_plan_path": str(resolved_task_dir / "execution_plan.json"),
         "context_path": str(resolved_task_dir / "context.json"),
+        "control": _plan_control_summary(plan.to_dict()),
         "plan": plan.to_dict(),
     }
 
@@ -220,6 +221,7 @@ def run_plan_dir(task_dir: str | Path, dry_run: bool = True) -> dict[str, Any]:
         "status": result.get("status"),
         "steps": len(plan.steps),
         "health_checks": _health_summary(context_after_run.to_dict().get("health_checks")),
+        "control": _plan_control_summary(context_after_run.to_dict().get("execution_plan")),
         "execution_plan_path": str(resolved_task_dir / "execution_plan.json"),
         "context_path": str(resolved_task_dir / "context.json"),
         "traces_path": str(WORKSPACE_ROOT / "logs" / "traces.jsonl"),
@@ -242,6 +244,14 @@ def _print_plan_summary(result: dict[str, Any]) -> None:
             f"warning={health.get('warning', 0)} "
             f"failed={health.get('failed', 0)}"
         )
+    control = result.get("control") if isinstance(result.get("control"), dict) else {}
+    if control:
+        print(f"execution_scope: {control.get('execution_scope', '')}")
+        print(f"blocked_steps: {','.join(control.get('blocked_steps', []) if isinstance(control.get('blocked_steps'), list) else [])}")
+        print(f"auto_continue: {control.get('auto_continue', False)}")
+        print(f"approval_status: {control.get('approval_status', '')}")
+        print(f"skipped_steps: {control.get('skipped_steps', 0)}")
+        print(f"waiting_approval_steps: {control.get('waiting_approval_steps', 0)}")
     print(f"execution_plan_path: {result.get('execution_plan_path', '')}")
     print(f"context_path: {result.get('context_path', '')}")
     if result.get("traces_path"):
@@ -258,6 +268,24 @@ def _health_summary(health_checks: Any) -> dict[str, int]:
         if status in summary:
             summary[status] += 1
     return summary
+
+
+def _plan_control_summary(plan: Any) -> dict[str, Any]:
+    if not isinstance(plan, dict):
+        return {}
+    steps = plan.get("steps") if isinstance(plan.get("steps"), list) else []
+    skipped = [step for step in steps if isinstance(step, dict) and str(step.get("status") or "") == "skipped"]
+    waiting = [step for step in steps if isinstance(step, dict) and str(step.get("status") or "") == "waiting_approval"]
+    disabled = [step for step in steps if isinstance(step, dict) and step.get("enabled") is False]
+    return {
+        "execution_scope": str(plan.get("execution_scope") or "task_default"),
+        "blocked_steps": plan.get("blocked_steps") if isinstance(plan.get("blocked_steps"), list) else [],
+        "auto_continue": bool(plan.get("auto_continue", False)),
+        "approval_status": str(plan.get("approval_status") or "not_required"),
+        "skipped_steps": len(skipped),
+        "disabled_steps": len(disabled),
+        "waiting_approval_steps": len(waiting),
+    }
 
 
 def run_task_file(task_path: str, notify_override: bool | None = None) -> dict[str, Any]:

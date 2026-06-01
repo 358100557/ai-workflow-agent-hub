@@ -11,8 +11,8 @@ from pydantic import BaseModel, Field
 from hermes.schemas.task_request import now_iso, sanitize_for_storage
 
 
-PLAN_STATUSES = {"planned", "executing", "done", "failed"}
-STEP_STATUSES = {"planned", "running", "done", "failed", "skipped"}
+PLAN_STATUSES = {"planned", "executing", "done", "failed", "waiting_approval", "partial"}
+STEP_STATUSES = {"planned", "running", "done", "failed", "skipped", "waiting_approval"}
 PLANNER_VERSION = "hermes_v1.7_planner"
 
 
@@ -43,6 +43,12 @@ class ExecutionStep(BaseModel):
     status: str = "planned"
     retry_policy: dict[str, Any] = Field(default_factory=dict)
     metadata: dict[str, Any] = Field(default_factory=dict)
+    enabled: bool = True
+    requires_approval: bool = False
+    approval_status: str = "not_required"
+    skip_reason: str | None = None
+    control_reason: str | None = None
+    is_critical: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return sanitize_for_storage(self.dict())
@@ -61,6 +67,12 @@ class ExecutionPlan(BaseModel):
     status: str = "planned"
     steps: list[ExecutionStep] = Field(default_factory=list)
     metadata: dict[str, Any] = Field(default_factory=dict)
+    execution_scope: str = "task_default"
+    allowed_steps: list[str] = Field(default_factory=list)
+    blocked_steps: list[str] = Field(default_factory=list)
+    auto_continue: bool = False
+    requires_approval: bool = False
+    approval_status: str = "not_required"
 
     def to_dict(self) -> dict[str, Any]:
         return sanitize_for_storage(self.dict())
@@ -107,6 +119,12 @@ def _legacy_plan_to_execution_plan(payload: dict[str, Any]) -> ExecutionPlan:
                 expected_output={"type": "legacy_output"},
                 status=status,
                 metadata={"legacy": True},
+                enabled=bool(item.get("enabled", True)),
+                requires_approval=bool(item.get("requires_approval", False)),
+                approval_status=str(item.get("approval_status") or "not_required"),
+                skip_reason=item.get("skip_reason"),
+                control_reason=item.get("control_reason"),
+                is_critical=bool(item.get("is_critical", False)),
             )
         )
     if not steps:
@@ -135,5 +153,14 @@ def _legacy_plan_to_execution_plan(payload: dict[str, Any]) -> ExecutionPlan:
         status=str(payload.get("status") or "planned") if str(payload.get("status") or "planned") in PLAN_STATUSES else "planned",
         steps=steps,
         metadata={"legacy_plan": sanitize_for_storage(payload)},
+        execution_scope=str(payload.get("execution_scope") or "task_default"),
+        allowed_steps=[str(item).strip() for item in payload.get("allowed_steps", []) if str(item or "").strip()]
+        if isinstance(payload.get("allowed_steps"), list)
+        else [],
+        blocked_steps=[str(item).strip() for item in payload.get("blocked_steps", []) if str(item or "").strip()]
+        if isinstance(payload.get("blocked_steps"), list)
+        else [],
+        auto_continue=bool(payload.get("auto_continue", False)),
+        requires_approval=bool(payload.get("requires_approval", False)),
+        approval_status=str(payload.get("approval_status") or "not_required"),
     )
-
