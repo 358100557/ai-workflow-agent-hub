@@ -1,0 +1,22 @@
+{
+  "review_enabled": true,
+  "review_mode": "optional",
+  "auto_trigger": false,
+  "risk_level": "high",
+  "provider": "mock_reviewer",
+  "model": "mock-reviewer-v1",
+  "review_type": "architecture_review",
+  "target_type": "codex_plan",
+  "target_name": "Hermes Console V1.6 Provider Capabilities Proposal",
+  "rules": [
+    "workflow main flow must not hardcode concrete providers",
+    "provider integration must use adapter + registry",
+    "standard request / result / error / logs are required",
+    "real APIs must start with mock / dry-run first",
+    "API keys must not be written into code",
+    "failures must be diagnosable",
+    "regression validation and seal plan are required",
+    "Cross-Review is forbidden to auto-trigger by default"
+  ],
+  "content": "Mock Codex proposal content for cross-review skeleton validation."
+}

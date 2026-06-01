@@ -1,0 +1,70 @@
+{
+  "task_type": "workflow_task",
+  "workflow_type": "video_pipeline_basic",
+  "workflow_id": "workflow_demo_video_001",
+  "mode": "dry_run",
+  "inputs": {
+    "reference_video": "inputs/reference_video.mp4",
+    "product_images": [
+      "inputs/product_001.png"
+    ],
+    "user_goal": "根据参考视频生成高尔夫球包广告视频流水线",
+    "duration": 6,
+    "aspect_ratio": "9:16"
+  },
+  "stages": [
+    {
+      "stage_id": "01_validate_inputs",
+      "stage_type": "validate_inputs",
+      "enabled": true
+    },
+    {
+      "stage_id": "02_analyze_reference_video",
+      "stage_type": "analyze_reference_video",
+      "enabled": true
+    },
+    {
+      "stage_id": "03_extract_keyframes",
+      "stage_type": "extract_keyframes",
+      "enabled": true
+    },
+    {
+      "stage_id": "04_generate_storyboards",
+      "stage_type": "generate_storyboards",
+      "enabled": true
+    },
+    {
+      "stage_id": "05_generate_video_prompt",
+      "stage_type": "generate_video_prompt",
+      "enabled": true
+    },
+    {
+      "stage_id": "06_prepare_video_generation_task",
+      "stage_type": "prepare_video_generation_task",
+      "enabled": true
+    },
+    {
+      "stage_id": "07_dry_run_video_generation",
+      "stage_type": "dry_run_video_generation",
+      "enabled": true
+    },
+    {
+      "stage_id": "08_package_outputs",
+      "stage_type": "package_outputs",
+      "enabled": true
+    }
+  ],
+  "checkpoints": [
+    "after_reference_analysis",
+    "after_keyframes",
+    "after_storyboards",
+    "before_video_generation",
+    "before_final_package"
+  ],
+  "fail_policy": {
+    "type": "stop_on_fail"
+  },
+  "final_notify": {
+    "type": "console"
+  }
+}

@@ -1,0 +1,985 @@
+const API_BASE = new URLSearchParams(window.location.search).get("api") || "http://127.0.0.1:8788";
+
+const healthResult = document.getElementById("healthResult");
+const healthBadge = document.getElementById("healthBadge");
+const createResult = document.getElementById("createResult");
+const runResult = document.getElementById("runResult");
+const taskList = document.getElementById("taskList");
+const modeSelect = document.getElementById("modeSelect");
+const statusFilter = document.getElementById("statusFilter");
+const categoryFilter = document.getElementById("categoryFilter");
+const searchInput = document.getElementById("searchInput");
+const detailResult = document.getElementById("detailResult");
+const fileResult = document.getElementById("fileResult");
+const fileActions = document.getElementById("fileActions");
+const workflowSummary = document.getElementById("workflowSummary");
+const workflowStages = document.getElementById("workflowStages");
+const failedWorkflowPanel = document.getElementById("failedWorkflowPanel");
+const workflowCreateResult = document.getElementById("workflowCreateResult");
+const reviewResult = document.getElementById("reviewResult");
+const providerCapabilities = document.getElementById("providerCapabilities");
+
+let currentTasks = [];
+let currentWorkflows = [];
+let selectedWorkflowId = "";
+let selectedWorkflowDetail = null;
+let videoProviderCapabilities = {};
+
+function renderJson(element, value) {
+  element.textContent = JSON.stringify(value, null, 2);
+}
+
+function renderError(element, error) {
+  element.textContent = error instanceof Error ? error.message : String(error);
+}
+
+async function requestJson(url, options = {}) {
+  const response = await fetch(url, options);
+  const text = await response.text();
+  let payload;
+  try {
+    payload = text ? JSON.parse(text) : {};
+  } catch {
+    payload = { raw: text };
+  }
+  if (!response.ok) {
+    const detail = payload && payload.detail ? payload.detail : payload;
+    throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail, null, 2));
+  }
+  return payload;
+}
+
+function normalized(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
+function taskDisplayStatus(task) {
+  const status = normalized(task.status);
+  const location = normalized(task.location);
+  if (status === "running" || location === "running") return "Running";
+  if (status === "failed" || location === "failed") return "Failed";
+  if (status === "done" || status === "success" || location === "done") return "Done";
+  return "Created";
+}
+
+function workflowDisplayStatus(workflow) {
+  const status = normalized(workflow.status);
+  if (status === "success") return "Success";
+  if (status === "done") return "Done";
+  if (status === "failed") return "Failed";
+  if (status === "running") return "Running";
+  if (status === "pending") return "Pending";
+  return "Created";
+}
+
+function stageDisplayStatus(status) {
+  const value = normalized(status);
+  if (value === "success") return "Success";
+  if (value === "failed") return "Failed";
+  if (value === "running") return "Running";
+  if (value === "skipped") return "Skipped";
+  if (value === "pending") return "Pending";
+  return value ? value[0].toUpperCase() + value.slice(1) : "Pending";
+}
+
+function statusClass(status) {
+  const value = normalized(status);
+  if (value === "success" || value === "done") return "done";
+  if (value === "failed") return "failed";
+  if (value === "running") return "running";
+  if (value === "pending" || value === "created") return "created";
+  if (value === "skipped") return "muted";
+  return value || "muted";
+}
+
+function makeStatusLabel(text) {
+  const label = document.createElement("span");
+  label.className = `status-label ${statusClass(text)}`;
+  label.textContent = text;
+  return label;
+}
+
+function makeButton(text, handler, disabled = false, variant = "") {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = text;
+  button.disabled = disabled;
+  if (variant) button.className = variant;
+  button.addEventListener("click", handler);
+  return button;
+}
+
+function numberValue(id, fallback) {
+  const value = Number(document.getElementById(id).value);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+function selectedProviderCapabilities() {
+  const provider = document.getElementById("videoProviderSelect").value;
+  return videoProviderCapabilities[provider] || null;
+}
+
+function providerDefaultModel(capabilities) {
+  const models = Array.isArray(capabilities?.models) ? capabilities.models : [];
+  const defaultModel = models.find((item) => item.default) || models[0];
+  return defaultModel ? defaultModel.model : "";
+}
+
+function renderProviderCapabilities() {
+  const capabilities = selectedProviderCapabilities();
+  if (!capabilities) {
+    providerCapabilities.textContent = "Provider capabilities unavailable.";
+    return;
+  }
+  const features = capabilities.features || {};
+  const duration = capabilities.duration || {};
+  const fps = capabilities.fps || {};
+  const lines = [
+    `provider: ${capabilities.provider}`,
+    `display_name: ${capabilities.display_name || capabilities.label || ""}`,
+    `status: ${capabilities.status || ""}`,
+    `reserved: ${capabilities.reserved ? "true" : "false"}`,
+    `models: ${(capabilities.models || []).map((item) => item.model).join(", ") || "-"}`,
+    `task_modes: ${(capabilities.supported_task_modes || []).join(", ") || "-"}`,
+    `aspect_ratios: ${(capabilities.supported_aspect_ratios || []).join(", ") || "-"}`,
+    `resolutions: ${(capabilities.supported_resolutions || []).join(", ") || "-"}`,
+    `duration: ${duration.min_sec ?? "-"}-${duration.max_sec ?? "-"} sec, default ${duration.default_sec ?? "-"}`,
+    `fps: ${(fps.supported || []).join(", ") || fps.default || "-"}`,
+    `first_frame: ${Boolean(features.supports_first_frame)}`,
+    `last_frame: ${Boolean(features.supports_last_frame)}`,
+    `reference_video: ${Boolean(features.supports_reference_video)}`,
+    `seed: ${Boolean(features.supports_seed)}`,
+    `negative_prompt: ${Boolean(features.supports_negative_prompt)}`,
+    `polling: ${Boolean(features.supports_polling)}`,
+    `webhook: ${Boolean(features.supports_webhook)}`,
+    `requires_upload: ${Boolean(features.requires_upload)}`,
+  ];
+  providerCapabilities.textContent = lines.join("\n");
+
+  const createButton = document.getElementById("createWorkflowTaskBtn");
+  createButton.disabled = capabilities.status !== "available" || Boolean(capabilities.reserved);
+  createButton.title = createButton.disabled ? "Provider reserved / coming soon." : "";
+}
+
+function validateWorkflowCapabilityPayload(payload, forCreatePackage) {
+  const capabilities = selectedProviderCapabilities();
+  if (!capabilities) return "Provider capabilities unavailable.";
+  if (forCreatePackage && (capabilities.status !== "available" || capabilities.reserved)) {
+    return `Provider reserved / coming soon: ${payload.video.provider}`;
+  }
+  const models = Array.isArray(capabilities.models) ? capabilities.models.filter((item) => item.status === "available") : [];
+  if (models.length && !models.some((item) => item.model === payload.video.model)) {
+    return `Model is not available for this provider: ${payload.video.model}`;
+  }
+  const duration = capabilities.duration || {};
+  if (duration.min_sec && payload.video.duration_sec < duration.min_sec) {
+    return `Duration is below provider minimum: ${duration.min_sec}`;
+  }
+  if (duration.max_sec && payload.video.duration_sec > duration.max_sec) {
+    return `Duration exceeds provider maximum: ${duration.max_sec}`;
+  }
+  const ratios = capabilities.supported_aspect_ratios || [];
+  if (ratios.length && !ratios.includes(payload.video.aspect_ratio)) {
+    return `Aspect ratio is not supported: ${payload.video.aspect_ratio}`;
+  }
+  const resolutions = capabilities.supported_resolutions || [];
+  if (resolutions.length && !resolutions.includes(payload.video.resolution)) {
+    return `Resolution is not supported: ${payload.video.resolution}`;
+  }
+  const fps = capabilities.fps || {};
+  if (Array.isArray(fps.supported) && fps.supported.length && !fps.supported.includes(payload.video.fps)) {
+    return `FPS is not supported: ${payload.video.fps}`;
+  }
+  return "";
+}
+
+async function loadVideoProviders() {
+  try {
+    const data = await requestJson(`${API_BASE}/api/providers/video`);
+    const providers = Array.isArray(data.providers) ? data.providers : [];
+    videoProviderCapabilities = Object.fromEntries(providers.map((item) => [item.provider, item]));
+    const select = document.getElementById("videoProviderSelect");
+    const currentValue = select.value;
+    select.innerHTML = "";
+    for (const provider of providers) {
+      const option = document.createElement("option");
+      option.value = provider.provider;
+      option.textContent = `${provider.provider}${provider.status === "reserved" ? " (reserved)" : ""}`;
+      select.appendChild(option);
+    }
+    if (videoProviderCapabilities[currentValue]) {
+      select.value = currentValue;
+    } else if (data.default_provider && videoProviderCapabilities[data.default_provider]) {
+      select.value = data.default_provider;
+    }
+    const model = providerDefaultModel(selectedProviderCapabilities());
+    if (model) document.getElementById("videoModelInput").value = model;
+    renderProviderCapabilities();
+  } catch (error) {
+    renderError(providerCapabilities, error);
+  }
+}
+
+async function checkHealth() {
+  try {
+    const data = await requestJson(`${API_BASE}/health`);
+    renderJson(healthResult, data);
+    healthBadge.textContent = "Health: OK";
+    healthBadge.className = "status-label done";
+  } catch (error) {
+    renderError(healthResult, error);
+    healthBadge.textContent = "Health: Failed";
+    healthBadge.className = "status-label failed";
+  }
+}
+
+async function createTask() {
+  const taskPrompt = document.getElementById("taskPrompt");
+  const prompt = taskPrompt ? taskPrompt.value.trim() : "";
+  if (!prompt) {
+    createResult.textContent = "Prompt is required.";
+    return;
+  }
+  const mode = modeSelect.value;
+  const realRun = mode === "real-run";
+  const body = {
+    type: "image_generation",
+    prompt,
+    mode,
+    real_run: realRun,
+    params: {
+      count: 1,
+      aspect_ratio: "4:5",
+    },
+  };
+
+  try {
+    const data = await requestJson(`${API_BASE}/api/tasks`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    renderJson(createResult, data);
+    await refreshAll();
+  } catch (error) {
+    renderError(createResult, error);
+  }
+}
+
+function workflowCreatePayload() {
+  const prompt = document.getElementById("workflowPromptInput").value.trim();
+  return {
+    workflow_id: document.getElementById("workflowNameInput").value.trim() || "workflow_demo_video_001",
+    template: document.getElementById("workflowTemplateSelect").value,
+    mode: document.getElementById("workflowModeSelect").value,
+    prompt,
+    preview_only: true,
+    video: {
+      provider: document.getElementById("videoProviderSelect").value,
+      model: document.getElementById("videoModelInput").value.trim() || "mock-video-v1",
+      mode: document.getElementById("workflowModeSelect").value,
+      prompt,
+      negative_prompt: "",
+      duration_sec: numberValue("durationInput", 6),
+      aspect_ratio: document.getElementById("aspectRatioInput").value.trim() || "9:16",
+      resolution: document.getElementById("resolutionInput").value.trim() || "1080x1920",
+      fps: numberValue("fpsInput", 24),
+      input_images: [],
+      input_videos: [],
+      first_frame: null,
+      last_frame: null,
+      reference_video: null,
+      seed: null,
+      extra: {},
+    },
+  };
+}
+
+async function submitWorkflowCreate(previewOnly) {
+  const payload = workflowCreatePayload();
+  payload.preview_only = Boolean(previewOnly);
+  const validationMessage = validateWorkflowCapabilityPayload(payload, !previewOnly);
+  if (validationMessage) {
+    workflowCreateResult.textContent = validationMessage;
+    return;
+  }
+  try {
+    const data = await requestJson(`${API_BASE}/api/workflows/create`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    renderJson(workflowCreateResult, data);
+    if (!previewOnly && data.ok && data.workflow_id) {
+      await refreshWorkflows();
+      await loadWorkflowDetail(data.workflow_id);
+    }
+  } catch (error) {
+    renderError(workflowCreateResult, error);
+  }
+}
+
+async function previewWorkflowTask() {
+  await submitWorkflowCreate(true);
+}
+
+async function createWorkflowTaskPackage() {
+  await submitWorkflowCreate(false);
+}
+
+function reviewPayload() {
+  return {
+    review_enabled: Boolean(document.getElementById("reviewEnabledInput").checked),
+    review_mode: document.getElementById("reviewEnabledInput").checked ? "optional" : "disabled",
+    auto_trigger: false,
+    risk_level: document.getElementById("riskLevelSelect").value,
+    provider: document.getElementById("reviewerProviderSelect").value,
+    model: "mock-reviewer-v1",
+    review_type: document.getElementById("reviewTypeSelect").value,
+    target_type: "codex_plan",
+    target_name: document.getElementById("reviewTargetNameInput").value.trim(),
+    rules: [
+      "workflow main flow must not hardcode concrete providers",
+      "provider integration must use adapter + registry",
+      "standard request / result / error / logs are required",
+      "real APIs must start with mock / dry-run first",
+      "API keys must not be written into code",
+      "failures must be diagnosable",
+      "regression validation and seal plan are required",
+      "Cross-Review is forbidden to auto-trigger by default",
+    ],
+    content: document.getElementById("reviewContentInput").value.trim(),
+    created_by: "hermes_console_cross_review_skeleton_v1",
+    extra: {},
+  };
+}
+
+async function previewReview() {
+  try {
+    const data = await requestJson(`${API_BASE}/api/reviews/preview`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(reviewPayload()),
+    });
+    renderJson(reviewResult, data);
+  } catch (error) {
+    renderError(reviewResult, error);
+  }
+}
+
+async function createReviewPackage() {
+  try {
+    const data = await requestJson(`${API_BASE}/api/reviews/create`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(reviewPayload()),
+    });
+    renderJson(reviewResult, data);
+  } catch (error) {
+    renderError(reviewResult, error);
+  }
+}
+
+function makeTaskEntry(task) {
+  return {
+    kind: "single",
+    id: task.task_id || "",
+    type: "single_task",
+    subtype: task.type || task.task_type || "image_generation",
+    status: taskDisplayStatus(task),
+    path: task.path || "",
+    updated_at: task.updated_at || "",
+    source: task,
+  };
+}
+
+function makeWorkflowEntry(workflow) {
+  return {
+    kind: "workflow",
+    id: workflow.workflow_id || "",
+    type: "workflow_task",
+    subtype: workflow.workflow_type || workflow.template || "",
+    status: workflowDisplayStatus(workflow),
+    path: workflow.path || "",
+    updated_at: workflow.updated_at || "",
+    source: workflow,
+  };
+}
+
+function entryMatchesFilter(entry) {
+  const category = categoryFilter ? categoryFilter.value : "all";
+  if (category === "single" && entry.kind !== "single") return false;
+  if (category === "workflow" && entry.kind !== "workflow") return false;
+
+  const filter = statusFilter ? statusFilter.value : "all";
+  const status = normalized(entry.status);
+  if (filter !== "all") {
+    if (filter === "done" && status !== "done" && status !== "success") return false;
+    else if (filter !== "done" && status !== filter) return false;
+  }
+
+  const query = normalized(searchInput ? searchInput.value : "");
+  if (!query) return true;
+  return [entry.id, entry.type, entry.subtype, entry.path].some((value) => normalized(value).includes(query));
+}
+
+function taskActions(task) {
+  const actions = document.createElement("div");
+  actions.className = "item-actions";
+  const status = taskDisplayStatus(task);
+
+  actions.appendChild(makeButton("Detail", () => loadTaskDetail(task.task_id), false, "secondary"));
+
+  if (status === "Created") {
+    actions.appendChild(makeButton("Run", () => runTask(task.task_id)));
+  } else if (status === "Running") {
+    actions.appendChild(makeButton("Running", () => {}, true));
+  } else if (status === "Done") {
+    actions.appendChild(makeStatusLabel("Done"));
+    actions.appendChild(makeButton("Retry", () => retryTask(task.task_id), false, "secondary"));
+  } else if (status === "Failed") {
+    actions.appendChild(makeStatusLabel("Failed"));
+    actions.appendChild(makeButton("Retry", () => retryTask(task.task_id), false, "secondary"));
+  }
+
+  return actions;
+}
+
+function workflowActions(workflow) {
+  const actions = document.createElement("div");
+  actions.className = "item-actions";
+  actions.appendChild(makeButton("Detail", () => loadWorkflowDetail(workflow.workflow_id), false, "secondary"));
+  actions.appendChild(makeButton("Open Folder", () => openWorkflowFolder(workflow.workflow_id), false, "secondary"));
+  actions.appendChild(makeButton("Open Final Package", () => openWorkflowFinalPackage(workflow.workflow_id), false, "secondary"));
+  return actions;
+}
+
+function itemRow(entry) {
+  const row = document.createElement("div");
+  row.className = `item-row ${entry.kind === "workflow" && entry.id === selectedWorkflowId ? "selected" : ""}`;
+
+  const meta = document.createElement("div");
+  meta.className = "item-meta";
+
+  const title = document.createElement("strong");
+  title.textContent = entry.id;
+  meta.appendChild(title);
+
+  const type = document.createElement("span");
+  type.textContent = `${entry.type} / ${entry.subtype || "unknown"}`;
+  meta.appendChild(type);
+
+  const status = document.createElement("span");
+  status.appendChild(makeStatusLabel(entry.status));
+  meta.appendChild(status);
+
+  const path = document.createElement("span");
+  path.textContent = entry.path;
+  meta.appendChild(path);
+
+  row.appendChild(meta);
+  row.appendChild(entry.kind === "workflow" ? workflowActions(entry.source) : taskActions(entry.source));
+  return row;
+}
+
+function renderTasks() {
+  taskList.innerHTML = "";
+  const entries = [
+    ...currentWorkflows.map(makeWorkflowEntry),
+    ...currentTasks.map(makeTaskEntry),
+  ].filter(entryMatchesFilter);
+  entries.sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
+
+  if (!entries.length) {
+    taskList.textContent = "No tasks or workflows found.";
+    return;
+  }
+  for (const entry of entries) {
+    taskList.appendChild(itemRow(entry));
+  }
+}
+
+async function refreshTasks() {
+  taskList.innerHTML = "Loading tasks...";
+  try {
+    const data = await requestJson(`${API_BASE}/api/tasks`);
+    currentTasks = Array.isArray(data.tasks) ? data.tasks : [];
+    if (Array.isArray(data.errors) && data.errors.length) {
+      renderJson(runResult, { task_errors: data.errors });
+    }
+    renderTasks();
+  } catch (error) {
+    taskList.textContent = "";
+    renderError(runResult, error);
+  }
+}
+
+async function refreshWorkflows() {
+  try {
+    const data = await requestJson(`${API_BASE}/api/workflows`);
+    currentWorkflows = Array.isArray(data.workflows) ? data.workflows : [];
+    if (Array.isArray(data.errors) && data.errors.length) {
+      renderJson(fileResult, { workflow_errors: data.errors });
+    }
+    renderTasks();
+  } catch (error) {
+    renderError(fileResult, error);
+  }
+}
+
+async function refreshAll() {
+  await Promise.all([refreshTasks(), refreshWorkflows()]);
+}
+
+async function runTask(taskId) {
+  if (!taskId) {
+    runResult.textContent = "Missing task_id.";
+    return;
+  }
+  try {
+    const data = await requestJson(`${API_BASE}/api/tasks/${encodeURIComponent(taskId)}/run`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ real_run: false }),
+    });
+    renderJson(runResult, data);
+    await refreshAll();
+  } catch (error) {
+    renderError(runResult, error);
+    await refreshAll();
+  }
+}
+
+async function retryTask(taskId) {
+  if (!taskId) {
+    runResult.textContent = "Missing task_id.";
+    return;
+  }
+  try {
+    const data = await requestJson(`${API_BASE}/api/tasks/${encodeURIComponent(taskId)}/retry`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ real_run: false }),
+    });
+    renderJson(runResult, data);
+    await refreshAll();
+    await loadTaskDetail(taskId);
+  } catch (error) {
+    renderError(runResult, error);
+    await refreshAll();
+  }
+}
+
+function renderTaskDetail(task) {
+  selectedWorkflowId = "";
+  selectedWorkflowDetail = null;
+  workflowSummary.textContent = "Select a workflow to inspect.";
+  workflowStages.textContent = "No workflow selected.";
+  failedWorkflowPanel.textContent = "No failed workflow selected.";
+
+  const files = task.files || {};
+  const lines = [
+    `task_id: ${task.task_id || ""}`,
+    `task_type: single_task`,
+    `status: ${taskDisplayStatus(task)}`,
+    `trace_id: ${task.trace_id || ""}`,
+    `plan_id: ${task.plan_id || ""}`,
+    `planner_version: ${task.planner_version || ""}`,
+    `execution_plan: ${task.execution_plan_path || ""}`,
+    `steps: ${task.plan_steps_count || 0}`,
+    `current_step: ${task.current_step || ""}`,
+    `error_reason: ${task.error_reason || ""}`,
+    `prompt: ${task.prompt || ""}`,
+    `path: ${task.path || ""}`,
+    `output_dir: ${task.output_dir || ""}`,
+    `created_at: ${task.created_at || "unknown"}`,
+    `updated_at: ${task.updated_at || "unknown"}`,
+    `result.json: ${files.result_json ? "Found" : "Not found"}`,
+    `adapter_result.json: ${files.adapter_result_json ? "Found" : "Not found"}`,
+    `execution_plan.json: ${files.execution_plan_json ? "Found" : "Not found"}`,
+    `context.json: ${files.context_json ? "Found" : "Not found"}`,
+    `standard_task_request.json: ${files.standard_task_request_json ? "Found" : "Not found"}`,
+    `logs.txt: ${files.logs_txt ? "Found" : "Not found"}`,
+    `outputs dir: ${files.outputs_dir ? "Found" : "Not found"}`,
+  ];
+  const outputFiles = Array.isArray(task.output_files) ? task.output_files : [];
+  if (outputFiles.length) {
+    lines.push("", "output_files:", ...outputFiles.map((item) => `- ${item}`));
+  }
+  const stepStatuses = Array.isArray(task.step_statuses) ? task.step_statuses : [];
+  if (stepStatuses.length) {
+    lines.push("", "step_statuses:", ...stepStatuses.map((item) => `- ${item.step_name || item.step_id}: ${item.status || ""}`));
+  }
+  detailResult.textContent = lines.join("\n");
+  renderTaskFileActions(task.task_id);
+  renderTasks();
+}
+
+function clearActions() {
+  fileActions.innerHTML = "";
+}
+
+function renderTaskFileActions(taskId) {
+  clearActions();
+  fileActions.appendChild(makeButton("View Result", () => viewTaskFile(taskId, "result.json")));
+  fileActions.appendChild(makeButton("View Adapter Result", () => viewTaskFile(taskId, "adapter_result.json")));
+  fileActions.appendChild(makeButton("View Plan", () => viewTaskFile(taskId, "execution_plan.json"), false, "secondary"));
+  fileActions.appendChild(makeButton("View Context", () => viewTaskFile(taskId, "context.json"), false, "secondary"));
+  fileActions.appendChild(makeButton("View Standard Request", () => viewTaskFile(taskId, "standard_task_request.json"), false, "secondary"));
+  fileActions.appendChild(makeButton("View Logs", () => viewTaskFile(taskId, "logs.txt")));
+  fileActions.appendChild(makeButton("Open Folder", () => openTaskFolder(taskId), false, "secondary"));
+}
+
+async function loadTaskDetail(taskId) {
+  if (!taskId) {
+    detailResult.textContent = "Missing task_id.";
+    return;
+  }
+  fileResult.textContent = "No file selected.";
+  try {
+    const data = await requestJson(`${API_BASE}/api/tasks/${encodeURIComponent(taskId)}`);
+    renderTaskDetail(data.task || data);
+  } catch (error) {
+    renderError(detailResult, error);
+  }
+}
+
+function renderWorkflowSummary(workflow) {
+  const lines = [
+    `workflow_id: ${workflow.workflow_id || ""}`,
+    `workflow_type: ${workflow.workflow_type || ""}`,
+    `task_type: ${workflow.task_type || "workflow_task"}`,
+    `mode: ${workflow.mode || ""}`,
+    `status: ${workflowDisplayStatus(workflow)}`,
+    `trace_id: ${workflow.trace_id || ""}`,
+    `plan_id: ${workflow.plan_id || ""}`,
+    `planner_version: ${workflow.planner_version || ""}`,
+    `steps: ${workflow.plan_steps_count || 0}`,
+    `current_step: ${workflow.current_step || ""}`,
+    `error_reason: ${workflow.error_reason || ""}`,
+    `path: ${workflow.path || ""}`,
+    `source: ${workflow.source || ""}`,
+    `package_path: ${workflow.package_path || ""}`,
+    `provider: ${workflow.provider || ""}`,
+    `model: ${workflow.model || ""}`,
+    `workflow_result.json: ${workflow.workflow_result ? "Found" : "Not Found"}`,
+    `workflow_state.json: ${workflow.workflow_state ? "Found" : "Not Found"}`,
+    `result.json: ${workflow.result_json ? "Found" : "Not Found"}`,
+    `adapter_result.json: ${workflow.adapter_result_json ? "Found" : "Not Found"}`,
+    `logs.txt: ${workflow.logs_txt ? "Found" : "Not Found"}`,
+    `final_package: ${workflow.final_package ? "Found" : "Not Found"}`,
+    `package_index.json: ${workflow.package_index ? "Found" : "Not Found"}`,
+  ];
+  const stepStatuses = Array.isArray(workflow.step_statuses) ? workflow.step_statuses : [];
+  if (stepStatuses.length) {
+    lines.push("", "step_statuses:", ...stepStatuses.map((item) => `- ${item.step_name || item.step_id}: ${item.status || ""}`));
+  }
+  workflowSummary.textContent = lines.join("\n");
+  detailResult.textContent = lines.join("\n");
+}
+
+async function renderFailurePanel(workflowId) {
+  failedWorkflowPanel.textContent = "Loading failure panel...";
+  try {
+    const data = await requestJson(`${API_BASE}/api/workflows/${encodeURIComponent(workflowId)}/failures`);
+    const panel = data.failure_panel || {};
+    const failures = Array.isArray(panel.failures) ? panel.failures : [];
+    if (!failures.length && normalized(panel.status) !== "failed") {
+      failedWorkflowPanel.textContent = "No failures detected.";
+      return;
+    }
+    const lines = [
+      `workflow_id: ${panel.workflow_id || workflowId}`,
+      `status: ${panel.status || ""}`,
+      `failed_stage: ${panel.failed_stage || "-"}`,
+      `error_type: ${panel.error_type || "-"}`,
+      `error_message: ${panel.error_message || "-"}`,
+      "",
+      "Failures:",
+    ];
+    for (const failure of failures) {
+      lines.push(
+        `#${failure.stage_index || "-"} ${failure.stage_id || ""} / ${failure.stage_type || ""}`,
+        `  status: ${failure.status || ""}`,
+        `  error_type: ${failure.error_type || "-"}`,
+        `  error_message: ${failure.error_message || "-"}`,
+        `  stage_result: ${failure.stage_result_path || "-"}`,
+      );
+    }
+    failedWorkflowPanel.textContent = lines.join("\n");
+  } catch (error) {
+    renderError(failedWorkflowPanel, error);
+  }
+}
+
+const STAGE_ARTIFACTS = {
+  "02_analyze_reference_video": [
+    ["reference_analysis.md", "stages/02_analyze_reference_video/reference_analysis.md"],
+    ["reference_analysis.json", "stages/02_analyze_reference_video/reference_analysis.json"],
+  ],
+  "03_extract_keyframes": [["keyframes_index.json", "stages/03_extract_keyframes/keyframes_index.json"]],
+  "04_generate_storyboards": [["storyboard_generation_task.json", "stages/04_generate_storyboards/storyboard_generation_task.json"]],
+  "05_generate_video_prompt": [
+    ["video_prompt.txt", "stages/05_generate_video_prompt/video_prompt.txt"],
+    ["video_prompt.json", "stages/05_generate_video_prompt/video_prompt.json"],
+  ],
+  "06_prepare_video_generation_task": [["video_generation_task.json", "stages/06_prepare_video_generation_task/video_generation_task.json"]],
+  "07_dry_run_video_generation": [
+    ["execution_plan.json", "stages/07_dry_run_video_generation/execution_plan.json"],
+    ["adapter_result.json", "stages/07_dry_run_video_generation/adapter_result.json"],
+  ],
+  "08_package_outputs": [["package_index.json", "stages/08_package_outputs/final_package/package_index.json"]],
+};
+
+function workflowPackageIndexPath(workflow) {
+  return workflow.source === "workspace/tasks"
+    ? "package_index.json"
+    : "stages/08_package_outputs/final_package/package_index.json";
+}
+
+function renderWorkflowStages(workflow) {
+  workflowStages.innerHTML = "";
+  const stages = Array.isArray(workflow.stages) ? workflow.stages : [];
+  if (!stages.length) {
+    workflowStages.textContent = "No stages found.";
+    return;
+  }
+
+  for (const stage of stages) {
+    const row = document.createElement("div");
+    row.className = "stage-row";
+
+    const meta = document.createElement("div");
+    meta.className = "stage-meta";
+    const title = document.createElement("strong");
+    title.textContent = `#${stage.stage_index || "-"} ${stage.stage_id || ""} ${stage.stage_type || ""}`;
+    meta.appendChild(title);
+    meta.appendChild(makeStatusLabel(stageDisplayStatus(stage.status)));
+    const inputSummary = document.createElement("span");
+    inputSummary.textContent = `inputs: ${stage.input_summary || "-"}`;
+    meta.appendChild(inputSummary);
+    const outputSummary = document.createElement("span");
+    outputSummary.textContent = `outputs: ${stage.output_summary || "-"}`;
+    meta.appendChild(outputSummary);
+    const duration = document.createElement("span");
+    duration.textContent = `duration_ms: ${stage.duration_ms ?? "-"}`;
+    meta.appendChild(duration);
+    const retryCount = document.createElement("span");
+    retryCount.textContent = `retry_count: ${stage.retry_count ?? 0}`;
+    meta.appendChild(retryCount);
+    if (stage.error) {
+      const error = document.createElement("span");
+      error.className = "stage-error";
+      error.textContent = `error: ${typeof stage.error === "string" ? stage.error : JSON.stringify(stage.error)}`;
+      meta.appendChild(error);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "stage-actions";
+    actions.appendChild(makeButton("Stage Detail", () => renderStageDetail(workflow, stage), false, "secondary"));
+    actions.appendChild(
+      makeButton(
+        "View Stage Result",
+        () => viewWorkflowFile(workflow.workflow_id, `stages/${stage.stage_id}/stage_result.json`),
+        !stage.stage_result,
+        "secondary",
+      ),
+    );
+    const artifacts = STAGE_ARTIFACTS[stage.stage_id] || [];
+    for (const [label, path] of artifacts) {
+      actions.appendChild(makeButton(label, () => viewWorkflowFile(workflow.workflow_id, path), false, "secondary"));
+    }
+    if (stage.stage_id === "08_package_outputs") {
+      actions.appendChild(makeButton("Open Final Package", () => openWorkflowFinalPackage(workflow.workflow_id), false, "secondary"));
+    }
+
+    row.appendChild(meta);
+    row.appendChild(actions);
+    row.addEventListener("click", (event) => {
+      if (event.target && event.target.tagName === "BUTTON") return;
+      renderStageDetail(workflow, stage);
+    });
+    workflowStages.appendChild(row);
+  }
+}
+
+function renderStageDetail(workflow, stage) {
+  const lines = [
+    `workflow_id: ${workflow.workflow_id || ""}`,
+    `stage_index: ${stage.stage_index || "-"}`,
+    `stage_id: ${stage.stage_id || ""}`,
+    `stage_name: ${stage.stage_name || stage.stage_type || ""}`,
+    `status: ${stageDisplayStatus(stage.status)}`,
+    `duration_ms: ${stage.duration_ms ?? "-"}`,
+    `retry_count: ${stage.retry_count ?? 0}`,
+    `input_summary: ${stage.input_summary || "-"}`,
+    `output_summary: ${stage.output_summary || "-"}`,
+    "",
+    "inputs:",
+    JSON.stringify(stage.inputs || {}, null, 2),
+    "",
+    "outputs:",
+    JSON.stringify(stage.outputs || {}, null, 2),
+  ];
+  if (stage.error) {
+    lines.push("", "error:", JSON.stringify(stage.error, null, 2));
+  }
+  detailResult.textContent = lines.join("\n");
+  clearActions();
+  fileActions.appendChild(
+    makeButton(
+      "View Stage Result",
+      () => viewWorkflowFile(workflow.workflow_id, `stages/${stage.stage_id}/stage_result.json`),
+      !stage.stage_result,
+    ),
+  );
+  fileActions.appendChild(makeButton("View Logs", () => viewWorkflowFile(workflow.workflow_id, "logs.txt"), false, "secondary"));
+  const outputs = stage.outputs || {};
+  for (const [key, value] of Object.entries(outputs)) {
+    if (typeof value === "string" && /\.(json|txt|md)$/i.test(value)) {
+      fileActions.appendChild(makeButton(key, () => viewWorkflowFile(workflow.workflow_id, value), false, "secondary"));
+    }
+  }
+  if (stage.error) {
+    fileResult.textContent = JSON.stringify(stage.error, null, 2);
+  }
+}
+
+function renderWorkflowActions(workflowId) {
+  clearActions();
+  const workflow = selectedWorkflowDetail || {};
+  const packageWorkflow = workflow.source === "workspace/tasks";
+  fileActions.appendChild(makeButton("View Workflow Task", () => viewWorkflowFile(workflowId, "workflow_task.json")));
+  fileActions.appendChild(makeButton("View Workflow Result", () => viewWorkflowFile(workflowId, packageWorkflow ? "result.json" : "workflow_result.json")));
+  fileActions.appendChild(makeButton("View Workflow State", () => viewWorkflowFile(workflowId, "workflow_state.json"), packageWorkflow));
+  fileActions.appendChild(makeButton("View Logs", () => viewWorkflowFile(workflowId, "logs.txt")));
+  fileActions.appendChild(makeButton("View Package Index", () => viewWorkflowFile(workflowId, workflowPackageIndexPath(workflow))));
+  if (packageWorkflow) {
+    fileActions.appendChild(makeButton("View Provider Request", () => viewWorkflowFile(workflowId, "provider_request.json"), false, "secondary"));
+    fileActions.appendChild(makeButton("View Provider Payload", () => viewWorkflowFile(workflowId, "provider_payload.json"), false, "secondary"));
+    fileActions.appendChild(makeButton("View Adapter Result", () => viewWorkflowFile(workflowId, "adapter_result.json"), false, "secondary"));
+  }
+  fileActions.appendChild(makeButton("Open Workflow Folder", () => openWorkflowFolder(workflowId), false, "secondary"));
+  fileActions.appendChild(makeButton("Open Final Package", () => openWorkflowFinalPackage(workflowId), packageWorkflow, "secondary"));
+}
+
+async function loadWorkflowDetail(workflowId) {
+  if (!workflowId) {
+    detailResult.textContent = "Missing workflow_id.";
+    return;
+  }
+  selectedWorkflowId = workflowId;
+  fileResult.textContent = "No file selected.";
+  try {
+    const data = await requestJson(`${API_BASE}/api/workflows/${encodeURIComponent(workflowId)}`);
+    const workflow = data.workflow || data;
+    selectedWorkflowDetail = workflow;
+    renderWorkflowSummary(workflow);
+    renderWorkflowStages(workflow);
+    renderWorkflowActions(workflow.workflow_id);
+    await renderFailurePanel(workflow.workflow_id);
+    renderTasks();
+  } catch (error) {
+    renderError(detailResult, error);
+  }
+}
+
+function formatFileContent(path, content) {
+  if (path.endsWith(".json")) {
+    try {
+      return JSON.stringify(JSON.parse(content), null, 2);
+    } catch {
+      return content || "(empty file)";
+    }
+  }
+  return content || "(empty file)";
+}
+
+async function viewTaskFile(taskId, name) {
+  try {
+    const data = await requestJson(
+      `${API_BASE}/api/tasks/${encodeURIComponent(taskId)}/file?name=${encodeURIComponent(name)}`,
+    );
+    fileResult.textContent = formatFileContent(name, data.content || "");
+  } catch (error) {
+    renderError(fileResult, error);
+  }
+}
+
+async function viewWorkflowFile(workflowId, path) {
+  try {
+    const data = await requestJson(
+      `${API_BASE}/api/workflows/${encodeURIComponent(workflowId)}/file?path=${encodeURIComponent(path)}`,
+    );
+    fileResult.textContent = formatFileContent(path, data.content || "");
+  } catch (error) {
+    renderError(fileResult, error);
+  }
+}
+
+async function openTaskFolder(taskId) {
+  try {
+    const data = await requestJson(`${API_BASE}/api/tasks/${encodeURIComponent(taskId)}/open-folder`, {
+      method: "POST",
+    });
+    renderJson(fileResult, data);
+  } catch (error) {
+    renderError(fileResult, error);
+  }
+}
+
+async function openWorkflowFolder(workflowId) {
+  try {
+    const data = await requestJson(`${API_BASE}/api/workflows/${encodeURIComponent(workflowId)}/open-folder`, {
+      method: "POST",
+    });
+    renderJson(fileResult, data);
+  } catch (error) {
+    renderError(fileResult, error);
+  }
+}
+
+async function openWorkflowFinalPackage(workflowId) {
+  try {
+    const data = await requestJson(`${API_BASE}/api/workflows/${encodeURIComponent(workflowId)}/open-final-package`, {
+      method: "POST",
+    });
+    renderJson(fileResult, data);
+  } catch (error) {
+    renderError(fileResult, error);
+  }
+}
+
+document.getElementById("checkHealthBtn").addEventListener("click", checkHealth);
+document.getElementById("createTaskBtn").addEventListener("click", createTask);
+document.getElementById("previewWorkflowTaskBtn").addEventListener("click", previewWorkflowTask);
+document.getElementById("createWorkflowTaskBtn").addEventListener("click", createWorkflowTaskPackage);
+document.getElementById("previewReviewBtn").addEventListener("click", previewReview);
+document.getElementById("createReviewPackageBtn").addEventListener("click", createReviewPackage);
+document.getElementById("videoProviderSelect").addEventListener("change", () => {
+  const model = providerDefaultModel(selectedProviderCapabilities());
+  if (model) document.getElementById("videoModelInput").value = model;
+  renderProviderCapabilities();
+});
+document.getElementById("durationInput").addEventListener("input", renderProviderCapabilities);
+document.getElementById("aspectRatioInput").addEventListener("input", renderProviderCapabilities);
+document.getElementById("resolutionInput").addEventListener("input", renderProviderCapabilities);
+document.getElementById("fpsInput").addEventListener("input", renderProviderCapabilities);
+document.getElementById("refreshTasksBtn").addEventListener("click", refreshAll);
+document.getElementById("refreshAllBtn").addEventListener("click", refreshAll);
+document.getElementById("refreshWorkflowsBtn").addEventListener("click", refreshWorkflows);
+document.getElementById("focusCreateTaskBtn").addEventListener("click", () => {
+  document.getElementById("createTaskPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+  document.getElementById("taskPrompt").focus();
+});
+document.getElementById("createWorkflowBtn").addEventListener("click", () => {
+  document.getElementById("createWorkflowPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+  document.getElementById("workflowPromptInput").focus();
+});
+statusFilter.addEventListener("change", renderTasks);
+categoryFilter.addEventListener("change", renderTasks);
+searchInput.addEventListener("input", renderTasks);
+
+checkHealth().catch((error) => renderError(healthResult, error));
+loadVideoProviders().catch((error) => renderError(providerCapabilities, error));
+refreshAll().catch((error) => renderError(runResult, error));

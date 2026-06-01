@@ -1,0 +1,13 @@
+{
+  "workflow_type": "social_media_daily",
+  "description": "Placeholder for future social media workflow. Not executable in V1.1.",
+  "enabled": false,
+  "future_stages": [
+    "fetch_social_posts",
+    "summarize_posts",
+    "extract_topics",
+    "generate_publish_copy",
+    "generate_image_prompts",
+    "package_outputs"
+  ]
+}

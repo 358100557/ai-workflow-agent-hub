@@ -1,0 +1,19 @@
+{
+  "version": "0.6",
+  "task_id": "auto",
+  "task_type": "image_edit",
+  "user_request": "只需要把右侧球包在保持结构基础上等比例在左右方向略微拉长一点，让右侧球包与左侧爸爸球包视觉尺寸一致，两个球包的球杆都变直，左边球杆之间白色的缝隙去掉，其他保持不变。",
+  "source_images": [
+    "inputs/source/father_son_golf_banner.png"
+  ],
+  "reference_images": [],
+  "assets": [],
+  "output_dir": "auto",
+  "run_mode": "dry_run",
+  "notify_feishu": true,
+  "metadata": {
+    "created_from": "manual_example",
+    "priority": "normal"
+  }
+}
+

@@ -1,0 +1,7 @@
+{
+  "feishu": {
+    "app_id": "请填写飞书 App ID",
+    "app_secret": "请填写飞书 App Secret",
+    "chat_id": "获取后填写 AI任务 群 chat_id"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "task_type": "workflow_task",
+  "workflow_type": "video_pipeline_basic",
+  "workflow_id": "workflow_demo_video_missing_reference",
+  "mode": "dry_run",
+  "inputs": {
+    "reference_video": "inputs/missing_reference_video.mp4",
+    "product_images": [
+      "inputs/product_001.png"
+    ],
+    "user_goal": "缺少参考视频时验证 stop_on_fail",
+    "duration": 6,
+    "aspect_ratio": "9:16"
+  },
+  "fail_policy": {
+    "type": "stop_on_fail"
+  },
+  "final_notify": {
+    "type": "console"
+  }
+}

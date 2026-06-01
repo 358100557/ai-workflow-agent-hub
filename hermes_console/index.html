@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hermes Console V1.5.0</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <h1>Hermes Console</h1>
+          <p>Version: V1.5.0</p>
+        </div>
+        <div class="top-actions">
+          <span id="healthBadge" class="status-label muted">Health: Unknown</span>
+          <span class="mode-pill">Mode: dry-run</span>
+          <button id="refreshAllBtn" type="button">Refresh</button>
+          <button id="focusCreateTaskBtn" type="button">Create Task</button>
+          <button id="createWorkflowBtn" type="button">Create Workflow</button>
+        </div>
+      </header>
+
+      <section id="createTaskPanel" class="panel">
+        <div class="panel-head">
+          <h2>Create Task</h2>
+          <div class="panel-actions">
+            <button id="checkHealthBtn" type="button">Check Health</button>
+            <button id="createTaskBtn" type="button">Create Task</button>
+          </div>
+        </div>
+        <label for="taskPrompt">Prompt</label>
+        <textarea
+          id="taskPrompt"
+          name="taskPrompt"
+          rows="4"
+          placeholder="请输入任务描述"
+        >生成一张高端高尔夫球包产品广告图，真实摄影风格</textarea>
+        <div class="form-row">
+          <label for="modeSelect">Mode</label>
+          <select id="modeSelect">
+            <option value="dry-run" selected>dry-run</option>
+            <option value="real-run">real-run</option>
+          </select>
+        </div>
+        <pre id="healthResult" class="result compact">No health check yet.</pre>
+        <pre id="createResult" class="result compact">No task created yet.</pre>
+      </section>
+
+      <section id="createWorkflowPanel" class="panel">
+        <div class="panel-head">
+          <h2>Create Workflow Task</h2>
+          <div class="panel-actions">
+            <button id="previewWorkflowTaskBtn" type="button">Preview JSON</button>
+            <button id="createWorkflowTaskBtn" type="button">Create Task Package</button>
+          </div>
+        </div>
+        <div class="workflow-form">
+          <div>
+            <label for="workflowNameInput">Workflow Name</label>
+            <input id="workflowNameInput" type="text" value="workflow_demo_video_001" />
+          </div>
+          <div>
+            <label for="workflowTemplateSelect">Workflow Template</label>
+            <select id="workflowTemplateSelect">
+              <option value="video_pipeline_basic" selected>video_pipeline_basic</option>
+            </select>
+          </div>
+          <div class="wide-field">
+            <label for="workflowPromptInput">Prompt</label>
+            <textarea id="workflowPromptInput" rows="3">根据参考视频和分镜图生成一条 9:16 的 6 秒高尔夫广告视频</textarea>
+          </div>
+          <div>
+            <label for="workflowModeSelect">Mode</label>
+            <select id="workflowModeSelect">
+              <option value="dry-run" selected>dry-run</option>
+              <option value="real-run">real-run</option>
+            </select>
+          </div>
+          <div>
+            <label for="videoProviderSelect">Video Provider</label>
+            <select id="videoProviderSelect">
+              <option value="mock_video" selected>mock_video</option>
+              <option value="runninghub_video">runninghub_video (reserved)</option>
+              <option value="gemini_video">gemini_video (reserved)</option>
+              <option value="kling_video">kling_video (reserved)</option>
+              <option value="seedance_video">seedance_video (reserved)</option>
+              <option value="jimeng_video">jimeng_video (reserved)</option>
+              <option value="libtv_video">libtv_video (reserved)</option>
+            </select>
+          </div>
+          <div>
+            <label for="videoModelInput">Model</label>
+            <input id="videoModelInput" type="text" value="mock-video-v1" />
+          </div>
+          <div>
+            <label for="aspectRatioInput">Aspect Ratio</label>
+            <input id="aspectRatioInput" type="text" value="9:16" />
+          </div>
+          <div>
+            <label for="durationInput">Duration</label>
+            <input id="durationInput" type="number" min="1" value="6" />
+          </div>
+          <div>
+            <label for="fpsInput">FPS</label>
+            <input id="fpsInput" type="number" min="1" value="24" />
+          </div>
+          <div>
+            <label for="resolutionInput">Resolution</label>
+            <input id="resolutionInput" type="text" value="1080x1920" />
+          </div>
+        </div>
+        <h2 class="section-title">Provider Capabilities</h2>
+        <pre id="providerCapabilities" class="capabilities-block">Loading provider capabilities...</pre>
+        <pre id="workflowCreateResult" class="result compact">No workflow preview yet.</pre>
+      </section>
+
+      <details id="crossReviewPanel" class="panel collapsible-panel">
+        <summary>Cross-Review / Architecture Review</summary>
+        <div class="panel-note">
+          Disabled by default. Nothing runs unless Review Enabled is checked and a button is clicked.
+        </div>
+        <div class="workflow-form review-form">
+          <div>
+            <label for="reviewEnabledInput">Review Enabled</label>
+            <label class="checkbox-line">
+              <input id="reviewEnabledInput" type="checkbox" />
+              <span>Enable explicit review</span>
+            </label>
+          </div>
+          <div>
+            <label for="reviewerProviderSelect">Reviewer Provider</label>
+            <select id="reviewerProviderSelect">
+              <option value="mock_reviewer" selected>mock_reviewer</option>
+              <option value="claude_reviewer">claude_reviewer (reserved)</option>
+              <option value="gemini_reviewer">gemini_reviewer (reserved)</option>
+              <option value="deepseek_reviewer">deepseek_reviewer (reserved)</option>
+              <option value="kimi_reviewer">kimi_reviewer (reserved)</option>
+              <option value="qwen_reviewer">qwen_reviewer (reserved)</option>
+              <option value="doubao_reviewer">doubao_reviewer (reserved)</option>
+              <option value="chatgpt_reviewer">chatgpt_reviewer (reserved)</option>
+            </select>
+          </div>
+          <div>
+            <label for="reviewTypeSelect">Review Type</label>
+            <select id="reviewTypeSelect">
+              <option value="architecture_review" selected>architecture_review</option>
+              <option value="risk_review">risk_review</option>
+              <option value="implementation_plan_review">implementation_plan_review</option>
+              <option value="release_gate_review">release_gate_review</option>
+            </select>
+          </div>
+          <div>
+            <label for="riskLevelSelect">Risk Level</label>
+            <select id="riskLevelSelect">
+              <option value="low">low</option>
+              <option value="medium">medium</option>
+              <option value="high" selected>high</option>
+            </select>
+          </div>
+          <div class="wide-field">
+            <label for="reviewTargetNameInput">Target Name</label>
+            <input id="reviewTargetNameInput" type="text" value="Hermes Console V1.6 Provider Capabilities Proposal" />
+          </div>
+          <div class="wide-field">
+            <label for="reviewContentInput">Content</label>
+            <textarea id="reviewContentInput" rows="4">Mock Codex proposal content for cross-review skeleton validation.</textarea>
+          </div>
+        </div>
+        <div class="panel-actions left-actions">
+          <button id="previewReviewBtn" type="button">Preview Review</button>
+          <button id="createReviewPackageBtn" type="button">Create Review Package</button>
+        </div>
+        <pre id="reviewResult" class="result compact">Cross-Review is disabled by default.</pre>
+      </details>
+
+      <section class="inspector-grid">
+        <aside class="panel list-panel">
+          <div class="panel-head">
+            <h2>Tasks &amp; Workflows</h2>
+            <button id="refreshTasksBtn" type="button">Refresh</button>
+          </div>
+          <div class="filters">
+            <label for="categoryFilter">Category</label>
+            <select id="categoryFilter">
+              <option value="all" selected>All</option>
+              <option value="single">Single Tasks</option>
+              <option value="workflow">Workflows</option>
+            </select>
+            <label for="statusFilter">Status</label>
+            <select id="statusFilter">
+              <option value="all" selected>All</option>
+              <option value="created">Created</option>
+              <option value="running">Running</option>
+              <option value="done">Done</option>
+              <option value="failed">Failed</option>
+            </select>
+            <label for="searchInput">Search</label>
+            <input id="searchInput" type="search" placeholder="id or type" />
+          </div>
+          <div id="taskList" class="item-list"></div>
+          <pre id="runResult" class="result compact">No task run yet.</pre>
+        </aside>
+
+        <section class="panel workflow-panel">
+          <div class="panel-head">
+            <h2>Workflow Detail</h2>
+            <button id="refreshWorkflowsBtn" type="button">Refresh Workflows</button>
+          </div>
+          <div id="workflowSummary" class="summary-block">Select a workflow to inspect.</div>
+          <h2 class="section-title">Failed Workflow Panel</h2>
+          <div id="failedWorkflowPanel" class="failure-block">No failed workflow selected.</div>
+          <h2 class="section-title">Workflow Stages</h2>
+          <div id="workflowStages" class="stage-list">No workflow selected.</div>
+        </section>
+
+        <aside class="panel detail-panel">
+          <div class="panel-head">
+            <h2>Detail / Actions</h2>
+          </div>
+          <pre id="detailResult" class="result">Select a task or workflow to view details.</pre>
+          <div id="fileActions" class="panel-actions action-grid"></div>
+          <h2 class="section-title">File Viewer</h2>
+          <pre id="fileResult" class="result viewer">No file selected.</pre>
+        </aside>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>

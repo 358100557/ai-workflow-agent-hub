@@ -1,0 +1,15 @@
+{
+  "review_enabled": false,
+  "review_mode": "disabled",
+  "auto_trigger": false,
+  "risk_level": "high",
+  "provider": "mock_reviewer",
+  "model": "mock-reviewer-v1",
+  "review_type": "architecture_review",
+  "target_type": "codex_plan",
+  "target_name": "Disabled Cross-Review Demo",
+  "rules": [
+    "Cross-Review is forbidden to auto-trigger by default"
+  ],
+  "content": "This disabled demo must not create a review package."
+}

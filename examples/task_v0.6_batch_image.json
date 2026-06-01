@@ -1,0 +1,20 @@
+{
+  "version": "0.6",
+  "task_id": "auto",
+  "task_type": "batch_image_generation",
+  "user_request": "根据产品图批量生成 4 张高端高尔夫球包广告图，分别是球场草地、黑色棚拍、父亲节生活方式、蓝色科技风格。保持 ASK ECHO 球包结构准确，logo 清晰。",
+  "source_images": [],
+  "reference_images": [
+    "inputs/reference/bag_product_01.png"
+  ],
+  "assets": [],
+  "output_dir": "auto",
+  "run_mode": "dry_run",
+  "notify_feishu": true,
+  "metadata": {
+    "created_from": "manual_example",
+    "priority": "normal",
+    "count": 4
+  }
+}
+
