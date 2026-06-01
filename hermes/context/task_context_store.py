@@ -7,6 +7,7 @@ from typing import Any
 
 from hermes.observability.trace_writer import safe_write_trace_event
 from hermes.schemas.error_event import ErrorEvent
+from hermes.schemas.failure_review import FailureReview
 from hermes.schemas.retry_attempt import RetryAttempt
 from hermes.schemas.task_context import TaskContext, normalize_context_status
 from hermes.schemas.task_request import StandardTaskRequest, now_iso, sanitize_for_storage
@@ -44,7 +45,7 @@ def _step_payload(step_info: dict[str, Any]) -> dict[str, Any]:
     status = str(step_info.get("status") or "done")
     payload = {
         "step_name": str(step_info.get("step_name") or step_info.get("name") or step_info.get("stage_id") or "step"),
-        "status": normalize_context_status(status) if status in {"success", "done", "failed", "running", "created", "partial", "cancelled", "waiting_approval"} else status,
+        "status": normalize_context_status(status) if status in {"success", "done", "failed", "running", "created", "partial", "cancelled", "waiting_approval", "waiting_review"} else status,
         "started_at": str(step_info.get("started_at") or now),
         "ended_at": str(step_info.get("ended_at") or now),
         "input_summary": str(step_info.get("input_summary") or ""),
@@ -223,6 +224,43 @@ class TaskContextStore:
                 if item.get("status") in {"done", "failed", "skipped"} and not item.get("ended_at"):
                     item["ended_at"] = now_iso()
                 break
+        context.updated_at = now_iso()
+        self.save_context(context)
+        return context
+
+    def append_failure_review(self, task_id: str | Path, failure_review: FailureReview | dict[str, Any]) -> TaskContext:
+        context = self.load_context(task_id)
+        payload = failure_review.to_dict() if isinstance(failure_review, FailureReview) else sanitize_for_storage(dict(failure_review))
+        context.failure_reviews.append(payload)
+        context.updated_at = now_iso()
+        self.save_context(context)
+        return context
+
+    def update_failure_review(self, task_id: str | Path, review_id: str, updates: dict[str, Any]) -> TaskContext:
+        context = self.load_context(task_id)
+        review_id_text = str(review_id or "").strip()
+        sanitized_updates = sanitize_for_storage(dict(updates or {}))
+        for item in context.failure_reviews:
+            if isinstance(item, dict) and str(item.get("review_id") or "") == review_id_text:
+                item.update(sanitized_updates)
+                item["updated_at"] = str(sanitized_updates.get("updated_at") or now_iso())
+                break
+        context.updated_at = now_iso()
+        self.save_context(context)
+        return context
+
+    def write_waiting_review(self, task_id: str | Path, failure_review: FailureReview | dict[str, Any]) -> TaskContext:
+        context = self.load_context(task_id)
+        payload = failure_review.to_dict() if isinstance(failure_review, FailureReview) else sanitize_for_storage(dict(failure_review))
+        payload["status"] = str(payload.get("status") or "waiting_review")
+        if payload["status"] == "pending":
+            payload["status"] = "waiting_review"
+        payload["updated_at"] = now_iso()
+        context.failure_reviews.append(payload)
+        context.status = "waiting_review"
+        context.error_reason = str(payload.get("reason") or payload.get("summary") or context.error_reason or "waiting failure review")
+        context.error_detail = sanitize_for_storage(payload)
+        context.current_step = None
         context.updated_at = now_iso()
         self.save_context(context)
         return context

@@ -1,0 +1,42 @@
+{
+  "version": "Hermes V2.1",
+  "title": "Failure Review + Human Recovery",
+  "status": "phase_2_completed",
+  "phases": [
+    {
+      "phase": 1,
+      "name": "FailureReview Schema + Context Store foundation",
+      "status": "completed",
+      "scope": [
+        "Add FailureReview schema",
+        "Add TaskContext.failure_reviews",
+        "Add TaskContextStore failure review write/update methods",
+        "Support waiting_review context status",
+        "Add Phase 1 verification"
+      ]
+    },
+    {
+      "phase": 2,
+      "name": "FailureReviewer rules",
+      "status": "completed",
+      "scope": [
+        "Add FailureReviewer rules module",
+        "Map failure error_type to review decision/status/reason",
+        "Generate standard FailureReview dict records",
+        "Add Phase 2 verification"
+      ]
+    },
+    {
+      "phase": 3,
+      "name": "Executor integration",
+      "status": "pending",
+      "scope": []
+    },
+    {
+      "phase": 4,
+      "name": "Console/API minimal review summary",
+      "status": "pending",
+      "scope": []
+    }
+  ]
+}
