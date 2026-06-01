@@ -1,7 +1,7 @@
 {
   "version": "Hermes V2.1",
   "title": "Failure Review + Human Recovery",
-  "status": "phase_3_completed",
+  "status": "phase_4_completed",
   "phases": [
     {
       "phase": 1,
@@ -41,8 +41,14 @@
     {
       "phase": 4,
       "name": "Console/API minimal review summary",
-      "status": "pending",
-      "scope": []
+      "status": "completed",
+      "scope": [
+        "Expose TaskContext.failure_reviews in read-only Console API details",
+        "Show failure reviews in Hermes Console",
+        "Highlight waiting_review / need_human_review records",
+        "Support failure review sorting and filtering",
+        "Add Phase 4 verification"
+      ]
     }
   ]
 }

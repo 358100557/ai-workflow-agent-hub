@@ -257,6 +257,28 @@ def _error_retry_detail(context: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _failure_review_detail(context: dict[str, Any]) -> dict[str, Any]:
+    raw_reviews = context.get("failure_reviews") if isinstance(context.get("failure_reviews"), list) else []
+    reviews = [item for item in raw_reviews if isinstance(item, dict)]
+    waiting_reviews = [
+        item
+        for item in reviews
+        if str(item.get("status") or "") == "waiting_review" or str(item.get("decision") or "") == "need_human_review"
+    ]
+    latest = reviews[-1] if reviews else {}
+    return {
+        "failure_review_summary": {
+            "total": len(reviews),
+            "waiting_review": len(waiting_reviews),
+            "latest_review_id": str(latest.get("review_id") or ""),
+            "latest_status": str(latest.get("status") or ""),
+            "latest_decision": str(latest.get("decision") or ""),
+            "latest_error_type": str(latest.get("error_type") or ""),
+        },
+        "failure_reviews": reviews,
+    }
+
+
 def _task_log_path(task_id: str, output_dir: Path) -> Path:
     output_log = output_dir / "logs.txt"
     if output_log.exists():
@@ -367,6 +389,7 @@ def _workflow_summary(workflow_dir: Path) -> dict[str, Any]:
     context_status = str(context.get("status") or "").strip()
     plan = context.get("execution_plan") if isinstance(context.get("execution_plan"), dict) else {}
     plan_steps = plan.get("steps") if isinstance(plan.get("steps"), list) else []
+    failure_review_detail = _failure_review_detail(context)
     return {
         "workflow_id": workflow_id,
         "workflow_type": str(
@@ -386,6 +409,7 @@ def _workflow_summary(workflow_dir: Path) -> dict[str, Any]:
         **_health_detail(context),
         **_control_detail(context),
         **_error_retry_detail(context),
+        "failure_review_summary": failure_review_detail["failure_review_summary"],
         "current_step": str(context.get("current_step") or ""),
         "error_reason": str(context.get("error_reason") or ""),
         "mode": str(workflow_result.get("mode") or workflow_task.get("mode") or summary.get("mode") or ""),
@@ -925,6 +949,7 @@ def _task_detail(task_id: str) -> dict[str, Any]:
     context = _task_context(resolved_task_id, task, task_path)
     plan = context.get("execution_plan") if isinstance(context.get("execution_plan"), dict) else {}
     plan_steps = plan.get("steps") if isinstance(plan.get("steps"), list) else []
+    failure_review_detail = _failure_review_detail(context)
 
     return {
         "task_id": resolved_task_id,
@@ -936,6 +961,7 @@ def _task_detail(task_id: str) -> dict[str, Any]:
         **_health_detail(context),
         **_control_detail(context),
         **_error_retry_detail(context),
+        **failure_review_detail,
         "plan_id": str(plan.get("plan_id") or ""),
         "planner_version": str(plan.get("planner_version") or ""),
         "execution_plan_path": _relative_path(execution_plan_path)
@@ -1054,12 +1080,14 @@ def list_tasks() -> dict[str, Any]:
                 task_id = str(task.get("task_id") or path.stem)
                 updated_at = _task_sort_time(path, task)
                 context = _task_context(task_id, task, path)
+                failure_review_detail = _failure_review_detail(context)
                 item = {
                     "task_id": task_id,
                     "status": str(context.get("status") or task.get("status") or ""),
                     "trace_id": str(context.get("trace_id") or ""),
                     "current_step": str(context.get("current_step") or ""),
                     "error_reason": str(context.get("error_reason") or ""),
+                    "failure_review_summary": failure_review_detail["failure_review_summary"],
                     "location": location,
                     "updated_at": updated_at,
                     "path": _relative_path(path),
@@ -1301,6 +1329,7 @@ def get_workflow(workflow_id: str) -> dict[str, Any]:
     context = _workflow_context(workflow_dir)
     plan = context.get("execution_plan") if isinstance(context.get("execution_plan"), dict) else {}
     plan_steps = plan.get("steps") if isinstance(plan.get("steps"), list) else []
+    failure_review_detail = _failure_review_detail(context)
     package_dir = _workflow_package_dir(workflow_dir)
     detail = {
         **summary,
@@ -1311,6 +1340,7 @@ def get_workflow(workflow_id: str) -> dict[str, Any]:
         **_health_detail(context),
         **_control_detail(context),
         **_error_retry_detail(context),
+        **failure_review_detail,
         "step_statuses": [
             {
                 "step_id": str(step.get("step_id") or ""),

@@ -195,6 +195,7 @@
               <option value="running">Running</option>
               <option value="done">Done</option>
               <option value="failed">Failed</option>
+              <option value="waiting_review">Waiting Review</option>
             </select>
             <label for="searchInput">Search</label>
             <input id="searchInput" type="search" placeholder="id or type" />
@@ -209,6 +210,38 @@
             <button id="refreshWorkflowsBtn" type="button">Refresh Workflows</button>
           </div>
           <div id="workflowSummary" class="summary-block">Select a workflow to inspect.</div>
+          <h2 class="section-title">Failure Reviews</h2>
+          <div class="failure-review-controls">
+            <div>
+              <label for="failureReviewSortSelect">Sort</label>
+              <select id="failureReviewSortSelect">
+                <option value="created_at" selected>created_at</option>
+                <option value="updated_at">updated_at</option>
+                <option value="task_id">task_id</option>
+                <option value="step_id">step_id</option>
+                <option value="decision">decision</option>
+                <option value="status">status</option>
+                <option value="error_type">error_type</option>
+              </select>
+            </div>
+            <div>
+              <label for="failureReviewStatusFilter">Status</label>
+              <select id="failureReviewStatusFilter">
+                <option value="all" selected>All</option>
+              </select>
+            </div>
+            <div>
+              <label for="failureReviewDecisionFilter">Decision</label>
+              <select id="failureReviewDecisionFilter">
+                <option value="all" selected>All</option>
+              </select>
+            </div>
+            <div>
+              <label for="failureReviewSearchInput">Search</label>
+              <input id="failureReviewSearchInput" type="search" placeholder="task, step, decision, status, type" />
+            </div>
+          </div>
+          <div id="failureReviewPanel" class="failure-review-list">No task or workflow selected.</div>
           <h2 class="section-title">Failed Workflow Panel</h2>
           <div id="failedWorkflowPanel" class="failure-block">No failed workflow selected.</div>
           <h2 class="section-title">Workflow Stages</h2>

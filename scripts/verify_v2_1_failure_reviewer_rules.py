@@ -130,10 +130,10 @@ def verify_checklist_phase2() -> None:
     payload = json.loads(checklist_path.read_text(encoding="utf-8"))
     phase1 = next(item for item in payload["phases"] if item["phase"] == 1)
     phase2 = next(item for item in payload["phases"] if item["phase"] == 2)
-    later_phases = [item for item in payload["phases"] if item["phase"] > 3]
+    later_phases = [item for item in payload["phases"] if item["phase"] > 4]
     require(phase1["status"] == "completed", "Phase 1 should remain completed")
     require(phase2["status"] == "completed", "Phase 2 should be completed")
-    require(all(item["status"] == "pending" for item in later_phases), "phases after Phase 3 should remain pending")
+    require(all(item["status"] == "pending" for item in later_phases), "phases after Phase 4 should remain pending")
 
 
 def main() -> int:

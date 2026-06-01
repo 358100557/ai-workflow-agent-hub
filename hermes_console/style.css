@@ -237,13 +237,15 @@ textarea {
 }
 
 .item-list,
-.stage-list {
+.stage-list,
+.failure-review-list {
   display: grid;
   gap: 10px;
 }
 
 .item-row,
-.stage-row {
+.stage-row,
+.failure-review-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
@@ -256,6 +258,53 @@ textarea {
 .item-row.selected {
   border-color: #93c5fd;
   background: #eff6ff;
+}
+
+.failure-review-list {
+  max-height: 420px;
+  overflow: auto;
+  border: 1px solid var(--soft-border);
+  border-radius: 8px;
+  padding: 10px;
+  background: #fbfdff;
+}
+
+.failure-review-controls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(120px, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.failure-review-row.waiting-review {
+  border-color: #f59e0b;
+  background: #fffbeb;
+}
+
+.failure-review-meta {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.failure-review-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.failure-review-field {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.failure-review-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #27364f;
+  font-size: 13px;
 }
 
 .item-meta,
@@ -364,6 +413,11 @@ textarea {
   background: #fef3c7;
 }
 
+.status-label.waiting-review {
+  color: #92400e;
+  background: #fef3c7;
+}
+
 .status-label.created {
   color: #1e40af;
   background: #dbeafe;
@@ -380,6 +434,10 @@ textarea {
   }
 
   .workflow-form {
+    grid-template-columns: repeat(2, minmax(160px, 1fr));
+  }
+
+  .failure-review-controls {
     grid-template-columns: repeat(2, minmax(160px, 1fr));
   }
 
@@ -404,7 +462,8 @@ textarea {
   }
 
   .workflow-form,
-  .wide-field {
+  .wide-field,
+  .failure-review-controls {
     display: grid;
     grid-template-columns: 1fr;
     grid-column: span 1;

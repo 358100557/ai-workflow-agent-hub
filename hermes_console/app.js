@@ -15,6 +15,11 @@ const fileActions = document.getElementById("fileActions");
 const workflowSummary = document.getElementById("workflowSummary");
 const workflowStages = document.getElementById("workflowStages");
 const failedWorkflowPanel = document.getElementById("failedWorkflowPanel");
+const failureReviewPanel = document.getElementById("failureReviewPanel");
+const failureReviewSortSelect = document.getElementById("failureReviewSortSelect");
+const failureReviewStatusFilter = document.getElementById("failureReviewStatusFilter");
+const failureReviewDecisionFilter = document.getElementById("failureReviewDecisionFilter");
+const failureReviewSearchInput = document.getElementById("failureReviewSearchInput");
 const workflowCreateResult = document.getElementById("workflowCreateResult");
 const reviewResult = document.getElementById("reviewResult");
 const providerCapabilities = document.getElementById("providerCapabilities");
@@ -24,6 +29,8 @@ let currentWorkflows = [];
 let selectedWorkflowId = "";
 let selectedWorkflowDetail = null;
 let videoProviderCapabilities = {};
+let currentFailureReviews = [];
+let currentFailureReviewContextStatus = "";
 
 function renderJson(element, value) {
   element.textContent = JSON.stringify(value, null, 2);
@@ -56,6 +63,7 @@ function normalized(value) {
 function taskDisplayStatus(task) {
   const status = normalized(task.status);
   const location = normalized(task.location);
+  if (status === "waiting_review") return "Waiting Review";
   if (status === "running" || location === "running") return "Running";
   if (status === "failed" || location === "failed") return "Failed";
   if (status === "done" || status === "success" || location === "done") return "Done";
@@ -64,6 +72,7 @@ function taskDisplayStatus(task) {
 
 function workflowDisplayStatus(workflow) {
   const status = normalized(workflow.status);
+  if (status === "waiting_review") return "Waiting Review";
   if (status === "success") return "Success";
   if (status === "done") return "Done";
   if (status === "failed") return "Failed";
@@ -86,6 +95,7 @@ function statusClass(status) {
   const value = normalized(status);
   if (value === "success" || value === "done") return "done";
   if (value === "failed") return "failed";
+  if (value === "waiting review" || value === "waiting_review") return "waiting-review";
   if (value === "running") return "running";
   if (value === "pending" || value === "created") return "created";
   if (value === "skipped") return "muted";
@@ -97,6 +107,132 @@ function makeStatusLabel(text) {
   label.className = `status-label ${statusClass(text)}`;
   label.textContent = text;
   return label;
+}
+
+function reviewNeedsHuman(review) {
+  return normalized(review.status) === "waiting_review" || normalized(review.decision) === "need_human_review";
+}
+
+function reviewField(review, field) {
+  return String(review[field] || "");
+}
+
+function populateReviewSelect(select, reviews, field) {
+  if (!select) return;
+  const current = select.value || "all";
+  const values = Array.from(new Set(reviews.map((review) => reviewField(review, field)).filter(Boolean))).sort();
+  select.innerHTML = "";
+  const all = document.createElement("option");
+  all.value = "all";
+  all.textContent = "All";
+  select.appendChild(all);
+  for (const value of values) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = value;
+    select.appendChild(option);
+  }
+  select.value = values.includes(current) ? current : "all";
+}
+
+function setFailureReviews(reviews, contextStatus) {
+  currentFailureReviews = Array.isArray(reviews) ? reviews.filter((item) => item && typeof item === "object") : [];
+  currentFailureReviewContextStatus = contextStatus || "";
+  populateReviewSelect(failureReviewStatusFilter, currentFailureReviews, "status");
+  populateReviewSelect(failureReviewDecisionFilter, currentFailureReviews, "decision");
+  renderFailureReviews();
+}
+
+function reviewMatchesFilters(review) {
+  const statusFilterValue = failureReviewStatusFilter ? failureReviewStatusFilter.value : "all";
+  const decisionFilterValue = failureReviewDecisionFilter ? failureReviewDecisionFilter.value : "all";
+  if (statusFilterValue !== "all" && reviewField(review, "status") !== statusFilterValue) return false;
+  if (decisionFilterValue !== "all" && reviewField(review, "decision") !== decisionFilterValue) return false;
+
+  const query = normalized(failureReviewSearchInput ? failureReviewSearchInput.value : "");
+  if (!query) return true;
+  return [
+    "review_id",
+    "task_id",
+    "trace_id",
+    "step_id",
+    "decision",
+    "status",
+    "error_type",
+    "error",
+    "reason",
+    "summary",
+  ].some((field) => normalized(reviewField(review, field)).includes(query));
+}
+
+function sortedFailureReviews() {
+  const sortField = failureReviewSortSelect ? failureReviewSortSelect.value : "created_at";
+  return [...currentFailureReviews].filter(reviewMatchesFilters).sort((a, b) => {
+    const left = reviewField(a, sortField);
+    const right = reviewField(b, sortField);
+    if (sortField === "created_at" || sortField === "updated_at") {
+      return right.localeCompare(left);
+    }
+    return left.localeCompare(right);
+  });
+}
+
+function appendReviewField(container, label, value, className = "failure-review-field") {
+  const item = document.createElement("div");
+  item.className = className;
+  item.textContent = `${label}: ${value || "-"}`;
+  container.appendChild(item);
+}
+
+function renderFailureReviews() {
+  if (!failureReviewPanel) return;
+  failureReviewPanel.innerHTML = "";
+  if (!currentFailureReviews.length) {
+    failureReviewPanel.textContent = "No failure reviews.";
+    return;
+  }
+
+  const reviews = sortedFailureReviews();
+  if (!reviews.length) {
+    failureReviewPanel.textContent = "No failure reviews match the current filters.";
+    return;
+  }
+
+  const header = document.createElement("div");
+  header.className = "failure-review-field";
+  const waitingCount = currentFailureReviews.filter(reviewNeedsHuman).length;
+  header.textContent = `context_status: ${currentFailureReviewContextStatus || "-"} | reviews: ${currentFailureReviews.length} | waiting_review: ${waitingCount}`;
+  failureReviewPanel.appendChild(header);
+
+  for (const review of reviews) {
+    const row = document.createElement("div");
+    row.className = `failure-review-row ${reviewNeedsHuman(review) ? "waiting-review" : ""}`;
+
+    const meta = document.createElement("div");
+    meta.className = "failure-review-meta";
+
+    const title = document.createElement("div");
+    title.className = "failure-review-title";
+    const id = document.createElement("strong");
+    id.textContent = review.review_id || "review";
+    title.appendChild(id);
+    title.appendChild(makeStatusLabel(review.status || "created"));
+    title.appendChild(makeStatusLabel(review.decision || "pending"));
+    meta.appendChild(title);
+
+    appendReviewField(meta, "task_id", review.task_id);
+    appendReviewField(meta, "trace_id", review.trace_id);
+    appendReviewField(meta, "step_id", review.step_id);
+    appendReviewField(meta, "error_type", review.error_type);
+    appendReviewField(meta, "reason", review.reason);
+    appendReviewField(meta, "summary", review.summary);
+    appendReviewField(meta, "error", review.error, "failure-review-text");
+    appendReviewField(meta, "created_at", review.created_at);
+    appendReviewField(meta, "updated_at", review.updated_at);
+
+    row.appendChild(meta);
+    failureReviewPanel.appendChild(row);
+  }
 }
 
 function makeButton(text, handler, disabled = false, variant = "") {
@@ -415,7 +551,8 @@ function entryMatchesFilter(entry) {
   const status = normalized(entry.status);
   if (filter !== "all") {
     if (filter === "done" && status !== "done" && status !== "success") return false;
-    else if (filter !== "done" && status !== filter) return false;
+    else if (filter === "waiting_review" && status !== "waiting review" && status !== "waiting_review") return false;
+    else if (filter !== "done" && filter !== "waiting_review" && status !== filter) return false;
   }
 
   const query = normalized(searchInput ? searchInput.value : "");
@@ -576,6 +713,7 @@ function renderTaskDetail(task) {
   workflowSummary.textContent = "Select a workflow to inspect.";
   workflowStages.textContent = "No workflow selected.";
   failedWorkflowPanel.textContent = "No failed workflow selected.";
+  setFailureReviews(task.failure_reviews || [], task.status || "");
 
   const files = task.files || {};
   const health = task.health_summary || {};
@@ -584,6 +722,7 @@ function renderTaskDetail(task) {
   const latestControl = task.latest_control_event || {};
   const errors = task.error_summary || {};
   const retries = task.retry_summary || {};
+  const failureReviews = task.failure_review_summary || {};
   const lines = [
     `task_id: ${task.task_id || ""}`,
     `task_type: single_task`,
@@ -614,6 +753,11 @@ function renderTaskDetail(task) {
     `latest_suggested_action: ${errors.latest_suggested_action || ""}`,
     `retry_attempts: ${retries.total || 0}`,
     `latest_retry_status: ${retries.latest_status || ""}`,
+    `failure_reviews: ${failureReviews.total || 0}`,
+    `waiting_failure_reviews: ${failureReviews.waiting_review || 0}`,
+    `latest_failure_review_status: ${failureReviews.latest_status || ""}`,
+    `latest_failure_review_decision: ${failureReviews.latest_decision || ""}`,
+    `latest_failure_review_error_type: ${failureReviews.latest_error_type || ""}`,
     `current_step: ${task.current_step || ""}`,
     `error_reason: ${task.error_reason || ""}`,
     `prompt: ${task.prompt || ""}`,
@@ -672,12 +816,14 @@ async function loadTaskDetail(taskId) {
 }
 
 function renderWorkflowSummary(workflow) {
+  setFailureReviews(workflow.failure_reviews || [], workflow.status || "");
   const health = workflow.health_summary || {};
   const latestHealth = workflow.latest_health_check || {};
   const control = workflow.control_summary || {};
   const latestControl = workflow.latest_control_event || {};
   const errors = workflow.error_summary || {};
   const retries = workflow.retry_summary || {};
+  const failureReviews = workflow.failure_review_summary || {};
   const lines = [
     `workflow_id: ${workflow.workflow_id || ""}`,
     `workflow_type: ${workflow.workflow_type || ""}`,
@@ -709,6 +855,11 @@ function renderWorkflowSummary(workflow) {
     `latest_suggested_action: ${errors.latest_suggested_action || ""}`,
     `retry_attempts: ${retries.total || 0}`,
     `latest_retry_status: ${retries.latest_status || ""}`,
+    `failure_reviews: ${failureReviews.total || 0}`,
+    `waiting_failure_reviews: ${failureReviews.waiting_review || 0}`,
+    `latest_failure_review_status: ${failureReviews.latest_status || ""}`,
+    `latest_failure_review_decision: ${failureReviews.latest_decision || ""}`,
+    `latest_failure_review_error_type: ${failureReviews.latest_error_type || ""}`,
     `current_step: ${workflow.current_step || ""}`,
     `error_reason: ${workflow.error_reason || ""}`,
     `path: ${workflow.path || ""}`,
@@ -1033,6 +1184,10 @@ document.getElementById("createWorkflowBtn").addEventListener("click", () => {
 statusFilter.addEventListener("change", renderTasks);
 categoryFilter.addEventListener("change", renderTasks);
 searchInput.addEventListener("input", renderTasks);
+failureReviewSortSelect.addEventListener("change", renderFailureReviews);
+failureReviewStatusFilter.addEventListener("change", renderFailureReviews);
+failureReviewDecisionFilter.addEventListener("change", renderFailureReviews);
+failureReviewSearchInput.addEventListener("input", renderFailureReviews);
 
 checkHealth().catch((error) => renderError(healthResult, error));
 loadVideoProviders().catch((error) => renderError(providerCapabilities, error));
