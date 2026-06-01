@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any
 
 from hermes.observability.trace_writer import safe_write_trace_event
+from hermes.schemas.error_event import ErrorEvent
+from hermes.schemas.retry_attempt import RetryAttempt
 from hermes.schemas.task_context import TaskContext, normalize_context_status
 from hermes.schemas.task_request import StandardTaskRequest, now_iso, sanitize_for_storage
 
@@ -191,6 +193,50 @@ class TaskContextStore:
     def append_control_event(self, task_id: str | Path, control_event: dict[str, Any]) -> TaskContext:
         context = self.load_context(task_id)
         context.control_events.append(sanitize_for_storage(control_event))
+        context.updated_at = now_iso()
+        self.save_context(context)
+        return context
+
+    def append_error_event(self, task_id: str | Path, error_event: ErrorEvent | dict[str, Any]) -> TaskContext:
+        context = self.load_context(task_id)
+        payload = error_event.to_dict() if isinstance(error_event, ErrorEvent) else sanitize_for_storage(dict(error_event))
+        context.error_events.append(payload)
+        context.updated_at = now_iso()
+        self.save_context(context)
+        return context
+
+    def append_retry_attempt(self, task_id: str | Path, retry_attempt: RetryAttempt | dict[str, Any]) -> TaskContext:
+        context = self.load_context(task_id)
+        payload = retry_attempt.to_dict() if isinstance(retry_attempt, RetryAttempt) else sanitize_for_storage(dict(retry_attempt))
+        context.retry_attempts.append(payload)
+        context.updated_at = now_iso()
+        self.save_context(context)
+        return context
+
+    def update_retry_attempt(self, task_id: str | Path, retry_id: str, updates: dict[str, Any]) -> TaskContext:
+        context = self.load_context(task_id)
+        retry_id_text = str(retry_id or "").strip()
+        sanitized_updates = sanitize_for_storage(dict(updates or {}))
+        for item in context.retry_attempts:
+            if isinstance(item, dict) and str(item.get("retry_id") or "") == retry_id_text:
+                item.update(sanitized_updates)
+                if item.get("status") in {"done", "failed", "skipped"} and not item.get("ended_at"):
+                    item["ended_at"] = now_iso()
+                break
+        context.updated_at = now_iso()
+        self.save_context(context)
+        return context
+
+    def write_classified_error(self, task_id: str | Path, error_event: ErrorEvent | dict[str, Any]) -> TaskContext:
+        context = self.load_context(task_id)
+        payload = error_event.to_dict() if isinstance(error_event, ErrorEvent) else sanitize_for_storage(dict(error_event))
+        context.error_events.append(payload)
+        context.error_reason = str(payload.get("message") or payload.get("error_type") or "classified error")
+        context.error_detail = sanitize_for_storage(payload)
+        affects_status = bool(payload.get("affects_task_status", True))
+        severity = str(payload.get("severity") or "error")
+        if affects_status and severity in {"error", "critical"}:
+            context.status = "failed"
         context.updated_at = now_iso()
         self.save_context(context)
         return context

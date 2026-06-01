@@ -582,6 +582,8 @@ function renderTaskDetail(task) {
   const latestHealth = task.latest_health_check || {};
   const control = task.control_summary || {};
   const latestControl = task.latest_control_event || {};
+  const errors = task.error_summary || {};
+  const retries = task.retry_summary || {};
   const lines = [
     `task_id: ${task.task_id || ""}`,
     `task_type: single_task`,
@@ -605,6 +607,13 @@ function renderTaskDetail(task) {
     `waiting_approval_steps: ${control.waiting_approval_steps || 0}`,
     `latest_skip_reason: ${control.latest_skip_reason || ""}`,
     `latest_control_event: ${latestControl.event_type || ""} ${latestControl.reason || ""}`,
+    `error_events: ${errors.total || 0}`,
+    `latest_error_type: ${errors.latest_error_type || ""}`,
+    `latest_error_severity: ${errors.latest_severity || ""}`,
+    `latest_error_retryable: ${errors.latest_retryable === true ? "true" : "false"}`,
+    `latest_suggested_action: ${errors.latest_suggested_action || ""}`,
+    `retry_attempts: ${retries.total || 0}`,
+    `latest_retry_status: ${retries.latest_status || ""}`,
     `current_step: ${task.current_step || ""}`,
     `error_reason: ${task.error_reason || ""}`,
     `prompt: ${task.prompt || ""}`,
@@ -667,6 +676,8 @@ function renderWorkflowSummary(workflow) {
   const latestHealth = workflow.latest_health_check || {};
   const control = workflow.control_summary || {};
   const latestControl = workflow.latest_control_event || {};
+  const errors = workflow.error_summary || {};
+  const retries = workflow.retry_summary || {};
   const lines = [
     `workflow_id: ${workflow.workflow_id || ""}`,
     `workflow_type: ${workflow.workflow_type || ""}`,
@@ -691,6 +702,13 @@ function renderWorkflowSummary(workflow) {
     `waiting_approval_steps: ${control.waiting_approval_steps || 0}`,
     `latest_skip_reason: ${control.latest_skip_reason || ""}`,
     `latest_control_event: ${latestControl.event_type || ""} ${latestControl.reason || ""}`,
+    `error_events: ${errors.total || 0}`,
+    `latest_error_type: ${errors.latest_error_type || ""}`,
+    `latest_error_severity: ${errors.latest_severity || ""}`,
+    `latest_error_retryable: ${errors.latest_retryable === true ? "true" : "false"}`,
+    `latest_suggested_action: ${errors.latest_suggested_action || ""}`,
+    `retry_attempts: ${retries.total || 0}`,
+    `latest_retry_status: ${retries.latest_status || ""}`,
     `current_step: ${workflow.current_step || ""}`,
     `error_reason: ${workflow.error_reason || ""}`,
     `path: ${workflow.path || ""}`,

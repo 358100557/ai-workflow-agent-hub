@@ -234,6 +234,29 @@ def _control_detail(context: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _error_retry_detail(context: dict[str, Any]) -> dict[str, Any]:
+    error_events = context.get("error_events") if isinstance(context.get("error_events"), list) else []
+    retry_attempts = context.get("retry_attempts") if isinstance(context.get("retry_attempts"), list) else []
+    latest_error = error_events[-1] if error_events and isinstance(error_events[-1], dict) else {}
+    latest_retry = retry_attempts[-1] if retry_attempts and isinstance(retry_attempts[-1], dict) else {}
+    return {
+        "error_summary": {
+            "total": len(error_events),
+            "latest_error_type": str(latest_error.get("error_type") or ""),
+            "latest_severity": str(latest_error.get("severity") or ""),
+            "latest_retryable": bool(latest_error.get("retryable", False)),
+            "latest_suggested_action": str(latest_error.get("suggested_action") or ""),
+        },
+        "latest_error_event": latest_error,
+        "retry_summary": {
+            "total": len(retry_attempts),
+            "latest_status": str(latest_retry.get("status") or ""),
+            "latest_error_type": str(latest_retry.get("error_type") or ""),
+        },
+        "latest_retry_attempt": latest_retry,
+    }
+
+
 def _task_log_path(task_id: str, output_dir: Path) -> Path:
     output_log = output_dir / "logs.txt"
     if output_log.exists():
@@ -362,6 +385,7 @@ def _workflow_summary(workflow_dir: Path) -> dict[str, Any]:
         "plan_steps_count": len(plan_steps),
         **_health_detail(context),
         **_control_detail(context),
+        **_error_retry_detail(context),
         "current_step": str(context.get("current_step") or ""),
         "error_reason": str(context.get("error_reason") or ""),
         "mode": str(workflow_result.get("mode") or workflow_task.get("mode") or summary.get("mode") or ""),
@@ -911,6 +935,7 @@ def _task_detail(task_id: str) -> dict[str, Any]:
         "output_files": context.get("output_files") if isinstance(context.get("output_files"), list) else [],
         **_health_detail(context),
         **_control_detail(context),
+        **_error_retry_detail(context),
         "plan_id": str(plan.get("plan_id") or ""),
         "planner_version": str(plan.get("planner_version") or ""),
         "execution_plan_path": _relative_path(execution_plan_path)
@@ -1285,6 +1310,7 @@ def get_workflow(workflow_id: str) -> dict[str, Any]:
         "plan_steps_count": len(plan_steps),
         **_health_detail(context),
         **_control_detail(context),
+        **_error_retry_detail(context),
         "step_statuses": [
             {
                 "step_id": str(step.get("step_id") or ""),

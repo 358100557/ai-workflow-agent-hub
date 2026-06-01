@@ -127,6 +127,41 @@ def validate_task_outputs(
         if failed_checks and is_dry_run and not result_is_mock:
             warnings.append("dry-run has failed health checks; result is not explicitly marked mock")
 
+    error_events = context.get("error_events") if context else None
+    if error_events is not None and not isinstance(error_events, list):
+        errors.append("context.error_events must be a list")
+    elif isinstance(error_events, list):
+        context_status = str(context.get("status") or "").strip()
+        if context_status == "failed" and not context.get("error_reason") and not error_events:
+            errors.append("failed context must include error_reason or error_events")
+        affecting_events = [item for item in error_events if isinstance(item, dict) and item.get("affects_task_status") is not False]
+        notification_only = error_events and not affecting_events
+        if context_status == "failed" and notification_only:
+            errors.append("notification-only error_events must not mark main task failed")
+
+    retry_attempts = context.get("retry_attempts") if context else None
+    if retry_attempts is not None and not isinstance(retry_attempts, list):
+        errors.append("context.retry_attempts must be a list")
+    elif isinstance(retry_attempts, list):
+        plan_steps = []
+        if isinstance(context.get("execution_plan"), dict) and isinstance(context["execution_plan"].get("steps"), list):
+            plan_steps = context["execution_plan"]["steps"]
+        step_status_by_id = {
+            str(step.get("step_id") or ""): str(step.get("status") or "")
+            for step in plan_steps
+            if isinstance(step, dict)
+        }
+        context_status = str(context.get("status") or "").strip()
+        for attempt in retry_attempts:
+            if not isinstance(attempt, dict):
+                continue
+            retry_status = str(attempt.get("status") or "")
+            step_status = step_status_by_id.get(str(attempt.get("step_id") or ""))
+            if retry_status == "done" and step_status and step_status != "done":
+                warnings.append("retry_attempt status=done but related step is not done")
+            if retry_status == "failed" and step_status and step_status not in {"failed", "skipped", "waiting_approval"} and context_status not in {"failed", "partial"}:
+                errors.append("retry_attempt status=failed but related step/context does not reflect failure")
+
     payload = {
         "ok": not errors,
         "task_id": task_id,

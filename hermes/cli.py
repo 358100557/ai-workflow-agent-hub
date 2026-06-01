@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from hermes.context.task_context_store import TaskContextStore, safe_context_call
+from hermes.errors.error_classifier import ErrorClassifier
 from hermes.executor.plan_executor import PlanExecutor
 from hermes.executors import dry_run_executor, image_generation_executor
 from hermes.observability.trace_writer import safe_write_trace_event
@@ -99,7 +100,33 @@ def _notify(
             extra=extra or {},
         )
     except Exception as exc:
+        _record_notification_error(task, exc)
         print(f"warning: 飞书通知发送失败，不影响 Hermes V0.6 主流程: {exc}")
+
+
+def _record_notification_error(task: dict[str, Any], exc: Exception) -> None:
+    try:
+        output_dir = str(task.get("output_dir") or "").strip()
+        if not output_dir:
+            return
+        task_dir = _resolve_workspace_path(output_dir)
+        store = TaskContextStore()
+        context = store.load_context(task_dir)
+        event = ErrorClassifier().classify_exception(exc, context=context, stage="notification")
+        store.write_classified_error(task_dir, event)
+        safe_write_trace_event(
+            trace_id=context.trace_id,
+            task_id=context.task_id,
+            stage="notification",
+            step_name="error_classified",
+            status=event.severity,
+            input_summary="feishu notification",
+            output_summary=event.error_type,
+            error_reason=event.message,
+            metadata=event.to_dict(),
+        )
+    except Exception:
+        return
 
 
 def _as_reference_item(value: Any, role: str) -> dict[str, Any]:
@@ -222,6 +249,8 @@ def run_plan_dir(task_dir: str | Path, dry_run: bool = True) -> dict[str, Any]:
         "steps": len(plan.steps),
         "health_checks": _health_summary(context_after_run.to_dict().get("health_checks")),
         "control": _plan_control_summary(context_after_run.to_dict().get("execution_plan")),
+        "errors": _error_summary(context_after_run.to_dict().get("error_events")),
+        "retries": _retry_summary(context_after_run.to_dict().get("retry_attempts")),
         "execution_plan_path": str(resolved_task_dir / "execution_plan.json"),
         "context_path": str(resolved_task_dir / "context.json"),
         "traces_path": str(WORKSPACE_ROOT / "logs" / "traces.jsonl"),
@@ -252,6 +281,15 @@ def _print_plan_summary(result: dict[str, Any]) -> None:
         print(f"approval_status: {control.get('approval_status', '')}")
         print(f"skipped_steps: {control.get('skipped_steps', 0)}")
         print(f"waiting_approval_steps: {control.get('waiting_approval_steps', 0)}")
+    errors = result.get("errors") if isinstance(result.get("errors"), dict) else {}
+    if errors:
+        print(f"error_events: {errors.get('total', 0)}")
+        print(f"latest_error_type: {errors.get('latest_error_type', '')}")
+        print(f"latest_error_retryable: {errors.get('latest_retryable', False)}")
+    retries = result.get("retries") if isinstance(result.get("retries"), dict) else {}
+    if retries:
+        print(f"retry_attempts: {retries.get('total', 0)}")
+        print(f"latest_retry_status: {retries.get('latest_status', '')}")
     print(f"execution_plan_path: {result.get('execution_plan_path', '')}")
     print(f"context_path: {result.get('context_path', '')}")
     if result.get("traces_path"):
@@ -285,6 +323,28 @@ def _plan_control_summary(plan: Any) -> dict[str, Any]:
         "skipped_steps": len(skipped),
         "disabled_steps": len(disabled),
         "waiting_approval_steps": len(waiting),
+    }
+
+
+def _error_summary(error_events: Any) -> dict[str, Any]:
+    events = error_events if isinstance(error_events, list) else []
+    latest = events[-1] if events and isinstance(events[-1], dict) else {}
+    return {
+        "total": len(events),
+        "latest_error_type": str(latest.get("error_type") or ""),
+        "latest_severity": str(latest.get("severity") or ""),
+        "latest_retryable": bool(latest.get("retryable", False)),
+        "latest_suggested_action": str(latest.get("suggested_action") or ""),
+    }
+
+
+def _retry_summary(retry_attempts: Any) -> dict[str, Any]:
+    attempts = retry_attempts if isinstance(retry_attempts, list) else []
+    latest = attempts[-1] if attempts and isinstance(attempts[-1], dict) else {}
+    return {
+        "total": len(attempts),
+        "latest_status": str(latest.get("status") or ""),
+        "latest_error_type": str(latest.get("error_type") or ""),
     }
 
 

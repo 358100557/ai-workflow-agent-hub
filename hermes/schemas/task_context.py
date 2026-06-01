@@ -45,6 +45,8 @@ class TaskContext(BaseModel):
     adapter_results: list[dict[str, Any]] = Field(default_factory=list)
     health_checks: list[dict[str, Any]] = Field(default_factory=list)
     control_events: list[dict[str, Any]] = Field(default_factory=list)
+    error_events: list[dict[str, Any]] = Field(default_factory=list)
+    retry_attempts: list[dict[str, Any]] = Field(default_factory=list)
     error_reason: str | None = None
     error_detail: dict[str, Any] | None = None
     related_files: list[str] = Field(default_factory=list)
