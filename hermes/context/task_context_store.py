@@ -177,6 +177,13 @@ class TaskContextStore:
         self.save_context(context)
         return context
 
+    def append_health_check(self, task_id: str | Path, health_check_result: dict[str, Any]) -> TaskContext:
+        context = self.load_context(task_id)
+        context.health_checks.append(sanitize_for_storage(health_check_result))
+        context.updated_at = now_iso()
+        self.save_context(context)
+        return context
+
     def write_error(
         self,
         task_id: str | Path,

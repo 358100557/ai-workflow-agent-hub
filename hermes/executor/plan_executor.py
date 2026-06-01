@@ -7,8 +7,10 @@ from typing import Any
 
 from hermes.context.task_context_store import TaskContextStore, safe_context_call
 from hermes.executors import dry_run_executor, image_generation_executor
+from hermes.health.health_checker import HealthChecker
 from hermes.observability.trace_writer import safe_write_trace_event
 from hermes.schemas.execution_plan import ExecutionPlan, ExecutionStep, save_execution_plan
+from hermes.schemas.health_check import HealthCheckResult
 from hermes.schemas.task_context import TaskContext
 from hermes.schemas.task_request import now_iso, sanitize_for_storage
 
@@ -17,8 +19,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 class PlanExecutor:
-    def __init__(self, store: TaskContextStore | None = None) -> None:
+    def __init__(self, store: TaskContextStore | None = None, health_checker: HealthChecker | None = None) -> None:
         self.store = store or TaskContextStore(PROJECT_ROOT)
+        self.health_checker = health_checker or HealthChecker()
 
     def execute_plan(
         self,
@@ -40,6 +43,7 @@ class PlanExecutor:
         save_execution_plan(execution_plan, resolved_task_dir)
 
         step_results: list[dict[str, Any]] = []
+        health_results: list[dict[str, Any]] = []
         failed = False
         partial = False
         for step in execution_plan.steps:
@@ -57,6 +61,69 @@ class PlanExecutor:
                 metadata={"plan_id": execution_plan.plan_id, "step_id": step.step_id, "step_type": step.step_type},
             )
             try:
+                health_check = self._run_health_check(
+                    execution_plan,
+                    step,
+                    task_context,
+                    resolved_task_dir,
+                    mode="dry_run" if effective_dry_run else "real_run",
+                )
+                health_results.append(health_check.to_dict())
+                if not effective_dry_run and health_check.status == "failed":
+                    failed = True
+                    step.status = "failed"
+                    reason = self._health_error_reason(health_check)
+                    duration_ms = int((time.perf_counter() - started) * 1000)
+                    result = {
+                        "task_id": execution_plan.task_id,
+                        "plan_id": execution_plan.plan_id,
+                        "step_id": step.step_id,
+                        "status": "failed",
+                        "executor": "plan_executor",
+                        "dry_run": False,
+                        "mock": False,
+                        "error_reason": reason,
+                        "health_check_status": health_check.status,
+                        "health_check_errors": list(health_check.errors),
+                        "health_check_warnings": list(health_check.warnings),
+                        "created_at": now_iso(),
+                    }
+                    step_results.append(result)
+                    self.store.write_error(
+                        resolved_task_dir,
+                        reason,
+                        {
+                            "stage": "health_check",
+                            "plan_id": execution_plan.plan_id,
+                            "step_id": step.step_id,
+                            "health_check": health_check.to_dict(),
+                        },
+                    )
+                    safe_context_call(
+                        "append failed health-check step",
+                        self.store.append_step,
+                        resolved_task_dir,
+                        {
+                            "step_name": step.step_name,
+                            "status": "failed",
+                            "input_summary": step.step_type,
+                            "output_summary": "",
+                            "error_reason": reason,
+                        },
+                    )
+                    safe_write_trace_event(
+                        trace_id=execution_plan.trace_id,
+                        task_id=execution_plan.task_id,
+                        stage="executor",
+                        step_name="executor_step_failed",
+                        status="failed",
+                        duration_ms=duration_ms,
+                        input_summary=step.step_name,
+                        error_reason=reason,
+                        metadata={"plan_id": execution_plan.plan_id, "step_id": step.step_id, "health_check_status": health_check.status},
+                    )
+                    break
+
                 result = self._execute_step(
                     execution_plan,
                     step,
@@ -64,9 +131,12 @@ class PlanExecutor:
                     legacy_task=legacy_task,
                     dry_run=effective_dry_run,
                     provider=provider,
+                    health_check=health_check,
                 )
                 step_results.append(result)
                 if result.get("status") == "partial" or step.status == "skipped":
+                    partial = True
+                if effective_dry_run and health_check.status in {"failed", "skipped"}:
                     partial = True
                 duration_ms = int((time.perf_counter() - started) * 1000)
                 safe_context_call(
@@ -132,6 +202,7 @@ class PlanExecutor:
             "status": final_status,
             "dry_run": effective_dry_run,
             "steps": step_results,
+            "health_checks": self._health_summary(health_results),
             "created_at": now_iso(),
         }
         result_path = resolved_task_dir / "execution_result.json"
@@ -153,6 +224,7 @@ class PlanExecutor:
         legacy_task: dict[str, Any] | None,
         dry_run: bool,
         provider: str | None,
+        health_check: HealthCheckResult | None = None,
     ) -> dict[str, Any]:
         if step.step_type == "unknown" or not step.adapter:
             step.status = "skipped"
@@ -162,6 +234,7 @@ class PlanExecutor:
                 task_dir,
                 status="partial",
                 message="Manual review required. No adapter executed.",
+                health_check=health_check,
             )
         if dry_run:
             step.status = "done"
@@ -171,6 +244,7 @@ class PlanExecutor:
                 task_dir,
                 status="success",
                 message=f"Dry-run mock completed for {step.step_type}.",
+                health_check=health_check,
             )
         if step.step_type in {"image_generation", "batch_image"} or step.adapter in {"image_generation", "batch_image_tool"}:
             task = self._executor_task_from_step(plan, step, task_dir, legacy_task)
@@ -185,6 +259,7 @@ class PlanExecutor:
                 task_dir,
                 status="success",
                 message="Workflow plan step accepted. Existing workflow runner remains the execution backend.",
+                health_check=health_check,
             )
         if step.adapter == "self_media_placeholder":
             step.status = "done"
@@ -194,6 +269,7 @@ class PlanExecutor:
                 task_dir,
                 status="success",
                 message="Self-media placeholder package created in dry-run mode.",
+                health_check=health_check,
             )
         task = self._executor_task_from_step(plan, step, task_dir, legacy_task)
         result = dry_run_executor.run(task, real_run=False, provider=provider or step.provider or "mock")
@@ -208,7 +284,12 @@ class PlanExecutor:
         *,
         status: str,
         message: str,
+        health_check: HealthCheckResult | None = None,
     ) -> dict[str, Any]:
+        health_status = health_check.status if health_check is not None else "not_checked"
+        mock_reason = "dry_run"
+        if health_status in {"warning", "failed", "skipped"}:
+            mock_reason = f"dry_run_health_check_{health_status}"
         adapter_result = {
             "task_id": plan.task_id,
             "plan_id": plan.plan_id,
@@ -218,6 +299,11 @@ class PlanExecutor:
             "provider": step.provider,
             "status": status,
             "dry_run": True,
+            "mock": True,
+            "reason": mock_reason,
+            "health_check_status": health_status,
+            "health_check_warnings": list(health_check.warnings) if health_check is not None else [],
+            "health_check_errors": list(health_check.errors) if health_check is not None else [],
             "message": message,
             "created_at": now_iso(),
         }
@@ -232,6 +318,11 @@ class PlanExecutor:
             "status": status,
             "executor": "plan_executor",
             "dry_run": True,
+            "mock": True,
+            "reason": mock_reason,
+            "health_check_status": health_status,
+            "health_check_warnings": list(health_check.warnings) if health_check is not None else [],
+            "health_check_errors": list(health_check.errors) if health_check is not None else [],
             "message": message,
             "outputs": [],
             "adapter_result_path": str(adapter_path),
@@ -242,6 +333,79 @@ class PlanExecutor:
         result["result_path"] = str(result_path)
         self.store.append_adapter_result(task_dir, adapter_result)
         return result
+
+    def _run_health_check(
+        self,
+        plan: ExecutionPlan,
+        step: ExecutionStep,
+        context: TaskContext,
+        task_dir: Path,
+        *,
+        mode: str,
+    ) -> HealthCheckResult:
+        safe_write_trace_event(
+            trace_id=plan.trace_id,
+            task_id=plan.task_id,
+            stage="executor",
+            step_name="health_check_started",
+            status="running",
+            input_summary=step.step_name,
+            metadata={"plan_id": plan.plan_id, "step_id": step.step_id, "step_type": step.step_type},
+        )
+        try:
+            health_check = self.health_checker.check_step(step, context, plan=plan, mode=mode)
+        except Exception as exc:
+            is_dry_run = mode != "real_run"
+            health_check = HealthCheckResult(
+                task_id=plan.task_id,
+                trace_id=plan.trace_id,
+                plan_id=plan.plan_id,
+                step_id=step.step_id,
+                step_type=step.step_type,
+                adapter=step.adapter,
+                provider=step.provider,
+                mode="dry_run" if is_dry_run else "real_run",
+                level="step",
+                status="warning" if is_dry_run else "failed",
+                can_execute=is_dry_run,
+                warnings=[f"health checker exception ignored in dry-run: {exc}"] if is_dry_run else [],
+                errors=[] if is_dry_run else [f"health checker exception: {exc}"],
+                metadata={"error_type": exc.__class__.__name__},
+            )
+        safe_context_call("append health check", self.store.append_health_check, task_dir, health_check.to_dict())
+        safe_write_trace_event(
+            trace_id=plan.trace_id,
+            task_id=plan.task_id,
+            stage="executor",
+            step_name="health_check_failed" if health_check.status == "failed" else "health_check_done",
+            status=health_check.status,
+            input_summary=step.step_name,
+            output_summary=f"can_execute={health_check.can_execute}",
+            error_reason=self._health_error_reason(health_check) if health_check.status == "failed" else None,
+            metadata={
+                "plan_id": plan.plan_id,
+                "step_id": step.step_id,
+                "adapter": step.adapter,
+                "provider": step.provider,
+                "warnings": list(health_check.warnings),
+                "errors": list(health_check.errors),
+            },
+        )
+        return health_check
+
+    def _health_error_reason(self, health_check: HealthCheckResult) -> str:
+        return "; ".join([*health_check.errors, *health_check.warnings]) or "health check failed"
+
+    def _health_summary(self, health_results: list[dict[str, Any]]) -> dict[str, Any]:
+        counts = {"healthy": 0, "warning": 0, "failed": 0, "skipped": 0}
+        for item in health_results:
+            status = str(item.get("status") or "")
+            if status in counts:
+                counts[status] += 1
+        return {
+            "total": len(health_results),
+            **counts,
+        }
 
     def _step_output_dir(self, step: ExecutionStep, task_dir: Path) -> Path:
         metadata = step.input.get("metadata") if isinstance(step.input, dict) and isinstance(step.input.get("metadata"), dict) else {}

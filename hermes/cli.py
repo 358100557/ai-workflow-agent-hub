@@ -212,14 +212,17 @@ def run_plan_dir(task_dir: str | Path, dry_run: bool = True) -> dict[str, Any]:
         dry_run=dry_run,
         provider=plan.preferred_provider,
     )
+    context_after_run = store.load_context(resolved_task_dir)
     return {
         "task_id": plan.task_id,
         "plan_id": plan.plan_id,
         "trace_id": plan.trace_id,
         "status": result.get("status"),
         "steps": len(plan.steps),
+        "health_checks": _health_summary(context_after_run.to_dict().get("health_checks")),
         "execution_plan_path": str(resolved_task_dir / "execution_plan.json"),
         "context_path": str(resolved_task_dir / "context.json"),
+        "traces_path": str(WORKSPACE_ROOT / "logs" / "traces.jsonl"),
         "result": result,
     }
 
@@ -230,8 +233,31 @@ def _print_plan_summary(result: dict[str, Any]) -> None:
     print(f"trace_id: {result.get('trace_id', '')}")
     print(f"steps: {result.get('steps', '')}")
     print(f"status: {result.get('status', '')}")
+    health = result.get("health_checks") if isinstance(result.get("health_checks"), dict) else {}
+    if health:
+        print(
+            "health_checks: "
+            f"total={health.get('total', 0)} "
+            f"healthy={health.get('healthy', 0)} "
+            f"warning={health.get('warning', 0)} "
+            f"failed={health.get('failed', 0)}"
+        )
     print(f"execution_plan_path: {result.get('execution_plan_path', '')}")
     print(f"context_path: {result.get('context_path', '')}")
+    if result.get("traces_path"):
+        print(f"traces_path: {result.get('traces_path', '')}")
+
+
+def _health_summary(health_checks: Any) -> dict[str, int]:
+    checks = health_checks if isinstance(health_checks, list) else []
+    summary = {"total": len(checks), "healthy": 0, "warning": 0, "failed": 0, "skipped": 0}
+    for item in checks:
+        if not isinstance(item, dict):
+            continue
+        status = str(item.get("status") or "")
+        if status in summary:
+            summary[status] += 1
+    return summary
 
 
 def run_task_file(task_path: str, notify_override: bool | None = None) -> dict[str, Any]:

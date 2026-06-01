@@ -578,6 +578,8 @@ function renderTaskDetail(task) {
   failedWorkflowPanel.textContent = "No failed workflow selected.";
 
   const files = task.files || {};
+  const health = task.health_summary || {};
+  const latestHealth = task.latest_health_check || {};
   const lines = [
     `task_id: ${task.task_id || ""}`,
     `task_type: single_task`,
@@ -587,6 +589,12 @@ function renderTaskDetail(task) {
     `planner_version: ${task.planner_version || ""}`,
     `execution_plan: ${task.execution_plan_path || ""}`,
     `steps: ${task.plan_steps_count || 0}`,
+    `health_checks: ${health.total || 0}`,
+    `health_status: ${health.status || ""}`,
+    `latest_health_adapter: ${latestHealth.adapter || ""}`,
+    `latest_health_provider: ${latestHealth.provider || ""}`,
+    `latest_health_warnings: ${(latestHealth.warnings || []).join("; ")}`,
+    `latest_health_errors: ${(latestHealth.errors || []).join("; ")}`,
     `current_step: ${task.current_step || ""}`,
     `error_reason: ${task.error_reason || ""}`,
     `prompt: ${task.prompt || ""}`,
@@ -645,6 +653,8 @@ async function loadTaskDetail(taskId) {
 }
 
 function renderWorkflowSummary(workflow) {
+  const health = workflow.health_summary || {};
+  const latestHealth = workflow.latest_health_check || {};
   const lines = [
     `workflow_id: ${workflow.workflow_id || ""}`,
     `workflow_type: ${workflow.workflow_type || ""}`,
@@ -655,6 +665,12 @@ function renderWorkflowSummary(workflow) {
     `plan_id: ${workflow.plan_id || ""}`,
     `planner_version: ${workflow.planner_version || ""}`,
     `steps: ${workflow.plan_steps_count || 0}`,
+    `health_checks: ${health.total || 0}`,
+    `health_status: ${health.status || ""}`,
+    `latest_health_adapter: ${latestHealth.adapter || ""}`,
+    `latest_health_provider: ${latestHealth.provider || ""}`,
+    `latest_health_warnings: ${(latestHealth.warnings || []).join("; ")}`,
+    `latest_health_errors: ${(latestHealth.errors || []).join("; ")}`,
     `current_step: ${workflow.current_step || ""}`,
     `error_reason: ${workflow.error_reason || ""}`,
     `path: ${workflow.path || ""}`,

@@ -179,6 +179,30 @@ def _workflow_context(workflow_dir: Path) -> dict[str, Any]:
     return _load_context_file(workflow_dir / "context.json")
 
 
+def _health_detail(context: dict[str, Any]) -> dict[str, Any]:
+    checks = context.get("health_checks") if isinstance(context.get("health_checks"), list) else []
+    summary = {"total": len(checks), "healthy": 0, "warning": 0, "failed": 0, "skipped": 0, "status": ""}
+    for item in checks:
+        if not isinstance(item, dict):
+            continue
+        status = str(item.get("status") or "")
+        if status in summary:
+            summary[status] += 1
+    if summary["failed"]:
+        summary["status"] = "failed"
+    elif summary["warning"]:
+        summary["status"] = "warning"
+    elif summary["skipped"]:
+        summary["status"] = "skipped"
+    elif summary["healthy"]:
+        summary["status"] = "healthy"
+    latest = checks[-1] if checks and isinstance(checks[-1], dict) else {}
+    return {
+        "health_summary": summary,
+        "latest_health_check": latest,
+    }
+
+
 def _task_log_path(task_id: str, output_dir: Path) -> Path:
     output_log = output_dir / "logs.txt"
     if output_log.exists():
@@ -305,6 +329,7 @@ def _workflow_summary(workflow_dir: Path) -> dict[str, Any]:
         "plan_id": str(plan.get("plan_id") or ""),
         "planner_version": str(plan.get("planner_version") or ""),
         "plan_steps_count": len(plan_steps),
+        **_health_detail(context),
         "current_step": str(context.get("current_step") or ""),
         "error_reason": str(context.get("error_reason") or ""),
         "mode": str(workflow_result.get("mode") or workflow_task.get("mode") or summary.get("mode") or ""),
@@ -852,6 +877,7 @@ def _task_detail(task_id: str) -> dict[str, Any]:
         "current_step": context.get("current_step"),
         "error_reason": context.get("error_reason"),
         "output_files": context.get("output_files") if isinstance(context.get("output_files"), list) else [],
+        **_health_detail(context),
         "plan_id": str(plan.get("plan_id") or ""),
         "planner_version": str(plan.get("planner_version") or ""),
         "execution_plan_path": _relative_path(execution_plan_path)
@@ -1207,6 +1233,7 @@ def get_workflow(workflow_id: str) -> dict[str, Any]:
         "plan_id": str(plan.get("plan_id") or summary.get("plan_id") or ""),
         "planner_version": str(plan.get("planner_version") or summary.get("planner_version") or ""),
         "plan_steps_count": len(plan_steps),
+        **_health_detail(context),
         "step_statuses": [
             {
                 "step_id": str(step.get("step_id") or ""),

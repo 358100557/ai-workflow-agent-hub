@@ -43,6 +43,7 @@ class TaskContext(BaseModel):
     execution_plan: dict[str, Any] | None = None
     execution_result: dict[str, Any] | None = None
     adapter_results: list[dict[str, Any]] = Field(default_factory=list)
+    health_checks: list[dict[str, Any]] = Field(default_factory=list)
     error_reason: str | None = None
     error_detail: dict[str, Any] | None = None
     related_files: list[str] = Field(default_factory=list)
@@ -90,4 +91,3 @@ class TaskContext(BaseModel):
         payload = self.dict()
         payload["status"] = normalize_context_status(str(payload.get("status") or "created"))
         return sanitize_for_storage(payload)
-

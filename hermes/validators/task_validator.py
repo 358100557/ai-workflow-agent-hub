@@ -73,6 +73,10 @@ def validate_task_outputs(
     result_path = resolved_output_dir / "result.json"
     adapter_path = resolved_output_dir / "adapter_result.json"
     execution_plan_path = resolved_output_dir / "execution_plan.json"
+    context: dict[str, Any] = {}
+    context_path = resolved_output_dir / "context.json"
+    if context_path.is_file():
+        context = _read_json(context_path, errors)
 
     if require_execution_plan or execution_plan_path.is_file():
         if not execution_plan_path.is_file():
@@ -106,6 +110,22 @@ def validate_task_outputs(
         errors.append("result.json contains refusal-like text")
     if adapter_result and _contains_refusal(adapter_result):
         errors.append("adapter_result.json contains refusal-like text")
+
+    health_checks = context.get("health_checks") if context else None
+    if health_checks is not None and not isinstance(health_checks, list):
+        errors.append("context.health_checks must be a list")
+    elif isinstance(health_checks, list):
+        failed_checks = [item for item in health_checks if isinstance(item, dict) and item.get("status") == "failed"]
+        context_status = str(context.get("status") or "").strip()
+        dry_run_value = result.get("dry_run") if isinstance(result, dict) else None
+        if dry_run_value is None and isinstance(context.get("execution_result"), dict):
+            dry_run_value = context["execution_result"].get("dry_run")
+        is_dry_run = bool(dry_run_value)
+        result_is_mock = bool(result.get("mock")) if isinstance(result, dict) else False
+        if failed_checks and not is_dry_run and context_status == "done":
+            errors.append("real-run context has failed health checks but status is done")
+        if failed_checks and is_dry_run and not result_is_mock:
+            warnings.append("dry-run has failed health checks; result is not explicitly marked mock")
 
     payload = {
         "ok": not errors,
