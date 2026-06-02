@@ -17,6 +17,7 @@
           <span id="healthBadge" class="status-label muted">Health: Unknown</span>
           <span class="mode-pill">Mode: dry-run</span>
           <button id="refreshAllBtn" type="button">Refresh</button>
+          <button id="focusGoldenMemoryBtn" type="button">Golden Memory</button>
           <button id="focusCreateTaskBtn" type="button">Create Task</button>
           <button id="createWorkflowBtn" type="button">Create Workflow</button>
         </div>
@@ -282,6 +283,26 @@
           <div id="replanCandidatePanel" class="replan-candidate-list">No task or workflow selected.</div>
           <h2 class="section-title">Failure Memory</h2>
           <div id="failureMemoryPanel" class="failure-memory-list">No task or workflow selected.</div>
+          <section id="goldenMemorySection" class="golden-memory-section">
+            <div class="panel-head compact-head">
+              <div>
+                <h2 class="section-title">Golden Memory</h2>
+                <div class="panel-note">Human-approved best practice library / 人工确认的最佳实践记忆库. Phase 9B management only, no execution.</div>
+              </div>
+              <div class="golden-memory-controls">
+                <label for="goldenMemoryStatusFilter">Filter</label>
+                <select id="goldenMemoryStatusFilter">
+                  <option value="all" selected>All</option>
+                  <option value="draft">Draft</option>
+                  <option value="approved">Approved</option>
+                  <option value="deprecated">Deprecated</option>
+                  <option value="pinned">Pinned</option>
+                </select>
+              </div>
+            </div>
+            <div id="goldenMemoryPanel" class="golden-memory-list">Loading Golden Memory...</div>
+            <div id="goldenMemoryDetailPanel" class="golden-memory-detail">Select a Golden Memory entry.</div>
+          </section>
           <h2 class="section-title">Failed Workflow Panel</h2>
           <div id="failedWorkflowPanel" class="failure-block">No failed workflow selected.</div>
           <h2 class="section-title">Workflow Stages</h2>

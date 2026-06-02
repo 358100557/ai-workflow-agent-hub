@@ -30,6 +30,7 @@ from hermes.schemas.replan_candidate import (
     normalize_replan_candidate as normalize_replan_candidate_payload,
     summarize_replan_candidates as summarize_replan_candidate_payloads,
 )
+from hermes.store.golden_memory_store import GoldenMemoryStore
 from hermes.task_state import ensure_workspace, generate_v09_task_id, now_iso, save_task_json
 
 
@@ -177,11 +178,50 @@ class FailureMemoryAppendRequest(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
+class GoldenMemoryDraftUpdateRequest(BaseModel):
+    title: str | None = None
+    problem_pattern: str | None = None
+    root_cause: str | None = None
+    recommended_practice: str | None = None
+    avoid_next_time: str | None = None
+    tags: list[str] | None = None
+    scope: str | None = None
+    match_condition: dict[str, Any] | None = None
+    pinned: bool | None = None
+
+
+class GoldenMemoryDeprecateRequest(BaseModel):
+    deprecated_reason: str = ""
+
+
 def _relative_path(path: Path) -> str:
     try:
         return str(path.relative_to(PROJECT_ROOT))
     except ValueError:
         return str(path)
+
+
+def _golden_memory_store() -> GoldenMemoryStore:
+    return GoldenMemoryStore(project_root=PROJECT_ROOT)
+
+
+def _golden_memory_boundary_flags() -> dict[str, bool]:
+    return {
+        "memory_only": True,
+        "retry_executed": False,
+        "replan_executed": False,
+        "execution_performed": False,
+        "execution_allowed": False,
+    }
+
+
+def _golden_memory_error(exc: ValueError) -> HTTPException:
+    message = str(exc)
+    if "not_found" in message:
+        return HTTPException(status_code=404, detail=message)
+    if "requires_draft" in message or "already_deprecated" in message or "supersedes" in message:
+        return HTTPException(status_code=409, detail=message)
+    return HTTPException(status_code=400, detail=message)
 
 
 def _load_json_file(path: Path) -> dict[str, Any]:
@@ -1524,6 +1564,114 @@ def find_similar_failure_memory(
         "retry_executed": False,
         "replan_executed": False,
         "execution_performed": False,
+    }
+
+
+@app.get("/api/golden-memory")
+@app.get("/golden-memory")
+def list_golden_memory(
+    status: str | None = Query(None),
+    pinned: bool | None = Query(None),
+) -> dict[str, Any]:
+    status_text = str(status or "").strip().lower()
+    if status_text == "all":
+        status_text = ""
+    if status_text and status_text not in {"draft", "approved", "deprecated"}:
+        raise HTTPException(status_code=400, detail=f"unsupported_golden_memory_status_filter: {status_text}")
+    store = _golden_memory_store()
+    try:
+        entries = store.list_memories(status=status_text or None)
+        if pinned is not None:
+            entries = [item for item in entries if bool(item.get("pinned")) == pinned]
+        limit_warning = store.validate_limit_warning()
+    except ValueError as exc:
+        raise _golden_memory_error(exc) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"golden_memory_list_failed: {exc}") from exc
+    entries.sort(key=lambda item: str(item.get("updated_at") or ""), reverse=True)
+    return {
+        "ok": True,
+        "entries": entries,
+        "count": len(entries),
+        "limit_warning": limit_warning,
+        "golden_memory_path": _relative_path(store.path),
+        **_golden_memory_boundary_flags(),
+    }
+
+
+@app.get("/api/golden-memory/{memory_id}")
+@app.get("/golden-memory/{memory_id}")
+def get_golden_memory(memory_id: str) -> dict[str, Any]:
+    store = _golden_memory_store()
+    try:
+        entry = store.get_memory(memory_id)
+    except ValueError as exc:
+        raise _golden_memory_error(exc) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"golden_memory_get_failed: {exc}") from exc
+    return {
+        "ok": True,
+        "entry": entry,
+        "golden_memory_path": _relative_path(store.path),
+        **_golden_memory_boundary_flags(),
+    }
+
+
+@app.patch("/api/golden-memory/{memory_id}/draft")
+@app.patch("/golden-memory/{memory_id}/draft")
+def update_golden_memory_draft(memory_id: str, request: GoldenMemoryDraftUpdateRequest) -> dict[str, Any]:
+    updates = request.dict(exclude_unset=True)
+    updates = {key: value for key, value in updates.items() if value is not None}
+    if not updates:
+        raise HTTPException(status_code=400, detail="golden_memory_draft_update_empty")
+    store = _golden_memory_store()
+    try:
+        result = store.update_draft(memory_id, updates)
+    except ValueError as exc:
+        raise _golden_memory_error(exc) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"golden_memory_update_failed: {exc}") from exc
+    return {
+        "ok": True,
+        **result,
+        **_golden_memory_boundary_flags(),
+    }
+
+
+@app.post("/api/golden-memory/{memory_id}/approve")
+@app.post("/golden-memory/{memory_id}/approve")
+def approve_golden_memory(memory_id: str) -> dict[str, Any]:
+    store = _golden_memory_store()
+    try:
+        result = store.approve_draft(memory_id)
+    except ValueError as exc:
+        raise _golden_memory_error(exc) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"golden_memory_approve_failed: {exc}") from exc
+    return {
+        "ok": True,
+        **result,
+        **_golden_memory_boundary_flags(),
+    }
+
+
+@app.post("/api/golden-memory/{memory_id}/deprecate")
+@app.post("/golden-memory/{memory_id}/deprecate")
+def deprecate_golden_memory(memory_id: str, request: GoldenMemoryDeprecateRequest) -> dict[str, Any]:
+    reason = str(request.deprecated_reason or "").strip()
+    if not reason:
+        raise HTTPException(status_code=400, detail="golden_memory_deprecate_reason_required")
+    store = _golden_memory_store()
+    try:
+        result = store.deprecate_memory(memory_id, reason)
+    except ValueError as exc:
+        raise _golden_memory_error(exc) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"golden_memory_deprecate_failed: {exc}") from exc
+    return {
+        "ok": True,
+        **result,
+        **_golden_memory_boundary_flags(),
     }
 
 

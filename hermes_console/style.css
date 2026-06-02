@@ -240,7 +240,8 @@ textarea {
 .stage-list,
 .failure-review-list,
 .replan-candidate-list,
-.failure-memory-list {
+.failure-memory-list,
+.golden-memory-list {
   display: grid;
   gap: 10px;
 }
@@ -249,7 +250,8 @@ textarea {
 .stage-row,
 .failure-review-row,
 .replan-candidate-row,
-.failure-memory-row {
+.failure-memory-row,
+.golden-memory-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
@@ -266,7 +268,8 @@ textarea {
 
 .failure-review-list,
 .replan-candidate-list,
-.failure-memory-list {
+.failure-memory-list,
+.golden-memory-list {
   max-height: 420px;
   overflow: auto;
   border: 1px solid var(--soft-border);
@@ -276,7 +279,8 @@ textarea {
 }
 
 .failure-review-controls,
-.replan-candidate-controls {
+.replan-candidate-controls,
+.golden-memory-controls {
   display: grid;
   grid-template-columns: repeat(4, minmax(120px, 1fr));
   gap: 10px;
@@ -290,7 +294,8 @@ textarea {
 
 .failure-review-meta,
 .replan-candidate-meta,
-.failure-memory-meta {
+.failure-memory-meta,
+.golden-memory-meta {
   display: grid;
   gap: 6px;
   min-width: 0;
@@ -298,7 +303,8 @@ textarea {
 
 .failure-review-title,
 .replan-candidate-title,
-.failure-memory-title {
+.failure-memory-title,
+.golden-memory-title {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -307,7 +313,8 @@ textarea {
 
 .failure-review-actions,
 .replan-candidate-actions,
-.failure-memory-actions {
+.failure-memory-actions,
+.golden-memory-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -325,6 +332,81 @@ textarea {
   overflow-wrap: anywhere;
   color: #27364f;
   font-size: 13px;
+}
+
+.golden-memory-section {
+  margin-top: 16px;
+}
+
+.compact-head {
+  align-items: end;
+}
+
+.golden-memory-controls {
+  grid-template-columns: minmax(150px, 220px);
+  margin-bottom: 0;
+}
+
+.golden-memory-row.draft {
+  border-color: #fde68a;
+  background: #fffbeb;
+}
+
+.golden-memory-row.approved {
+  border-color: #bbf7d0;
+}
+
+.golden-memory-row.deprecated {
+  opacity: 0.68;
+  background: #f8fafc;
+}
+
+.golden-memory-row.deprecated .golden-memory-title strong {
+  text-decoration: line-through;
+}
+
+.golden-memory-row.selected {
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.golden-memory-detail {
+  margin-top: 10px;
+  border: 1px solid var(--soft-border);
+  border-radius: 8px;
+  padding: 12px;
+  background: #fff;
+  display: grid;
+  gap: 12px;
+  min-height: 96px;
+}
+
+.golden-memory-detail-section {
+  display: grid;
+  gap: 6px;
+}
+
+.golden-memory-detail-section h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.golden-memory-editor {
+  display: grid;
+  gap: 10px;
+}
+
+.golden-memory-editor textarea {
+  min-height: 80px;
+}
+
+.golden-memory-source {
+  border: 1px solid var(--soft-border);
+  border-radius: 6px;
+  padding: 8px;
+  background: #fbfdff;
+  display: grid;
+  gap: 4px;
 }
 
 .item-meta,
@@ -443,6 +525,26 @@ textarea {
   background: #dbeafe;
 }
 
+.status-label.draft {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.status-label.approved {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.status-label.deprecated {
+  color: #475569;
+  background: #e2e8f0;
+}
+
+.status-label.pinned {
+  color: #3730a3;
+  background: #e0e7ff;
+}
+
 .status-label.muted {
   color: #475569;
   background: #e2e8f0;
@@ -458,7 +560,8 @@ textarea {
   }
 
   .failure-review-controls,
-  .replan-candidate-controls {
+  .replan-candidate-controls,
+  .golden-memory-controls {
     grid-template-columns: repeat(2, minmax(160px, 1fr));
   }
 

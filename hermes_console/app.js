@@ -28,6 +28,9 @@ const replanCandidateRiskFilter = document.getElementById("replanCandidateRiskFi
 const replanCandidateSearchInput = document.getElementById("replanCandidateSearchInput");
 const similarFailureMemoryPanel = document.getElementById("similarFailureMemoryPanel");
 const failureMemoryPanel = document.getElementById("failureMemoryPanel");
+const goldenMemoryPanel = document.getElementById("goldenMemoryPanel");
+const goldenMemoryDetailPanel = document.getElementById("goldenMemoryDetailPanel");
+const goldenMemoryStatusFilter = document.getElementById("goldenMemoryStatusFilter");
 const workflowCreateResult = document.getElementById("workflowCreateResult");
 const reviewResult = document.getElementById("reviewResult");
 const providerCapabilities = document.getElementById("providerCapabilities");
@@ -45,6 +48,8 @@ let currentReplanCandidateSummary = {};
 let currentCandidateApplyPreviews = [];
 let currentFailureMemory = [];
 let currentSimilarFailureMemory = [];
+let currentGoldenMemories = [];
+let selectedGoldenMemoryId = "";
 
 function renderJson(element, value) {
   element.textContent = JSON.stringify(value, null, 2);
@@ -462,6 +467,396 @@ function renderFailureMemory() {
 
 function renderSimilarFailureMemory() {
   renderFailureMemoryRows(similarFailureMemoryPanel, currentSimilarFailureMemory, "No similar failure memory.", "similar");
+}
+
+function goldenMemoryField(memory, field) {
+  const value = memory ? memory[field] : "";
+  if (value === true) return "true";
+  if (value === false) return "false";
+  if (Array.isArray(value)) return value.join(", ");
+  if (value && typeof value === "object") return JSON.stringify(value);
+  return String(value || "");
+}
+
+function goldenMemoryTags(memory) {
+  return Array.isArray(memory?.tags) ? memory.tags.join(", ") : "";
+}
+
+function goldenMemorySourceRefs(memory) {
+  return Array.isArray(memory?.source_refs) ? memory.source_refs.filter((item) => item && typeof item === "object") : [];
+}
+
+function goldenMemoryStatus(memory) {
+  return normalized(memory?.status || "draft") || "draft";
+}
+
+function appendGoldenMemoryField(container, label, value, className = "failure-review-field") {
+  const item = document.createElement("div");
+  item.className = className;
+  let rendered = value;
+  if (value === true) rendered = "true";
+  if (value === false) rendered = "false";
+  if (value === null || value === undefined || value === "") rendered = "-";
+  if (Array.isArray(value) || (value && typeof value === "object")) rendered = JSON.stringify(value, null, 2);
+  item.textContent = `${label}: ${rendered}`;
+  container.appendChild(item);
+}
+
+function goldenMemoryApiListUrl() {
+  const filter = goldenMemoryStatusFilter ? goldenMemoryStatusFilter.value : "all";
+  const params = new URLSearchParams();
+  if (filter === "pinned") {
+    params.set("pinned", "true");
+  } else if (filter && filter !== "all") {
+    params.set("status", filter);
+  }
+  const query = params.toString();
+  return `${API_BASE}/api/golden-memory${query ? `?${query}` : ""}`;
+}
+
+function renderGoldenMemoryList(limitWarning = null) {
+  if (!goldenMemoryPanel) return;
+  goldenMemoryPanel.innerHTML = "";
+  const header = document.createElement("div");
+  header.className = "failure-review-field";
+  const warningText = limitWarning && limitWarning.limit_reached
+    ? ` | limit_warning: ${limitWarning.approved_count} approved`
+    : "";
+  header.textContent = `Phase 9B management only, no execution. entries: ${currentGoldenMemories.length}${warningText}`;
+  goldenMemoryPanel.appendChild(header);
+
+  if (!currentGoldenMemories.length) {
+    const empty = document.createElement("div");
+    empty.className = "failure-review-field";
+    empty.textContent = "No Golden Memory entries match the current filter.";
+    goldenMemoryPanel.appendChild(empty);
+    return;
+  }
+
+  for (const memory of currentGoldenMemories) {
+    const status = goldenMemoryStatus(memory);
+    const row = document.createElement("div");
+    row.className = `golden-memory-row ${status}${memory.id === selectedGoldenMemoryId ? " selected" : ""}`;
+
+    const meta = document.createElement("div");
+    meta.className = "golden-memory-meta";
+
+    const title = document.createElement("div");
+    title.className = "golden-memory-title";
+    const id = document.createElement("strong");
+    id.textContent = memory.title || memory.id || "golden_memory";
+    title.appendChild(id);
+    title.appendChild(makeStatusLabel(status));
+    if (memory.pinned) title.appendChild(makeStatusLabel("Pinned"));
+    meta.appendChild(title);
+
+    appendGoldenMemoryField(meta, "scope", memory.scope);
+    appendGoldenMemoryField(meta, "tags", goldenMemoryTags(memory));
+    appendGoldenMemoryField(meta, "pinned", memory.pinned === true);
+    appendGoldenMemoryField(meta, "source_count", goldenMemorySourceRefs(memory).length);
+    appendGoldenMemoryField(meta, "updated_at", memory.updated_at);
+
+    const actions = document.createElement("div");
+    actions.className = "golden-memory-actions";
+    actions.appendChild(makeButton("View Memory Detail", () => loadGoldenMemoryDetail(memory.id), false, "secondary"));
+
+    row.appendChild(meta);
+    row.appendChild(actions);
+    row.addEventListener("click", (event) => {
+      if (event.target && event.target.tagName === "BUTTON") return;
+      loadGoldenMemoryDetail(memory.id);
+    });
+    goldenMemoryPanel.appendChild(row);
+  }
+}
+
+async function loadGoldenMemoryList() {
+  if (!goldenMemoryPanel) return;
+  goldenMemoryPanel.textContent = "Loading Golden Memory...";
+  try {
+    const data = await requestJson(goldenMemoryApiListUrl());
+    currentGoldenMemories = Array.isArray(data.entries) ? data.entries.filter((item) => item && typeof item === "object") : [];
+    renderGoldenMemoryList(data.limit_warning || null);
+  } catch (error) {
+    goldenMemoryPanel.textContent = "";
+    renderError(goldenMemoryPanel, error);
+  }
+}
+
+function addGoldenMemorySection(titleText) {
+  const section = document.createElement("div");
+  section.className = "golden-memory-detail-section";
+  const title = document.createElement("h3");
+  title.textContent = titleText;
+  section.appendChild(title);
+  return section;
+}
+
+function renderGoldenMemoryMatchCondition(section, memory) {
+  const match = memory.match_condition && typeof memory.match_condition === "object"
+    ? memory.match_condition
+    : { logic: "all", conditions: [] };
+  appendGoldenMemoryField(section, "logic", match.logic || "all");
+  const conditions = Array.isArray(match.conditions) ? match.conditions : [];
+  if (!conditions.length) {
+    appendGoldenMemoryField(section, "conditions", "none");
+    return;
+  }
+  conditions.forEach((condition, index) => {
+    appendGoldenMemoryField(
+      section,
+      `condition_${index + 1}`,
+      `${condition.field || "-"} ${condition.operator || "-"} ${Array.isArray(condition.value) ? condition.value.join(", ") : condition.value || "-"}`,
+    );
+  });
+}
+
+function renderGoldenMemorySourceRefs(section, memory) {
+  const refs = goldenMemorySourceRefs(memory);
+  if (!refs.length) {
+    appendGoldenMemoryField(section, "source_refs", "Source archived");
+    return;
+  }
+  refs.forEach((ref, index) => {
+    const item = document.createElement("div");
+    item.className = "golden-memory-source";
+    appendGoldenMemoryField(item, `source_${index + 1}_type`, ref.source_type);
+    appendGoldenMemoryField(item, "source_task_id", ref.source_task_id);
+    appendGoldenMemoryField(item, "source_review_id", ref.source_review_id);
+    appendGoldenMemoryField(item, "source_failure_memory_id", ref.source_failure_memory_id);
+    appendGoldenMemoryField(item, "View Source", "Source link pending; Source archived if unavailable.");
+    section.appendChild(item);
+  });
+}
+
+function renderGoldenMemoryDetail(memory) {
+  if (!goldenMemoryDetailPanel) return;
+  selectedGoldenMemoryId = memory.id || "";
+  renderGoldenMemoryList();
+  goldenMemoryDetailPanel.innerHTML = "";
+
+  const notice = document.createElement("div");
+  notice.className = "failure-review-field";
+  notice.textContent = "Phase 9B management only, no execution. Golden Memory is saved, read, approved, deprecated, and traced only.";
+  goldenMemoryDetailPanel.appendChild(notice);
+
+  const actions = document.createElement("div");
+  actions.className = "golden-memory-actions";
+  const status = goldenMemoryStatus(memory);
+  if (status === "draft") {
+    actions.appendChild(makeButton("Edit Draft", () => renderGoldenMemoryEditor(memory), false, "secondary"));
+    actions.appendChild(makeButton("Approve Golden Memory", () => submitGoldenMemoryApprove(memory), false, "secondary"));
+    actions.appendChild(makeButton("Deprecate Draft", () => submitGoldenMemoryDeprecate(memory), false, "secondary"));
+  } else if (status === "approved") {
+    actions.appendChild(makeButton("Deprecate Golden Memory", () => submitGoldenMemoryDeprecate(memory), false, "secondary"));
+  } else {
+    actions.appendChild(makeStatusLabel("Read Only"));
+  }
+  goldenMemoryDetailPanel.appendChild(actions);
+
+  const summary = addGoldenMemorySection("Summary");
+  appendGoldenMemoryField(summary, "id", memory.id);
+  appendGoldenMemoryField(summary, "title", memory.title);
+  appendGoldenMemoryField(summary, "status", memory.status);
+  appendGoldenMemoryField(summary, "scope", memory.scope);
+  appendGoldenMemoryField(summary, "pinned", memory.pinned === true);
+  appendGoldenMemoryField(summary, "confidence", memory.confidence);
+  appendGoldenMemoryField(summary, "human_approved", memory.human_approved === true);
+  goldenMemoryDetailPanel.appendChild(summary);
+
+  const content = addGoldenMemorySection("Best Practice");
+  appendGoldenMemoryField(content, "problem_pattern", memory.problem_pattern, "failure-review-text");
+  appendGoldenMemoryField(content, "root_cause", memory.root_cause, "failure-review-text");
+  appendGoldenMemoryField(content, "recommended_practice", memory.recommended_practice, "failure-review-text");
+  appendGoldenMemoryField(content, "avoid_next_time", memory.avoid_next_time, "failure-review-text");
+  appendGoldenMemoryField(content, "tags", goldenMemoryTags(memory));
+  goldenMemoryDetailPanel.appendChild(content);
+
+  const match = addGoldenMemorySection("Match Condition");
+  renderGoldenMemoryMatchCondition(match, memory);
+  goldenMemoryDetailPanel.appendChild(match);
+
+  const refs = addGoldenMemorySection("Source Refs");
+  renderGoldenMemorySourceRefs(refs, memory);
+  goldenMemoryDetailPanel.appendChild(refs);
+
+  const timeline = addGoldenMemorySection("Metadata / Timeline");
+  appendGoldenMemoryField(timeline, "created_at", memory.created_at);
+  appendGoldenMemoryField(timeline, "updated_at", memory.updated_at);
+  appendGoldenMemoryField(timeline, "approved_at", memory.approved_at);
+  appendGoldenMemoryField(timeline, "deprecated_at", memory.deprecated_at);
+  appendGoldenMemoryField(timeline, "deprecated_reason", memory.deprecated_reason);
+  appendGoldenMemoryField(timeline, "supersedes_approved_id", memory.supersedes_approved_id);
+  goldenMemoryDetailPanel.appendChild(timeline);
+}
+
+async function loadGoldenMemoryDetail(memoryId) {
+  if (!memoryId || !goldenMemoryDetailPanel) return;
+  goldenMemoryDetailPanel.textContent = "Loading Golden Memory detail...";
+  try {
+    const data = await requestJson(`${API_BASE}/api/golden-memory/${encodeURIComponent(memoryId)}`);
+    renderGoldenMemoryDetail(data.entry || {});
+  } catch (error) {
+    goldenMemoryDetailPanel.textContent = "";
+    renderError(goldenMemoryDetailPanel, error);
+  }
+}
+
+function addGoldenMemoryInput(form, labelText, value, options = {}) {
+  const wrapper = document.createElement("div");
+  const label = document.createElement("label");
+  label.textContent = labelText;
+  wrapper.appendChild(label);
+  let input;
+  if (options.checkbox) {
+    label.className = "checkbox-line";
+    input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = value === true;
+    label.textContent = "";
+    label.appendChild(input);
+    const text = document.createElement("span");
+    text.textContent = labelText;
+    label.appendChild(text);
+  } else if (options.multiline) {
+    input = document.createElement("textarea");
+    input.rows = options.rows || 3;
+    input.value = String(value || "");
+    wrapper.appendChild(input);
+  } else {
+    input = document.createElement("input");
+    input.type = "text";
+    input.value = String(value || "");
+    wrapper.appendChild(input);
+  }
+  form.appendChild(wrapper);
+  return input;
+}
+
+function renderGoldenMemoryEditor(memory) {
+  if (!goldenMemoryDetailPanel) return;
+  goldenMemoryDetailPanel.innerHTML = "";
+  const notice = document.createElement("div");
+  notice.className = "failure-review-field";
+  notice.textContent = "Edit Draft only. Immutable fields, source_refs, approval metadata, and status are managed by the store.";
+  goldenMemoryDetailPanel.appendChild(notice);
+
+  const form = document.createElement("div");
+  form.className = "golden-memory-editor";
+  const titleInput = addGoldenMemoryInput(form, "title", memory.title);
+  const problemInput = addGoldenMemoryInput(form, "problem_pattern", memory.problem_pattern, { multiline: true });
+  const rootCauseInput = addGoldenMemoryInput(form, "root_cause", memory.root_cause, { multiline: true });
+  const practiceInput = addGoldenMemoryInput(form, "recommended_practice", memory.recommended_practice, { multiline: true });
+  const avoidInput = addGoldenMemoryInput(form, "avoid_next_time", memory.avoid_next_time, { multiline: true });
+  const tagsInput = addGoldenMemoryInput(form, "tags", goldenMemoryTags(memory));
+  const scopeInput = addGoldenMemoryInput(form, "scope", memory.scope);
+  const matchInput = addGoldenMemoryInput(
+    form,
+    "match_condition JSON",
+    JSON.stringify(memory.match_condition || { logic: "all", conditions: [] }, null, 2),
+    { multiline: true, rows: 6 },
+  );
+  const pinnedInput = addGoldenMemoryInput(form, "pinned", memory.pinned === true, { checkbox: true });
+  goldenMemoryDetailPanel.appendChild(form);
+
+  const actions = document.createElement("div");
+  actions.className = "golden-memory-actions";
+  actions.appendChild(makeButton("Save Draft", () => saveGoldenMemoryDraft(memory, {
+    titleInput,
+    problemInput,
+    rootCauseInput,
+    practiceInput,
+    avoidInput,
+    tagsInput,
+    scopeInput,
+    matchInput,
+    pinnedInput,
+  })));
+  actions.appendChild(makeButton("Cancel", () => renderGoldenMemoryDetail(memory), false, "secondary"));
+  actions.appendChild(makeButton("Approve Golden Memory", () => submitGoldenMemoryApprove(memory), false, "secondary"));
+  actions.appendChild(makeButton("Deprecate Draft", () => submitGoldenMemoryDeprecate(memory), false, "secondary"));
+  goldenMemoryDetailPanel.appendChild(actions);
+}
+
+async function saveGoldenMemoryDraft(memory, inputs) {
+  if (!memory.id) return;
+  let matchCondition;
+  try {
+    matchCondition = JSON.parse(inputs.matchInput.value || "{}");
+  } catch (error) {
+    renderError(fileResult, `match_condition JSON is invalid: ${error.message}`);
+    return;
+  }
+  const payload = {
+    title: inputs.titleInput.value,
+    problem_pattern: inputs.problemInput.value,
+    root_cause: inputs.rootCauseInput.value,
+    recommended_practice: inputs.practiceInput.value,
+    avoid_next_time: inputs.avoidInput.value,
+    tags: inputs.tagsInput.value.split(",").map((item) => item.trim()).filter(Boolean),
+    scope: inputs.scopeInput.value,
+    match_condition: matchCondition,
+    pinned: inputs.pinnedInput.checked,
+  };
+  try {
+    const data = await requestJson(`${API_BASE}/api/golden-memory/${encodeURIComponent(memory.id)}/draft`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    renderJson(fileResult, data);
+    await loadGoldenMemoryList();
+    renderGoldenMemoryDetail(data.entry || {});
+  } catch (error) {
+    renderError(fileResult, error);
+  }
+}
+
+async function submitGoldenMemoryApprove(memory) {
+  if (!memory.id) return;
+  try {
+    const data = await requestJson(`${API_BASE}/api/golden-memory/${encodeURIComponent(memory.id)}/approve`, {
+      method: "POST",
+    });
+    renderJson(fileResult, data);
+    await loadGoldenMemoryList();
+    renderGoldenMemoryDetail(data.entry || {});
+  } catch (error) {
+    renderError(fileResult, error);
+  }
+}
+
+async function submitGoldenMemoryDeprecate(memory) {
+  if (!memory.id) return;
+  const refs = goldenMemorySourceRefs(memory);
+  const reason = window.prompt(
+    [
+      "Deprecated reason is required.",
+      `current status: ${memory.status || "-"}`,
+      `pinned: ${memory.pinned === true ? "true" : "false"}`,
+      `source_refs: ${refs.length}`,
+      `supersedes_approved_id: ${memory.supersedes_approved_id || "-"}`,
+      `updated_at: ${memory.updated_at || "-"}`,
+    ].join("\n"),
+    "",
+  );
+  if (reason === null) return;
+  if (!reason.trim()) {
+    renderError(fileResult, "golden_memory_deprecate_reason_required");
+    return;
+  }
+  try {
+    const data = await requestJson(`${API_BASE}/api/golden-memory/${encodeURIComponent(memory.id)}/deprecate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deprecated_reason: reason }),
+    });
+    renderJson(fileResult, data);
+    await loadGoldenMemoryList();
+    renderGoldenMemoryDetail(data.entry || {});
+  } catch (error) {
+    renderError(fileResult, error);
+  }
 }
 
 function previewErrorMessage(error) {
@@ -1251,7 +1646,7 @@ async function refreshWorkflows() {
 }
 
 async function refreshAll() {
-  await Promise.all([refreshTasks(), refreshWorkflows()]);
+  await Promise.all([refreshTasks(), refreshWorkflows(), loadGoldenMemoryList()]);
 }
 
 async function runTask(taskId) {
@@ -1789,6 +2184,9 @@ document.getElementById("fpsInput").addEventListener("input", renderProviderCapa
 document.getElementById("refreshTasksBtn").addEventListener("click", refreshAll);
 document.getElementById("refreshAllBtn").addEventListener("click", refreshAll);
 document.getElementById("refreshWorkflowsBtn").addEventListener("click", refreshWorkflows);
+document.getElementById("focusGoldenMemoryBtn").addEventListener("click", () => {
+  document.getElementById("goldenMemorySection").scrollIntoView({ behavior: "smooth", block: "start" });
+});
 document.getElementById("focusCreateTaskBtn").addEventListener("click", () => {
   document.getElementById("createTaskPanel").scrollIntoView({ behavior: "smooth", block: "start" });
   document.getElementById("taskPrompt").focus();
@@ -1809,6 +2207,7 @@ replanCandidateStatusFilter.addEventListener("change", renderReplanCandidates);
 replanCandidateTypeFilter.addEventListener("change", renderReplanCandidates);
 replanCandidateRiskFilter.addEventListener("change", renderReplanCandidates);
 replanCandidateSearchInput.addEventListener("input", renderReplanCandidates);
+goldenMemoryStatusFilter.addEventListener("change", loadGoldenMemoryList);
 
 checkHealth().catch((error) => renderError(healthResult, error));
 loadVideoProviders().catch((error) => renderError(providerCapabilities, error));
