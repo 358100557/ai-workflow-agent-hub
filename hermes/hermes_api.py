@@ -215,6 +215,16 @@ def _golden_memory_boundary_flags() -> dict[str, bool]:
     }
 
 
+def _query_text_list(values: list[str] | None) -> list[str]:
+    result: list[str] = []
+    for raw in values or []:
+        for part in str(raw or "").split(","):
+            text = part.strip()
+            if text and text not in result:
+                result.append(text)
+    return result
+
+
 def _golden_memory_error(exc: ValueError) -> HTTPException:
     message = str(exc)
     if "not_found" in message:
@@ -1596,6 +1606,51 @@ def list_golden_memory(
         "limit_warning": limit_warning,
         "golden_memory_path": _relative_path(store.path),
         **_golden_memory_boundary_flags(),
+    }
+
+
+@app.get("/api/golden-memory/relevant")
+@app.get("/golden-memory/relevant")
+def find_relevant_golden_memory(
+    source_type: str | None = Query(None),
+    task_id: str | None = Query(None),
+    review_id: str | None = Query(None),
+    step_id: str | None = Query(None),
+    error_type: str | None = Query(None),
+    action_type: str | None = Query(None),
+    candidate_action_type: str | None = Query(None),
+    scope: str | None = Query(None),
+    tags: list[str] | None = Query(None),
+    human_decision: str | None = Query(None),
+    limit: int = Query(2, ge=1),
+) -> dict[str, Any]:
+    context = {
+        "source_type": str(source_type or "").strip(),
+        "task_id": str(task_id or "").strip(),
+        "review_id": str(review_id or "").strip(),
+        "step_id": str(step_id or "").strip(),
+        "error_type": str(error_type or "").strip(),
+        "action_type": str(action_type or "").strip(),
+        "candidate_action_type": str(candidate_action_type or "").strip(),
+        "scope": str(scope or "").strip(),
+        "tags": _query_text_list(tags),
+        "human_decision": str(human_decision or "").strip(),
+    }
+    store = _golden_memory_store()
+    try:
+        items = store.find_relevant(context, limit=min(limit, 2))
+    except ValueError as exc:
+        raise _golden_memory_error(exc) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"golden_memory_relevant_failed: {exc}") from exc
+    return {
+        "ok": True,
+        "memory_only": True,
+        "execution_allowed": False,
+        "auto_applied": False,
+        "rule_based": True,
+        "match_method": "rule_based",
+        "items": items,
     }
 
 

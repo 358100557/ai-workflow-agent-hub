@@ -267,6 +267,33 @@ class GoldenMemoryStore:
             return []
         return self._find_all_by_source_keys(self._read_entries(), keys)
 
+    def find_relevant(self, context: dict[str, Any], limit: int = 2) -> list[dict[str, Any]]:
+        """Reference-only lookup for Console/API display.
+
+        Do not call from execution path.
+        Must not modify task/plan/execution state.
+        """
+        normalized_context = self._normalize_relevant_context(context)
+        capped_limit = max(1, min(int(limit or 2), 2))
+        candidates: list[dict[str, Any]] = []
+        for item in self._read_entries():
+            if not self._is_relevant_approved(item):
+                continue
+            evaluated = self._evaluate_relevance(item, normalized_context)
+            if evaluated is not None:
+                candidates.append(evaluated)
+        candidates.sort(
+            key=lambda item: (
+                not bool(item.get("match_condition_full_match")),
+                -int(item.get("matched_condition_count") or 0),
+                0 if item.get("match_type") == "match_condition" else 1,
+                not bool(item.get("pinned")),
+                self._desc_text_key(item.get("updated_at")),
+                str(item.get("id") or ""),
+            )
+        )
+        return candidates[:capped_limit]
+
     def validate_limit_warning(self, *, entries: list[dict[str, Any]] | None = None) -> dict[str, Any]:
         items = entries if entries is not None else self._read_entries()
         approved_count = len([item for item in items if item.get("status") == "approved"])
@@ -325,3 +352,143 @@ class GoldenMemoryStore:
             if item_keys.intersection(keys):
                 matches.append(item)
         return matches
+
+    @staticmethod
+    def _normalize_relevant_context(context: dict[str, Any]) -> dict[str, Any]:
+        raw = context if isinstance(context, dict) else {}
+        normalized: dict[str, Any] = {}
+        for field in (
+            "source_type",
+            "task_id",
+            "review_id",
+            "step_id",
+            "error_type",
+            "action_type",
+            "candidate_action_type",
+            "scope",
+            "human_decision",
+        ):
+            normalized[field] = str(raw.get(field) or "").strip()
+        tags = raw.get("tags")
+        normalized["tags"] = GoldenMemoryStore._text_list(tags)
+        return normalized
+
+    @staticmethod
+    def _text_list(value: Any) -> list[str]:
+        raw_items = value if isinstance(value, list) else [value]
+        result: list[str] = []
+        for raw in raw_items:
+            if isinstance(raw, str):
+                parts = raw.split(",")
+            else:
+                parts = [str(raw or "")]
+            for part in parts:
+                text = part.strip()
+                if text and text not in result:
+                    result.append(text)
+        return result
+
+    @staticmethod
+    def _desc_text_key(value: Any) -> tuple[int, tuple[int, ...]]:
+        text = str(value or "")
+        return (0 if text else 1, tuple(-ord(char) for char in text))
+
+    @staticmethod
+    def _is_relevant_approved(item: dict[str, Any]) -> bool:
+        return (
+            str(item.get("status") or "") == "approved"
+            and str(item.get("status") or "") != "deprecated"
+            and bool(item.get("human_approved")) is True
+        )
+
+    def _evaluate_relevance(self, item: dict[str, Any], context: dict[str, Any]) -> dict[str, Any] | None:
+        match_condition = item.get("match_condition") if isinstance(item.get("match_condition"), dict) else {}
+        conditions = match_condition.get("conditions") if isinstance(match_condition.get("conditions"), list) else []
+        if conditions:
+            matched_fields: list[str] = []
+            for condition in conditions:
+                if not isinstance(condition, dict):
+                    continue
+                field = str(condition.get("field") or "").strip()
+                operator = str(condition.get("operator") or "").strip()
+                if self._condition_matches(context.get(field), operator, condition.get("value")):
+                    matched_fields.append(field)
+            if not matched_fields:
+                return None
+            logic = str(match_condition.get("logic") or "all").strip()
+            full_match = len(matched_fields) == len(conditions) if logic == "all" else bool(matched_fields)
+            return self._relevant_item(
+                item,
+                match_reason=[f"match_condition:{field}" for field in matched_fields],
+                matched_condition_count=len(matched_fields),
+                match_condition_full_match=full_match,
+                match_type="match_condition",
+            )
+
+        scope_matches = bool(context.get("scope")) and str(item.get("scope") or "").strip() == str(context.get("scope") or "")
+        item_tags = set(self._text_list(item.get("tags")))
+        context_tags = set(self._text_list(context.get("tags")))
+        tag_matches = bool(item_tags.intersection(context_tags))
+        if scope_matches and tag_matches:
+            return self._relevant_item(
+                item,
+                match_reason=["fallback:scope", "fallback:tag"],
+                matched_condition_count=0,
+                match_condition_full_match=False,
+                match_type="fallback",
+            )
+        return None
+
+    @staticmethod
+    def _condition_matches(context_value: Any, operator: str, expected_value: Any) -> bool:
+        if operator == "equals":
+            if isinstance(context_value, list) or isinstance(expected_value, list):
+                return False
+            return str(context_value or "").strip() == str(expected_value or "").strip() and str(expected_value or "").strip() != ""
+
+        context_list = GoldenMemoryStore._text_list(context_value) if isinstance(context_value, list) else []
+        expected_list = GoldenMemoryStore._text_list(expected_value)
+        context_text = str(context_value or "").strip() if not isinstance(context_value, list) else ""
+        expected_text = str(expected_value or "").strip() if not isinstance(expected_value, list) else ""
+        if operator == "contains":
+            if context_text and expected_text:
+                return expected_text in context_text
+            if context_text and expected_list:
+                return any(item in context_text for item in expected_list)
+            if context_list and expected_text:
+                return expected_text in context_list
+            if context_list and expected_list:
+                return bool(set(context_list).intersection(expected_list))
+            return False
+        if operator == "in":
+            if context_text and expected_list:
+                return context_text in expected_list
+            if context_list and expected_list:
+                return bool(set(context_list).intersection(expected_list))
+            return False
+        return False
+
+    @staticmethod
+    def _relevant_item(
+        item: dict[str, Any],
+        *,
+        match_reason: list[str],
+        matched_condition_count: int,
+        match_condition_full_match: bool,
+        match_type: str,
+    ) -> dict[str, Any]:
+        return {
+            "id": str(item.get("id") or ""),
+            "title": str(item.get("title") or ""),
+            "status": str(item.get("status") or ""),
+            "pinned": bool(item.get("pinned")),
+            "scope": str(item.get("scope") or ""),
+            "tags": GoldenMemoryStore._text_list(item.get("tags")),
+            "recommended_practice": str(item.get("recommended_practice") or ""),
+            "avoid_next_time": str(item.get("avoid_next_time") or ""),
+            "match_reason": list(match_reason),
+            "matched_condition_count": int(matched_condition_count),
+            "match_condition_full_match": bool(match_condition_full_match),
+            "match_type": match_type,
+            "updated_at": str(item.get("updated_at") or ""),
+        }

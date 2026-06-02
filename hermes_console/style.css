@@ -409,6 +409,36 @@ textarea {
   gap: 4px;
 }
 
+.relevant-golden-memory-panel {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.relevant-golden-memory-header,
+.relevant-golden-memory-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.relevant-golden-memory-card {
+  border: 1px solid #d9e2ef;
+  border-radius: 8px;
+  padding: 10px;
+  background: #ffffff;
+  display: grid;
+  gap: 6px;
+}
+
+.relevant-golden-memory-avoid {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .item-meta,
 .stage-meta {
   display: grid;

@@ -31,6 +31,7 @@ const failureMemoryPanel = document.getElementById("failureMemoryPanel");
 const goldenMemoryPanel = document.getElementById("goldenMemoryPanel");
 const goldenMemoryDetailPanel = document.getElementById("goldenMemoryDetailPanel");
 const goldenMemoryStatusFilter = document.getElementById("goldenMemoryStatusFilter");
+const applyPreviewGoldenMemoryPanel = document.getElementById("applyPreviewGoldenMemoryPanel");
 const workflowCreateResult = document.getElementById("workflowCreateResult");
 const reviewResult = document.getElementById("reviewResult");
 const providerCapabilities = document.getElementById("providerCapabilities");
@@ -208,6 +209,150 @@ function appendReviewField(container, label, value, className = "failure-review-
   container.appendChild(item);
 }
 
+function metadataObject(value) {
+  return value && typeof value === "object" && value.metadata && typeof value.metadata === "object"
+    ? value.metadata
+    : {};
+}
+
+function contextTags(value) {
+  if (Array.isArray(value)) return value.filter(Boolean).map((item) => String(item));
+  if (typeof value === "string") return value.split(",").map((item) => item.trim()).filter(Boolean);
+  return [];
+}
+
+function relevantGoldenMemoryQuery(context) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(context || {})) {
+    if (key === "tags") {
+      for (const tag of contextTags(value)) params.append("tags", tag);
+      continue;
+    }
+    if (value !== undefined && value !== null && String(value).trim()) {
+      params.set(key, String(value).trim());
+    }
+  }
+  params.set("limit", "2");
+  return params.toString();
+}
+
+function relevantGoldenMemoryContextFromReview(review) {
+  const metadata = metadataObject(review);
+  return {
+    source_type: "failure_review",
+    task_id: review.task_id || selectedContextId(),
+    review_id: review.review_id || "",
+    step_id: review.step_id || "",
+    error_type: review.error_type || metadata.error_type || "",
+    action_type: review.action_type || metadata.action_type || "",
+    candidate_action_type: review.candidate_action_type || metadata.candidate_action_type || "",
+    scope: review.scope || metadata.scope || "",
+    tags: contextTags(review.tags).length ? review.tags : metadata.tags,
+    human_decision: review.decision || "",
+  };
+}
+
+function relevantGoldenMemoryContextFromPreview(preview) {
+  const metadata = metadataObject(preview);
+  return {
+    source_type: "apply_preview",
+    task_id: preview.source_task_id || selectedContextId(),
+    review_id: preview.source_review_id || "",
+    step_id: preview.step_id || "",
+    error_type: preview.error_type || metadata.error_type || "",
+    action_type: preview.action_type || "",
+    candidate_action_type: preview.candidate_action_type || preview.action_type || "",
+    scope: preview.scope || metadata.scope || "",
+    tags: contextTags(preview.tags).length ? preview.tags : metadata.tags,
+    human_decision: preview.human_decision || metadata.human_decision || "",
+  };
+}
+
+function clearApplyPreviewRelevantGoldenMemory() {
+  if (applyPreviewGoldenMemoryPanel) applyPreviewGoldenMemoryPanel.innerHTML = "";
+}
+
+function openGoldenMemoryDetailFromReference(memoryId) {
+  if (!memoryId) return;
+  loadGoldenMemoryDetail(memoryId);
+  const section = document.getElementById("goldenMemorySection");
+  if (section && typeof section.scrollIntoView === "function") {
+    section.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+function renderRelevantGoldenMemoryItems(container, items) {
+  container.innerHTML = "";
+  const header = document.createElement("div");
+  header.className = "relevant-golden-memory-header";
+  const title = document.createElement("strong");
+  title.textContent = "Relevant Golden Memory";
+  header.appendChild(title);
+  header.appendChild(makeStatusLabel("Reference only"));
+  container.appendChild(header);
+
+  const note = document.createElement("div");
+  note.className = "failure-review-field";
+  note.textContent = "仅供人工复盘参考";
+  container.appendChild(note);
+
+  if (!items.length) {
+    const empty = document.createElement("div");
+    empty.className = "failure-review-field";
+    empty.textContent = "No relevant Golden Memory";
+    container.appendChild(empty);
+    return;
+  }
+
+  for (const memory of items.slice(0, 2)) {
+    const card = document.createElement("div");
+    card.className = "relevant-golden-memory-card";
+
+    const cardTitle = document.createElement("div");
+    cardTitle.className = "relevant-golden-memory-title";
+    const name = document.createElement("strong");
+    name.textContent = memory.title || memory.id || "Golden Memory";
+    cardTitle.appendChild(name);
+    cardTitle.appendChild(makeStatusLabel("Reference only"));
+    if (memory.pinned) cardTitle.appendChild(makeStatusLabel("Pinned"));
+    card.appendChild(cardTitle);
+
+    appendReviewField(card, "match_reason", Array.isArray(memory.match_reason) ? memory.match_reason.join(", ") : "");
+    appendReviewField(card, "scope", memory.scope);
+    appendReviewField(card, "tags", Array.isArray(memory.tags) ? memory.tags.join(", ") : "");
+    appendReviewField(card, "recommended_practice", memory.recommended_practice, "failure-review-text");
+    if (memory.avoid_next_time) {
+      const avoid = document.createElement("div");
+      avoid.className = "relevant-golden-memory-avoid";
+      avoid.textContent = `曾记录避免: ${memory.avoid_next_time}`;
+      card.appendChild(avoid);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "golden-memory-actions";
+    actions.appendChild(makeButton("View Detail", () => openGoldenMemoryDetailFromReference(memory.id), false, "secondary"));
+    card.appendChild(actions);
+    container.appendChild(card);
+  }
+}
+
+async function loadRelevantGoldenMemory(container, context) {
+  if (!container) return;
+  container.innerHTML = "";
+  const loading = document.createElement("div");
+  loading.className = "failure-review-field";
+  loading.textContent = "Loading Relevant Golden Memory...";
+  container.appendChild(loading);
+  try {
+    const query = relevantGoldenMemoryQuery(context);
+    const data = await requestJson(`${API_BASE}/api/golden-memory/relevant?${query}`);
+    const items = Array.isArray(data.items) ? data.items.filter((item) => item && typeof item === "object") : [];
+    renderRelevantGoldenMemoryItems(container, items);
+  } catch {
+    renderRelevantGoldenMemoryItems(container, []);
+  }
+}
+
 function reviewActionButtons(review) {
   const actions = document.createElement("div");
   actions.className = "failure-review-actions";
@@ -277,6 +422,10 @@ function renderFailureReviews() {
     appendReviewField(meta, "error", review.error, "failure-review-text");
     appendReviewField(meta, "created_at", review.created_at);
     appendReviewField(meta, "updated_at", review.updated_at);
+    const relevantPanel = document.createElement("div");
+    relevantPanel.className = "relevant-golden-memory-panel";
+    meta.appendChild(relevantPanel);
+    loadRelevantGoldenMemory(relevantPanel, relevantGoldenMemoryContextFromReview(review));
 
     row.appendChild(meta);
     row.appendChild(reviewActionButtons(review));
@@ -962,6 +1111,7 @@ function sortedReplanCandidates() {
 }
 
 function renderCandidateDetails(candidate) {
+  clearApplyPreviewRelevantGoldenMemory();
   renderJson(fileResult, candidate);
 }
 
@@ -1007,6 +1157,11 @@ function renderApplyPreview(preview) {
     JSON.stringify(preview, null, 2),
   ];
   fileResult.textContent = lines.join("\n");
+  if (preview && preview.preview_id) {
+    loadRelevantGoldenMemory(applyPreviewGoldenMemoryPanel, relevantGoldenMemoryContextFromPreview(preview));
+  } else {
+    clearApplyPreviewRelevantGoldenMemory();
+  }
 }
 
 function candidateActionButtons(candidate) {
@@ -1203,6 +1358,7 @@ async function submitReplanCandidateStatus(candidate, status) {
         operator: "local_user",
       }),
     });
+    clearApplyPreviewRelevantGoldenMemory();
     renderJson(fileResult, data);
     if (selectedWorkflowId) {
       await loadWorkflowDetail(selectedWorkflowId);
@@ -1692,6 +1848,7 @@ function renderTaskDetail(task) {
   selectedTaskId = task.task_id || "";
   selectedWorkflowId = "";
   selectedWorkflowDetail = null;
+  clearApplyPreviewRelevantGoldenMemory();
   workflowSummary.textContent = "Select a workflow to inspect.";
   workflowStages.textContent = "No workflow selected.";
   failedWorkflowPanel.textContent = "No failed workflow selected.";
@@ -1803,6 +1960,7 @@ async function loadTaskDetail(taskId) {
     return;
   }
   fileResult.textContent = "No file selected.";
+  clearApplyPreviewRelevantGoldenMemory();
   try {
     const data = await requestJson(`${API_BASE}/api/tasks/${encodeURIComponent(taskId)}`);
     renderTaskDetail(data.task || data);
@@ -1813,6 +1971,7 @@ async function loadTaskDetail(taskId) {
 
 function renderWorkflowSummary(workflow) {
   selectedTaskId = "";
+  clearApplyPreviewRelevantGoldenMemory();
   setFailureReviews(workflow.failure_reviews || [], workflow.status || "");
   setCandidateApplyPreviews(workflow.candidate_apply_previews || []);
   setReplanCandidates(workflow.replan_candidates || [], workflow.replan_candidate_summary || {});
@@ -2020,6 +2179,7 @@ function renderWorkflowStages(workflow) {
 }
 
 function renderStageDetail(workflow, stage) {
+  clearApplyPreviewRelevantGoldenMemory();
   const lines = [
     `workflow_id: ${workflow.workflow_id || ""}`,
     `stage_index: ${stage.stage_index || "-"}`,
@@ -2086,6 +2246,7 @@ async function loadWorkflowDetail(workflowId) {
   }
   selectedWorkflowId = workflowId;
   fileResult.textContent = "No file selected.";
+  clearApplyPreviewRelevantGoldenMemory();
   try {
     const data = await requestJson(`${API_BASE}/api/workflows/${encodeURIComponent(workflowId)}`);
     const workflow = data.workflow || data;
@@ -2112,6 +2273,7 @@ function formatFileContent(path, content) {
 }
 
 async function viewTaskFile(taskId, name) {
+  clearApplyPreviewRelevantGoldenMemory();
   try {
     const data = await requestJson(
       `${API_BASE}/api/tasks/${encodeURIComponent(taskId)}/file?name=${encodeURIComponent(name)}`,
@@ -2123,6 +2285,7 @@ async function viewTaskFile(taskId, name) {
 }
 
 async function viewWorkflowFile(workflowId, path) {
+  clearApplyPreviewRelevantGoldenMemory();
   try {
     const data = await requestJson(
       `${API_BASE}/api/workflows/${encodeURIComponent(workflowId)}/file?path=${encodeURIComponent(path)}`,
@@ -2134,6 +2297,7 @@ async function viewWorkflowFile(workflowId, path) {
 }
 
 async function openTaskFolder(taskId) {
+  clearApplyPreviewRelevantGoldenMemory();
   try {
     const data = await requestJson(`${API_BASE}/api/tasks/${encodeURIComponent(taskId)}/open-folder`, {
       method: "POST",
@@ -2145,6 +2309,7 @@ async function openTaskFolder(taskId) {
 }
 
 async function openWorkflowFolder(workflowId) {
+  clearApplyPreviewRelevantGoldenMemory();
   try {
     const data = await requestJson(`${API_BASE}/api/workflows/${encodeURIComponent(workflowId)}/open-folder`, {
       method: "POST",
