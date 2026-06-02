@@ -20,6 +20,12 @@ const failureReviewSortSelect = document.getElementById("failureReviewSortSelect
 const failureReviewStatusFilter = document.getElementById("failureReviewStatusFilter");
 const failureReviewDecisionFilter = document.getElementById("failureReviewDecisionFilter");
 const failureReviewSearchInput = document.getElementById("failureReviewSearchInput");
+const replanCandidatePanel = document.getElementById("replanCandidatePanel");
+const replanCandidateSortSelect = document.getElementById("replanCandidateSortSelect");
+const replanCandidateStatusFilter = document.getElementById("replanCandidateStatusFilter");
+const replanCandidateTypeFilter = document.getElementById("replanCandidateTypeFilter");
+const replanCandidateRiskFilter = document.getElementById("replanCandidateRiskFilter");
+const replanCandidateSearchInput = document.getElementById("replanCandidateSearchInput");
 const workflowCreateResult = document.getElementById("workflowCreateResult");
 const reviewResult = document.getElementById("reviewResult");
 const providerCapabilities = document.getElementById("providerCapabilities");
@@ -32,6 +38,8 @@ let selectedWorkflowDetail = null;
 let videoProviderCapabilities = {};
 let currentFailureReviews = [];
 let currentFailureReviewContextStatus = "";
+let currentReplanCandidates = [];
+let currentReplanCandidateSummary = {};
 
 function renderJson(element, value) {
   element.textContent = JSON.stringify(value, null, 2);
@@ -284,6 +292,200 @@ async function submitFailureReviewAction(review, action) {
         reason,
         operator: "local_user",
         metadata: { source: "hermes_console" },
+      }),
+    });
+    renderJson(fileResult, data);
+    if (selectedWorkflowId) {
+      await loadWorkflowDetail(selectedWorkflowId);
+    } else if (selectedTaskId) {
+      await loadTaskDetail(selectedTaskId);
+    }
+    await refreshAll();
+  } catch (error) {
+    renderError(fileResult, error);
+  }
+}
+
+function candidateField(candidate, field) {
+  return String(candidate[field] || "");
+}
+
+function populateCandidateSelect(select, candidates, field, defaults = []) {
+  if (!select) return;
+  const current = select.value || "all";
+  const values = Array.from(
+    new Set([
+      ...defaults,
+      ...candidates.map((candidate) => candidateField(candidate, field)).filter(Boolean),
+    ]),
+  ).sort();
+  select.innerHTML = "";
+  const all = document.createElement("option");
+  all.value = "all";
+  all.textContent = "All";
+  select.appendChild(all);
+  for (const value of values) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = value;
+    select.appendChild(option);
+  }
+  select.value = values.includes(current) ? current : "all";
+}
+
+function setReplanCandidates(candidates, summary) {
+  currentReplanCandidates = Array.isArray(candidates) ? candidates.filter((item) => item && typeof item === "object") : [];
+  currentReplanCandidateSummary = summary && typeof summary === "object" ? summary : {};
+  populateCandidateSelect(replanCandidateStatusFilter, currentReplanCandidates, "status", ["proposed", "selected", "dismissed"]);
+  populateCandidateSelect(
+    replanCandidateTypeFilter,
+    currentReplanCandidates,
+    "type",
+    ["retry_step", "replan_step", "stop_task", "ignore_failure"],
+  );
+  populateCandidateSelect(replanCandidateRiskFilter, currentReplanCandidates, "risk_level", ["low", "medium", "high", "unknown"]);
+  renderReplanCandidates();
+}
+
+function candidateMatchesFilters(candidate) {
+  const statusValue = replanCandidateStatusFilter ? replanCandidateStatusFilter.value : "all";
+  const typeValue = replanCandidateTypeFilter ? replanCandidateTypeFilter.value : "all";
+  const riskValue = replanCandidateRiskFilter ? replanCandidateRiskFilter.value : "all";
+  if (statusValue !== "all" && candidateField(candidate, "status") !== statusValue) return false;
+  if (typeValue !== "all" && candidateField(candidate, "type") !== typeValue) return false;
+  if (riskValue !== "all" && candidateField(candidate, "risk_level") !== riskValue) return false;
+
+  const query = normalized(replanCandidateSearchInput ? replanCandidateSearchInput.value : "");
+  if (!query) return true;
+  return [
+    "candidate_id",
+    "task_id",
+    "step_id",
+    "source_review_id",
+    "source_decision_id",
+    "summary",
+    "reason",
+  ].some((field) => normalized(candidateField(candidate, field)).includes(query));
+}
+
+function sortedReplanCandidates() {
+  const sortField = replanCandidateSortSelect ? replanCandidateSortSelect.value : "created_at";
+  return [...currentReplanCandidates].filter(candidateMatchesFilters).sort((a, b) => {
+    const left = candidateField(a, sortField);
+    const right = candidateField(b, sortField);
+    if (sortField === "created_at" || sortField === "updated_at") {
+      return right.localeCompare(left);
+    }
+    return left.localeCompare(right);
+  });
+}
+
+function renderCandidateDetails(candidate) {
+  renderJson(fileResult, candidate);
+}
+
+function candidateActionButtons(candidate) {
+  const actions = document.createElement("div");
+  actions.className = "replan-candidate-actions";
+  const status = normalized(candidate.status);
+  actions.appendChild(makeButton("Details", () => renderCandidateDetails(candidate), false, "secondary"));
+  if (status === "proposed") {
+    actions.appendChild(makeButton("Mark Selected", () => submitReplanCandidateStatus(candidate, "selected"), false, "secondary"));
+    actions.appendChild(makeButton("Dismiss", () => submitReplanCandidateStatus(candidate, "dismissed"), false, "secondary"));
+    return actions;
+  }
+  if (status === "selected") {
+    actions.appendChild(makeButton("Dismiss", () => submitReplanCandidateStatus(candidate, "dismissed"), false, "secondary"));
+    return actions;
+  }
+  if (status === "dismissed") {
+    actions.appendChild(makeStatusLabel("Dismissed"));
+    return actions;
+  }
+  actions.appendChild(makeStatusLabel("Read Only"));
+  return actions;
+}
+
+function renderReplanCandidates() {
+  if (!replanCandidatePanel) return;
+  replanCandidatePanel.innerHTML = "";
+  if (!currentReplanCandidates.length) {
+    replanCandidatePanel.textContent = "No replan candidates.";
+    return;
+  }
+
+  const candidates = sortedReplanCandidates();
+  if (!candidates.length) {
+    replanCandidatePanel.textContent = "No replan candidates match the current filters.";
+    return;
+  }
+
+  const summary = currentReplanCandidateSummary || {};
+  const header = document.createElement("div");
+  header.className = "failure-review-field";
+  header.textContent = `candidates: ${summary.total ?? currentReplanCandidates.length} | proposed: ${summary.proposed_count || 0} | selected: ${summary.selected_count || 0} | dismissed: ${summary.dismissed_count || 0}`;
+  replanCandidatePanel.appendChild(header);
+
+  for (const candidate of candidates) {
+    const row = document.createElement("div");
+    row.className = "replan-candidate-row";
+
+    const meta = document.createElement("div");
+    meta.className = "replan-candidate-meta";
+
+    const title = document.createElement("div");
+    title.className = "replan-candidate-title";
+    const id = document.createElement("strong");
+    id.textContent = candidate.candidate_id || "candidate";
+    title.appendChild(id);
+    title.appendChild(makeStatusLabel(candidate.status || "proposed"));
+    title.appendChild(makeStatusLabel(candidate.type || "replan_step"));
+    title.appendChild(makeStatusLabel(candidate.risk_level || "unknown"));
+    meta.appendChild(title);
+
+    appendReviewField(meta, "title", candidate.title);
+    appendReviewField(meta, "summary", candidate.summary);
+    appendReviewField(meta, "reason", candidate.reason);
+    appendReviewField(meta, "expected_action", candidate.expected_action);
+    appendReviewField(meta, "source_review_id", candidate.source_review_id);
+    appendReviewField(meta, "source_decision_id", candidate.source_decision_id);
+    appendReviewField(meta, "task_id", candidate.task_id);
+    appendReviewField(meta, "trace_id", candidate.trace_id);
+    appendReviewField(meta, "plan_id", candidate.plan_id);
+    appendReviewField(meta, "step_id", candidate.step_id);
+    appendReviewField(meta, "created_at", candidate.created_at);
+    appendReviewField(meta, "updated_at", candidate.updated_at);
+    if (candidate.metadata && candidate.metadata.missing_source) {
+      appendReviewField(meta, "source", "missing_source", "failure-review-text");
+    }
+
+    row.appendChild(meta);
+    row.appendChild(candidateActionButtons(candidate));
+    replanCandidatePanel.appendChild(row);
+  }
+}
+
+async function submitReplanCandidateStatus(candidate, status) {
+  const taskId = candidate.task_id || selectedTaskId || selectedWorkflowId;
+  if (!taskId || !candidate.candidate_id) {
+    renderError(fileResult, "Missing task_id or candidate_id for replan candidate status update.");
+    return;
+  }
+  if (normalized(candidate.status) === normalized(status)) {
+    renderError(fileResult, `Candidate already has status: ${status}`);
+    return;
+  }
+  const reason = window.prompt(`Reason for ${status}`, "") || "";
+  try {
+    const data = await requestJson(`${API_BASE}/api/replan-candidates/status`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        task_id: taskId,
+        candidate_id: candidate.candidate_id,
+        status,
+        reason,
+        operator: "local_user",
       }),
     });
     renderJson(fileResult, data);
@@ -779,6 +981,7 @@ function renderTaskDetail(task) {
   workflowStages.textContent = "No workflow selected.";
   failedWorkflowPanel.textContent = "No failed workflow selected.";
   setFailureReviews(task.failure_reviews || [], task.status || "");
+  setReplanCandidates(task.replan_candidates || [], task.replan_candidate_summary || {});
 
   const files = task.files || {};
   const health = task.health_summary || {};
@@ -788,6 +991,7 @@ function renderTaskDetail(task) {
   const errors = task.error_summary || {};
   const retries = task.retry_summary || {};
   const failureReviews = task.failure_review_summary || {};
+  const replanCandidates = task.replan_candidate_summary || {};
   const lines = [
     `task_id: ${task.task_id || ""}`,
     `task_type: single_task`,
@@ -822,6 +1026,9 @@ function renderTaskDetail(task) {
     `waiting_failure_reviews: ${failureReviews.waiting_review || 0}`,
     `human_decision_log: ${failureReviews.human_decisions || 0}`,
     `replan_candidates: ${failureReviews.replan_candidates || 0}`,
+    `replan_candidates_proposed: ${replanCandidates.proposed_count || 0}`,
+    `replan_candidates_selected: ${replanCandidates.selected_count || 0}`,
+    `replan_candidates_dismissed: ${replanCandidates.dismissed_count || 0}`,
     `latest_failure_review_status: ${failureReviews.latest_status || ""}`,
     `latest_failure_review_decision: ${failureReviews.latest_decision || ""}`,
     `latest_failure_review_error_type: ${failureReviews.latest_error_type || ""}`,
@@ -885,6 +1092,7 @@ async function loadTaskDetail(taskId) {
 function renderWorkflowSummary(workflow) {
   selectedTaskId = "";
   setFailureReviews(workflow.failure_reviews || [], workflow.status || "");
+  setReplanCandidates(workflow.replan_candidates || [], workflow.replan_candidate_summary || {});
   const health = workflow.health_summary || {};
   const latestHealth = workflow.latest_health_check || {};
   const control = workflow.control_summary || {};
@@ -892,6 +1100,7 @@ function renderWorkflowSummary(workflow) {
   const errors = workflow.error_summary || {};
   const retries = workflow.retry_summary || {};
   const failureReviews = workflow.failure_review_summary || {};
+  const replanCandidates = workflow.replan_candidate_summary || {};
   const lines = [
     `workflow_id: ${workflow.workflow_id || ""}`,
     `workflow_type: ${workflow.workflow_type || ""}`,
@@ -927,6 +1136,9 @@ function renderWorkflowSummary(workflow) {
     `waiting_failure_reviews: ${failureReviews.waiting_review || 0}`,
     `human_decision_log: ${failureReviews.human_decisions || 0}`,
     `replan_candidates: ${failureReviews.replan_candidates || 0}`,
+    `replan_candidates_proposed: ${replanCandidates.proposed_count || 0}`,
+    `replan_candidates_selected: ${replanCandidates.selected_count || 0}`,
+    `replan_candidates_dismissed: ${replanCandidates.dismissed_count || 0}`,
     `latest_failure_review_status: ${failureReviews.latest_status || ""}`,
     `latest_failure_review_decision: ${failureReviews.latest_decision || ""}`,
     `latest_failure_review_error_type: ${failureReviews.latest_error_type || ""}`,
@@ -1258,6 +1470,11 @@ failureReviewSortSelect.addEventListener("change", renderFailureReviews);
 failureReviewStatusFilter.addEventListener("change", renderFailureReviews);
 failureReviewDecisionFilter.addEventListener("change", renderFailureReviews);
 failureReviewSearchInput.addEventListener("input", renderFailureReviews);
+replanCandidateSortSelect.addEventListener("change", renderReplanCandidates);
+replanCandidateStatusFilter.addEventListener("change", renderReplanCandidates);
+replanCandidateTypeFilter.addEventListener("change", renderReplanCandidates);
+replanCandidateRiskFilter.addEventListener("change", renderReplanCandidates);
+replanCandidateSearchInput.addEventListener("input", renderReplanCandidates);
 
 checkHealth().catch((error) => renderError(healthResult, error));
 loadVideoProviders().catch((error) => renderError(providerCapabilities, error));

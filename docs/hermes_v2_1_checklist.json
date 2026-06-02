@@ -1,7 +1,7 @@
 {
   "version": "Hermes V2.1",
   "title": "Failure Review + Human Recovery",
-  "status": "phase_5_completed",
+  "status": "phase_6_completed",
   "phases": [
     {
       "phase": 1,
@@ -65,7 +65,20 @@
     },
     {
       "phase": 6,
-      "name": "Retry/replan execution from human decisions",
+      "name": "Replan candidate management",
+      "status": "completed",
+      "scope": [
+        "Normalize replan_candidates schema",
+        "Add candidate list/detail/status management helpers",
+        "Expose replan candidate list and summary in Console API",
+        "Add Console Replan Candidates panel",
+        "Support proposed/selected/dismissed status management only",
+        "Add Phase 6 verification"
+      ]
+    },
+    {
+      "phase": 7,
+      "name": "Human-confirmed retry/replan execution",
       "status": "pending",
       "scope": []
     }

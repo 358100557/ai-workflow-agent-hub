@@ -25,6 +25,10 @@ from hermes.adapters.video.provider_registry import (
     list_video_provider_capabilities,
 )
 from hermes.context.task_context_store import TaskContextStore, safe_context_call
+from hermes.schemas.replan_candidate import (
+    normalize_replan_candidate as normalize_replan_candidate_payload,
+    summarize_replan_candidates as summarize_replan_candidate_payloads,
+)
 from hermes.task_state import ensure_workspace, generate_v09_task_id, now_iso, save_task_json
 
 
@@ -118,6 +122,14 @@ class FailureReviewActionRequest(BaseModel):
     reason: str = ""
     operator: str = "local_user"
     metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class ReplanCandidateStatusRequest(BaseModel):
+    task_id: str
+    candidate_id: str
+    status: str
+    reason: str = ""
+    operator: str = "local_user"
 
 
 def _relative_path(path: Path) -> str:
@@ -270,7 +282,13 @@ def _failure_review_detail(context: dict[str, Any]) -> dict[str, Any]:
     raw_reviews = context.get("failure_reviews") if isinstance(context.get("failure_reviews"), list) else []
     reviews = [item for item in raw_reviews if isinstance(item, dict)]
     decision_log = context.get("human_decision_log") if isinstance(context.get("human_decision_log"), list) else []
-    candidates = context.get("replan_candidates") if isinstance(context.get("replan_candidates"), list) else []
+    raw_candidates = context.get("replan_candidates") if isinstance(context.get("replan_candidates"), list) else []
+    candidates = [
+        normalize_replan_candidate_payload(item, context=context)
+        for item in raw_candidates
+        if isinstance(item, dict)
+    ]
+    candidate_summary = summarize_replan_candidate_payloads(candidates)
     waiting_reviews = [
         item
         for item in reviews
@@ -286,11 +304,12 @@ def _failure_review_detail(context: dict[str, Any]) -> dict[str, Any]:
             "latest_decision": str(latest.get("decision") or ""),
             "latest_error_type": str(latest.get("error_type") or ""),
             "human_decisions": len([item for item in decision_log if isinstance(item, dict)]),
-            "replan_candidates": len([item for item in candidates if isinstance(item, dict)]),
+            "replan_candidates": candidate_summary["total"],
         },
+        "replan_candidate_summary": candidate_summary,
         "failure_reviews": reviews,
         "human_decision_log": [item for item in decision_log if isinstance(item, dict)],
-        "replan_candidates": [item for item in candidates if isinstance(item, dict)],
+        "replan_candidates": candidates,
     }
 
 
@@ -1136,8 +1155,9 @@ def apply_failure_review_action(request: FailureReviewActionRequest) -> dict[str
         raise HTTPException(status_code=400, detail="task_id is required")
     if not review_id:
         raise HTTPException(status_code=400, detail="review_id is required")
+    store = TaskContextStore(PROJECT_ROOT)
     try:
-        result = TaskContextStore(PROJECT_ROOT).apply_human_review_action(
+        result = store.apply_human_review_action(
             task_id,
             review_id,
             request.action,
@@ -1150,6 +1170,7 @@ def apply_failure_review_action(request: FailureReviewActionRequest) -> dict[str
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     context = result["context"]
+    candidates = store.list_replan_candidates(context.task_id)
     return {
         "ok": True,
         "task_id": context.task_id,
@@ -1159,8 +1180,80 @@ def apply_failure_review_action(request: FailureReviewActionRequest) -> dict[str
         "context_status": context.status,
         "human_decision_log_entry": result["human_decision_log_entry"],
         "replan_candidate": result["replan_candidate"],
+        "replan_candidate_summary": store.summarize_replan_candidates(candidates),
         "retry_executed": False,
         "replan_executed": False,
+    }
+
+
+@app.get("/api/replan-candidates")
+@app.get("/replan-candidates")
+def list_replan_candidates(
+    task_id: str = Query(...),
+    status: str | None = Query(None),
+    candidate_type: str | None = Query(None, alias="type"),
+    source_review_id: str | None = Query(None),
+    source_decision_id: str | None = Query(None),
+) -> dict[str, Any]:
+    task_id_text = str(task_id or "").strip()
+    if not task_id_text:
+        raise HTTPException(status_code=400, detail="task_id is required")
+    store = TaskContextStore(PROJECT_ROOT)
+    try:
+        candidates = store.list_replan_candidates(
+            task_id_text,
+            status=status,
+            candidate_type=candidate_type,
+            source_review_id=source_review_id,
+            source_decision_id=source_decision_id,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {
+        "ok": True,
+        "task_id": task_id_text,
+        "candidates": candidates,
+        "replan_candidate_summary": store.summarize_replan_candidates(candidates),
+        "retry_executed": False,
+        "replan_executed": False,
+    }
+
+
+@app.post("/api/replan-candidates/status")
+@app.post("/replan-candidates/status")
+def update_replan_candidate_status(request: ReplanCandidateStatusRequest) -> dict[str, Any]:
+    task_id = str(request.task_id or "").strip()
+    candidate_id = str(request.candidate_id or "").strip()
+    if not task_id:
+        raise HTTPException(status_code=400, detail="task_id is required")
+    if not candidate_id:
+        raise HTTPException(status_code=400, detail="candidate_id is required")
+    store = TaskContextStore(PROJECT_ROOT)
+    try:
+        updated_candidate = store.update_replan_candidate_status(
+            task_id,
+            candidate_id,
+            request.status,
+            reason=request.reason,
+            operator=request.operator or "local_user",
+        )
+        candidates = store.list_replan_candidates(task_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        message = str(exc)
+        if "not found" in message:
+            raise HTTPException(status_code=404, detail=message) from exc
+        raise HTTPException(status_code=409 if "transition" in message or "already" in message else 400, detail=message) from exc
+    return {
+        "ok": True,
+        "task_id": task_id,
+        "candidate_id": candidate_id,
+        "updated_candidate": updated_candidate,
+        "replan_candidate_summary": store.summarize_replan_candidates(candidates),
+        "retry_executed": False,
+        "replan_executed": False,
+        "execution_performed": False,
     }
 
 

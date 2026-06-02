@@ -242,6 +242,42 @@
             </div>
           </div>
           <div id="failureReviewPanel" class="failure-review-list">No task or workflow selected.</div>
+          <h2 class="section-title">Replan Candidates</h2>
+          <div class="replan-candidate-controls">
+            <div>
+              <label for="replanCandidateSortSelect">Sort</label>
+              <select id="replanCandidateSortSelect">
+                <option value="created_at" selected>created_at</option>
+                <option value="updated_at">updated_at</option>
+                <option value="type">type</option>
+                <option value="status">status</option>
+                <option value="risk_level">risk_level</option>
+              </select>
+            </div>
+            <div>
+              <label for="replanCandidateStatusFilter">Status</label>
+              <select id="replanCandidateStatusFilter">
+                <option value="all" selected>All</option>
+              </select>
+            </div>
+            <div>
+              <label for="replanCandidateTypeFilter">Type</label>
+              <select id="replanCandidateTypeFilter">
+                <option value="all" selected>All</option>
+              </select>
+            </div>
+            <div>
+              <label for="replanCandidateRiskFilter">Risk</label>
+              <select id="replanCandidateRiskFilter">
+                <option value="all" selected>All</option>
+              </select>
+            </div>
+            <div class="wide-field">
+              <label for="replanCandidateSearchInput">Search</label>
+              <input id="replanCandidateSearchInput" type="search" placeholder="candidate, task, step, source, summary, reason" />
+            </div>
+          </div>
+          <div id="replanCandidatePanel" class="replan-candidate-list">No task or workflow selected.</div>
           <h2 class="section-title">Failed Workflow Panel</h2>
           <div id="failedWorkflowPanel" class="failure-block">No failed workflow selected.</div>
           <h2 class="section-title">Workflow Stages</h2>

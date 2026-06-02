@@ -238,14 +238,16 @@ textarea {
 
 .item-list,
 .stage-list,
-.failure-review-list {
+.failure-review-list,
+.replan-candidate-list {
   display: grid;
   gap: 10px;
 }
 
 .item-row,
 .stage-row,
-.failure-review-row {
+.failure-review-row,
+.replan-candidate-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
@@ -260,7 +262,8 @@ textarea {
   background: #eff6ff;
 }
 
-.failure-review-list {
+.failure-review-list,
+.replan-candidate-list {
   max-height: 420px;
   overflow: auto;
   border: 1px solid var(--soft-border);
@@ -269,7 +272,8 @@ textarea {
   background: #fbfdff;
 }
 
-.failure-review-controls {
+.failure-review-controls,
+.replan-candidate-controls {
   display: grid;
   grid-template-columns: repeat(4, minmax(120px, 1fr));
   gap: 10px;
@@ -281,20 +285,23 @@ textarea {
   background: #fffbeb;
 }
 
-.failure-review-meta {
+.failure-review-meta,
+.replan-candidate-meta {
   display: grid;
   gap: 6px;
   min-width: 0;
 }
 
-.failure-review-title {
+.failure-review-title,
+.replan-candidate-title {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
 
-.failure-review-actions {
+.failure-review-actions,
+.replan-candidate-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -444,7 +451,8 @@ textarea {
     grid-template-columns: repeat(2, minmax(160px, 1fr));
   }
 
-  .failure-review-controls {
+  .failure-review-controls,
+  .replan-candidate-controls {
     grid-template-columns: repeat(2, minmax(160px, 1fr));
   }
 
@@ -470,7 +478,8 @@ textarea {
 
   .workflow-form,
   .wide-field,
-  .failure-review-controls {
+  .failure-review-controls,
+  .replan-candidate-controls {
     display: grid;
     grid-template-columns: 1fr;
     grid-column: span 1;

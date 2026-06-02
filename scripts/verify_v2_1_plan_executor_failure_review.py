@@ -241,11 +241,13 @@ def verify_checklist_phase3() -> None:
     phase1 = next(item for item in payload["phases"] if item["phase"] == 1)
     phase2 = next(item for item in payload["phases"] if item["phase"] == 2)
     phase3 = next(item for item in payload["phases"] if item["phase"] == 3)
-    later_phases = [item for item in payload["phases"] if item["phase"] > 5]
+    phase6 = next(item for item in payload["phases"] if item["phase"] == 6)
+    later_phases = [item for item in payload["phases"] if item["phase"] > 6]
     require(phase1["status"] == "completed", "Phase 1 should remain completed")
     require(phase2["status"] == "completed", "Phase 2 should remain completed")
     require(phase3["status"] == "completed", "Phase 3 should be completed")
-    require(all(item["status"] == "pending" for item in later_phases), "phases after Phase 5 should remain pending")
+    require(phase6["status"] == "completed", "Phase 6 should be completed")
+    require(all(item["status"] == "pending" for item in later_phases), "phases after Phase 6 should remain pending")
 
 
 def main() -> int:

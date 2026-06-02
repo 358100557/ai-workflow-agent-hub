@@ -8,6 +8,12 @@ from typing import Any
 from hermes.observability.trace_writer import safe_write_trace_event
 from hermes.schemas.error_event import ErrorEvent
 from hermes.schemas.failure_review import FailureReview
+from hermes.schemas.replan_candidate import (
+    build_replan_candidate,
+    normalize_replan_candidate as normalize_replan_candidate_payload,
+    summarize_replan_candidates as summarize_replan_candidate_payloads,
+    validate_replan_candidate_status_transition,
+)
 from hermes.schemas.retry_attempt import RetryAttempt
 from hermes.schemas.task_context import TaskContext, normalize_context_status
 from hermes.schemas.task_request import StandardTaskRequest, now_iso, sanitize_for_storage
@@ -267,12 +273,112 @@ class TaskContextStore:
         self.save_context(context)
         return context
 
+    def normalize_replan_candidate(
+        self,
+        candidate: dict[str, Any],
+        *,
+        context: TaskContext | dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        return normalize_replan_candidate_payload(candidate, context=context)
+
+    def _normalized_replan_candidates(self, context: TaskContext) -> list[dict[str, Any]]:
+        return [
+            normalize_replan_candidate_payload(item, context=context)
+            for item in context.replan_candidates
+            if isinstance(item, dict)
+        ]
+
     def append_replan_candidate(self, task_id: str | Path, candidate: dict[str, Any]) -> TaskContext:
         context = self.load_context(task_id)
-        context.replan_candidates.append(sanitize_for_storage(dict(candidate or {})))
+        payload = normalize_replan_candidate_payload(candidate, context=context)
+        candidate_id = str(payload.get("candidate_id") or "").strip()
+        existing_ids = {
+            str(item.get("candidate_id") or "").strip()
+            for item in self._normalized_replan_candidates(context)
+            if str(item.get("candidate_id") or "").strip()
+        }
+        if candidate_id in existing_ids:
+            raise ValueError(f"duplicate replan candidate_id: {candidate_id}")
+        context.replan_candidates.append(sanitize_for_storage(payload))
         context.updated_at = now_iso()
         self.save_context(context)
         return context
+
+    def list_replan_candidates(
+        self,
+        task_id: str | Path,
+        *,
+        status: str | None = None,
+        candidate_type: str | None = None,
+        source_review_id: str | None = None,
+        source_decision_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        context = self.load_context(task_id)
+        candidates = self._normalized_replan_candidates(context)
+        filters = {
+            "status": str(status or "").strip(),
+            "type": str(candidate_type or "").strip(),
+            "source_review_id": str(source_review_id or "").strip(),
+            "source_decision_id": str(source_decision_id or "").strip(),
+        }
+        for field, value in filters.items():
+            if value:
+                candidates = [item for item in candidates if str(item.get(field) or "") == value]
+        return candidates
+
+    def get_replan_candidate(self, task_id: str | Path, candidate_id: str) -> dict[str, Any]:
+        candidate_id_text = str(candidate_id or "").strip()
+        for item in self.list_replan_candidates(task_id):
+            if str(item.get("candidate_id") or "") == candidate_id_text:
+                return item
+        raise ValueError(f"replan candidate not found: {candidate_id}")
+
+    def update_replan_candidate_status(
+        self,
+        task_id: str | Path,
+        candidate_id: str,
+        status: str,
+        *,
+        reason: str = "",
+        operator: str = "local_user",
+    ) -> dict[str, Any]:
+        context = self.load_context(task_id)
+        candidate_id_text = str(candidate_id or "").strip()
+        if not candidate_id_text:
+            raise ValueError("candidate_id is required")
+        next_status = str(status or "").strip()
+        normalized_candidates = self._normalized_replan_candidates(context)
+        updated_candidate: dict[str, Any] | None = None
+        now = now_iso()
+        for item in normalized_candidates:
+            if str(item.get("candidate_id") or "") != candidate_id_text:
+                continue
+            current_status = str(item.get("status") or "")
+            validate_replan_candidate_status_transition(current_status, next_status)
+            metadata = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
+            item["status"] = next_status
+            item["updated_at"] = now
+            item["metadata"] = sanitize_for_storage(
+                {
+                    **metadata,
+                    "status_reason": str(reason or ""),
+                    "status_operator": str(operator or "local_user"),
+                    "status_updated_at": now,
+                    "previous_status": current_status,
+                    "execution_performed": False,
+                }
+            )
+            updated_candidate = item
+            break
+        if updated_candidate is None:
+            raise ValueError(f"replan candidate not found: {candidate_id}")
+        context.replan_candidates = normalized_candidates
+        context.updated_at = now
+        self.save_context(context)
+        return updated_candidate
+
+    def summarize_replan_candidates(self, candidates: list[dict[str, Any]]) -> dict[str, Any]:
+        return summarize_replan_candidate_payloads(candidates)
 
     def apply_human_review_action(
         self,
@@ -403,28 +509,12 @@ class TaskContextStore:
         candidate_type: str,
         action: str,
     ) -> dict[str, Any]:
-        now = now_iso()
-        return sanitize_for_storage(
-            {
-                "candidate_id": f"candidate_{now.replace(':', '').replace('-', '').replace('+', '_')}_{uuid.uuid4().hex[:6]}",
-                "source_review_id": str(review.get("review_id") or ""),
-                "source_decision_id": str(decision_log.get("decision_id") or ""),
-                "task_id": str(context.task_id),
-                "plan_id": str(review.get("plan_id") or ""),
-                "step_id": str(review.get("step_id") or ""),
-                "type": candidate_type,
-                "status": "proposed",
-                "summary": f"Human action requested {action}; no execution performed in Phase 5.",
-                "created_at": now,
-                "metadata": {
-                    "action": action,
-                    "decision_id": str(decision_log.get("decision_id") or ""),
-                    "review_status": str(review.get("status") or ""),
-                    "review_decision": str(review.get("decision") or ""),
-                    "phase": "v2.1_phase5",
-                    "execution_performed": False,
-                },
-            }
+        return build_replan_candidate(
+            context=context,
+            review=review,
+            decision_log=decision_log,
+            candidate_type=candidate_type,
+            action=action,
         )
 
     def write_classified_error(self, task_id: str | Path, error_event: ErrorEvent | dict[str, Any]) -> TaskContext:
