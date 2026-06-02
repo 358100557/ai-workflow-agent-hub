@@ -13,6 +13,13 @@ from hermes.schemas.candidate_apply_preview import (
 )
 from hermes.schemas.error_event import ErrorEvent
 from hermes.schemas.failure_review import FailureReview
+from hermes.schemas.failure_memory import (
+    FAILURE_MEMORY_MAX_ENTRIES,
+    build_failure_memory_entry,
+    failure_memory_identity_key,
+    normalize_failure_memory_entry as normalize_failure_memory_payload,
+    score_failure_memory_match,
+)
 from hermes.schemas.replan_candidate import (
     build_replan_candidate,
     normalize_replan_candidate as normalize_replan_candidate_payload,
@@ -278,6 +285,134 @@ class TaskContextStore:
         self.save_context(context)
         return context
 
+    def failure_memory_path(self) -> Path:
+        return self.project_root / "hermes_workspace" / "failure_memory.json"
+
+    def _load_failure_memory_entries(self) -> list[dict[str, Any]]:
+        path = self.failure_memory_path()
+        if not path.is_file():
+            return []
+        payload = _load_json(path)
+        raw_entries = payload.get("entries") if isinstance(payload.get("entries"), list) else []
+        entries = [
+            normalize_failure_memory_payload(item)
+            for item in raw_entries
+            if isinstance(item, dict)
+        ]
+        return entries[-FAILURE_MEMORY_MAX_ENTRIES:]
+
+    def _write_failure_memory_entries(self, entries: list[dict[str, Any]]) -> None:
+        normalized_entries = [
+            normalize_failure_memory_payload(item)
+            for item in entries
+            if isinstance(item, dict)
+        ]
+        normalized_entries = normalized_entries[-FAILURE_MEMORY_MAX_ENTRIES:]
+        _atomic_write_json(
+            self.failure_memory_path(),
+            {
+                "version": "hermes_failure_memory_v1",
+                "phase": "v2.1_phase8",
+                "max_entries": FAILURE_MEMORY_MAX_ENTRIES,
+                "updated_at": now_iso(),
+                "entries": normalized_entries,
+            },
+        )
+
+    def list_failure_memory(self) -> list[dict[str, Any]]:
+        entries = self._load_failure_memory_entries()
+        return sorted(
+            entries,
+            key=lambda item: (str(item.get("updated_at") or item.get("created_at") or ""), str(item.get("memory_id") or "")),
+            reverse=True,
+        )
+
+    def append_failure_memory(
+        self,
+        entry: dict[str, Any] | None = None,
+        *,
+        context: TaskContext | dict[str, Any] | None = None,
+        review: dict[str, Any] | None = None,
+        decision: dict[str, Any] | None = None,
+        candidate: dict[str, Any] | None = None,
+        preview: dict[str, Any] | None = None,
+        notes: str = "",
+        final_handling_status: str = "",
+    ) -> dict[str, Any]:
+        base = entry.to_dict() if hasattr(entry, "to_dict") else dict(entry or {})
+        payload = build_failure_memory_entry(
+            context=context,
+            review=review,
+            decision=decision,
+            candidate=candidate,
+            preview=preview,
+            base=base,
+            notes=notes,
+            final_handling_status=final_handling_status,
+        )
+        payload_key = failure_memory_identity_key(payload)
+        entries = self._load_failure_memory_entries()
+        updated_entries: list[dict[str, Any]] = []
+        updated_entry: dict[str, Any] | None = None
+        for existing in entries:
+            if failure_memory_identity_key(existing) != payload_key:
+                updated_entries.append(existing)
+                continue
+            updated_entry = normalize_failure_memory_payload(
+                {
+                    **existing,
+                    **payload,
+                    "memory_id": existing.get("memory_id"),
+                    "created_at": existing.get("created_at"),
+                    "updated_at": now_iso(),
+                },
+                existing=existing,
+            )
+            updated_entries.append(updated_entry)
+        if updated_entry is None:
+            updated_entry = normalize_failure_memory_payload(payload)
+            updated_entries.append(updated_entry)
+        self._write_failure_memory_entries(updated_entries)
+        return updated_entry
+
+    def get_recent_failure_memory(self, limit: int = FAILURE_MEMORY_MAX_ENTRIES) -> list[dict[str, Any]]:
+        safe_limit = max(1, min(int(limit or FAILURE_MEMORY_MAX_ENTRIES), FAILURE_MEMORY_MAX_ENTRIES))
+        return self.list_failure_memory()[:safe_limit]
+
+    def find_similar_failure_memory_minimal(
+        self,
+        query: dict[str, Any] | None = None,
+        *,
+        limit: int = 3,
+        **filters: Any,
+    ) -> list[dict[str, Any]]:
+        search_query = sanitize_for_storage({**(query or {}), **filters})
+        if not any(str(value or "").strip() for value in search_query.values() if not isinstance(value, bool)) and not any(
+            bool(value) for value in search_query.values() if isinstance(value, bool)
+        ):
+            return []
+        matches: list[dict[str, Any]] = []
+        for entry in self.list_failure_memory():
+            score, reasons = score_failure_memory_match(entry, search_query)
+            if score <= 0:
+                continue
+            matches.append(
+                {
+                    **entry,
+                    "similarity_score": score,
+                    "similarity_reasons": reasons,
+                }
+            )
+        matches.sort(
+            key=lambda item: (
+                int(item.get("similarity_score") or 0),
+                str(item.get("updated_at") or item.get("created_at") or ""),
+            ),
+            reverse=True,
+        )
+        safe_limit = max(1, min(int(limit or 3), 3))
+        return matches[:safe_limit]
+
     def normalize_replan_candidate(
         self,
         candidate: dict[str, Any],
@@ -454,6 +589,16 @@ class TaskContextStore:
         context.replan_candidates = normalized_candidates
         context.updated_at = now
         self.save_context(context)
+        review = self._find_failure_review(context, str(updated_candidate.get("source_review_id") or ""))
+        decision = self._find_human_decision(context, str(updated_candidate.get("source_decision_id") or ""))
+        self.append_failure_memory(
+            context=context,
+            review=review or {},
+            decision=decision or {},
+            candidate=updated_candidate,
+            notes=reason,
+            final_handling_status=next_status,
+        )
         return updated_candidate
 
     def summarize_replan_candidates(self, candidates: list[dict[str, Any]]) -> dict[str, Any]:
@@ -532,6 +677,17 @@ class TaskContextStore:
         context.updated_at = now_iso()
         self.save_context(context)
         self._write_candidate_apply_preview_file(context, preview)
+        review = self._find_failure_review(context, str(preview.get("source_review_id") or ""))
+        decision = self._find_human_decision(context, str(preview.get("source_decision_id") or ""))
+        self.append_failure_memory(
+            context=context,
+            review=review or {},
+            decision=decision or {},
+            candidate=candidate,
+            preview=preview,
+            notes=reason,
+            final_handling_status=str(preview.get("status") or "preview_created"),
+        )
         return preview
 
     def update_candidate_apply_preview_status(
@@ -579,6 +735,18 @@ class TaskContextStore:
         context.updated_at = now
         self.save_context(context)
         self._write_candidate_apply_preview_file(context, updated_preview)
+        candidate = self._find_replan_candidate_optional(context, str(updated_preview.get("candidate_id") or ""))
+        review = self._find_failure_review(context, str(updated_preview.get("source_review_id") or ""))
+        decision = self._find_human_decision(context, str(updated_preview.get("source_decision_id") or ""))
+        self.append_failure_memory(
+            context=context,
+            review=review or {},
+            decision=decision or {},
+            candidate=candidate or {},
+            preview=updated_preview,
+            notes=reason,
+            final_handling_status=str(updated_preview.get("status") or status),
+        )
         return updated_preview
 
     def _write_candidate_apply_preview_file(self, context: TaskContext, preview: dict[str, Any]) -> str:
@@ -667,6 +835,14 @@ class TaskContextStore:
             context.status = "created"
         context.updated_at = now
         self.save_context(context)
+        self.append_failure_memory(
+            context=context,
+            review=review,
+            decision=log_entry,
+            candidate=candidate or {},
+            notes=reason,
+            final_handling_status=status,
+        )
         return {
             "context": context,
             "updated_review": sanitize_for_storage(dict(review)),
@@ -678,6 +854,22 @@ class TaskContextStore:
         review_id_text = str(review_id or "").strip()
         for item in context.failure_reviews:
             if isinstance(item, dict) and str(item.get("review_id") or "") == review_id_text:
+                return item
+        return None
+
+    def _find_human_decision(self, context: TaskContext, decision_id: str) -> dict[str, Any] | None:
+        decision_id_text = str(decision_id or "").strip()
+        for item in context.human_decision_log:
+            if isinstance(item, dict) and str(item.get("decision_id") or "") == decision_id_text:
+                return item
+        return None
+
+    def _find_replan_candidate_optional(self, context: TaskContext, candidate_id: str) -> dict[str, Any] | None:
+        candidate_id_text = str(candidate_id or "").strip()
+        if not candidate_id_text:
+            return None
+        for item in self._normalized_replan_candidates(context):
+            if str(item.get("candidate_id") or "") == candidate_id_text:
                 return item
         return None
 

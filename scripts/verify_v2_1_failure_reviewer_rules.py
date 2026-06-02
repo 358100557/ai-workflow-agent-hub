@@ -137,7 +137,7 @@ def verify_checklist_phase2() -> None:
     require(phase2["status"] == "completed", "Phase 2 should be completed")
     require(phase6["status"] == "completed", "Phase 6 should be completed")
     require(phase7["status"] == "completed", "Phase 7 should be completed")
-    require(all(item["status"] == "pending" for item in later_phases), "phases after Phase 7 should remain pending")
+    require(all(item["status"] in {"pending", "completed"} for item in later_phases), "phases after Phase 7 should not regress")
 
 
 def main() -> int:

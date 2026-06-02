@@ -153,6 +153,30 @@ class CandidateApplyPreviewStatusRequest(BaseModel):
     operator: str = "local_user"
 
 
+class FailureMemoryAppendRequest(BaseModel):
+    memory_id: str = ""
+    source_task_id: str = ""
+    source_review_id: str = ""
+    source_decision_id: str = ""
+    source_candidate_id: str = ""
+    source_preview_id: str = ""
+    trace_id: str = ""
+    plan_id: str = ""
+    step_id: str = ""
+    error_type: str = ""
+    error_severity: str = ""
+    error_summary: str = ""
+    failure_reason: str = ""
+    candidate_action_type: str = ""
+    candidate_risk: str = ""
+    candidate_status: str = ""
+    apply_preview_status: str = ""
+    human_decision: str = ""
+    final_handling_status: str = ""
+    notes: str = ""
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
 def _relative_path(path: Path) -> str:
     try:
         return str(path.relative_to(PROJECT_ROOT))
@@ -322,6 +346,19 @@ def _failure_review_detail(context: dict[str, Any]) -> dict[str, Any]:
         if str(item.get("status") or "") == "waiting_review" or str(item.get("decision") or "") == "need_human_review"
     ]
     latest = reviews[-1] if reviews else {}
+    latest_candidate = candidates[-1] if candidates else {}
+    latest_preview = previews[-1] if previews else {}
+    latest_query = latest_preview or latest_candidate or latest
+    failure_memory: list[dict[str, Any]] = []
+    similar_failure_memory: list[dict[str, Any]] = []
+    failure_memory_error = ""
+    try:
+        store = TaskContextStore(PROJECT_ROOT)
+        failure_memory = store.get_recent_failure_memory()
+        if latest_query:
+            similar_failure_memory = store.find_similar_failure_memory_minimal(latest_query, limit=3)
+    except Exception as exc:
+        failure_memory_error = str(exc)
     return {
         "failure_review_summary": {
             "total": len(reviews),
@@ -338,6 +375,16 @@ def _failure_review_detail(context: dict[str, Any]) -> dict[str, Any]:
         "human_decision_log": [item for item in decision_log if isinstance(item, dict)],
         "replan_candidates": candidates,
         "candidate_apply_previews": previews,
+        "failure_memory": failure_memory,
+        "similar_failure_memory": similar_failure_memory,
+        "failure_memory_summary": {
+            "total": len(failure_memory),
+            "max_entries": 5,
+            "phase": "v2.1_phase8",
+            "memory_only": True,
+            "execution_performed": False,
+            "error": failure_memory_error,
+        },
     }
 
 
@@ -1389,6 +1436,91 @@ def update_candidate_apply_preview_status(request: CandidateApplyPreviewStatusRe
         "preview_id": preview_id,
         "preview": preview,
         "execution_allowed": False,
+        "retry_executed": False,
+        "replan_executed": False,
+        "execution_performed": False,
+    }
+
+
+@app.get("/api/failure-memory")
+@app.get("/failure-memory")
+def list_failure_memory(limit: int = Query(5, ge=1, le=5)) -> dict[str, Any]:
+    store = TaskContextStore(PROJECT_ROOT)
+    try:
+        entries = store.get_recent_failure_memory(limit=limit)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"failure_memory_read_failed: {exc}") from exc
+    return {
+        "ok": True,
+        "entries": entries,
+        "failure_memory_path": _relative_path(store.failure_memory_path()),
+        "max_entries": 5,
+        "memory_only": True,
+        "retry_executed": False,
+        "replan_executed": False,
+        "execution_performed": False,
+    }
+
+
+@app.post("/api/failure-memory/append")
+@app.post("/failure-memory/append")
+def append_failure_memory(request: FailureMemoryAppendRequest) -> dict[str, Any]:
+    store = TaskContextStore(PROJECT_ROOT)
+    entry = request.dict()
+    try:
+        memory_entry = store.append_failure_memory(entry)
+        entries = store.get_recent_failure_memory()
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"failure_memory_append_invalid: {exc}") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"failure_memory_append_failed: {exc}") from exc
+    return {
+        "ok": True,
+        "memory_entry": memory_entry,
+        "entries": entries,
+        "failure_memory_path": _relative_path(store.failure_memory_path()),
+        "max_entries": 5,
+        "memory_only": True,
+        "retry_executed": False,
+        "replan_executed": False,
+        "execution_performed": False,
+    }
+
+
+@app.get("/api/failure-memory/similar")
+@app.get("/failure-memory/similar")
+def find_similar_failure_memory(
+    error_type: str | None = Query(None),
+    step_id: str | None = Query(None),
+    action_type: str | None = Query(None),
+    candidate_action_type: str | None = Query(None),
+    human_decision: str | None = Query(None),
+    provider_error: bool = Query(False),
+    timeout: bool = Query(False),
+    validation_error: bool = Query(False),
+    limit: int = Query(3, ge=1, le=3),
+) -> dict[str, Any]:
+    store = TaskContextStore(PROJECT_ROOT)
+    query = {
+        "error_type": str(error_type or ""),
+        "step_id": str(step_id or ""),
+        "action_type": str(action_type or ""),
+        "candidate_action_type": str(candidate_action_type or ""),
+        "human_decision": str(human_decision or ""),
+        "provider_error": bool(provider_error),
+        "timeout": bool(timeout),
+        "validation_error": bool(validation_error),
+    }
+    try:
+        matches = store.find_similar_failure_memory_minimal(query, limit=limit)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"failure_memory_similar_failed: {exc}") from exc
+    return {
+        "ok": True,
+        "query": query,
+        "matches": matches,
+        "memory_only": True,
+        "rule_based": True,
         "retry_executed": False,
         "replan_executed": False,
         "execution_performed": False,

@@ -1,7 +1,7 @@
 {
   "version": "Hermes V2.1",
   "title": "Failure Review + Human Recovery",
-  "status": "phase_7_completed",
+  "status": "phase_8_completed",
   "phases": [
     {
       "phase": 1,
@@ -112,9 +112,46 @@
     },
     {
       "phase": 8,
-      "name": "Failure Memory",
-      "status": "pending",
-      "scope": []
+      "name": "Failure Memory Minimal",
+      "status": "completed",
+      "scope": [
+        "Add Failure Memory schema and required fields",
+        "Add workspace failure_memory.json minimal store",
+        "Keep only the recent five memory entries with FIFO trimming",
+        "Upsert the same source failure instead of appending duplicates",
+        "Add TaskContextStore failure memory list/append/recent/similar helpers",
+        "Record memory summaries after handled failure reviews",
+        "Record memory summaries after selected/dismissed replan candidates",
+        "Record memory summaries after candidate apply preview create/approved/canceled",
+        "Expose failure memory list/append/similar API endpoints",
+        "Add minimal Console Failure Memory and Similar Failure Memory panels"
+      ],
+      "non_goals": [
+        "No retry execution",
+        "No replan execution",
+        "No selected candidate execution",
+        "No Provider calls",
+        "No PlanExecutor calls from memory actions",
+        "No LLM calls",
+        "No Direct Apply",
+        "No Phase 9 Best Practice / Golden Memory",
+        "No vector database",
+        "No long-term memory",
+        "No Console V2 rewrite"
+      ],
+      "verification": [
+        "scripts/verify_v2_1_failure_memory.py",
+        "scripts/verify_v2_1_candidate_apply_preview.py",
+        "scripts/verify_v2_1_replan_candidates.py",
+        "scripts/verify_v2_1_human_review_action.py",
+        "scripts/verify_v2_1_console_ui_failure_review.py",
+        "scripts/verify_v2_1_plan_executor_failure_review.py",
+        "scripts/verify_v2_1_failure_reviewer_rules.py",
+        "scripts/verify_v2_1_failure_review.py",
+        "python -m compileall hermes scripts",
+        "node --check hermes_console/app.js",
+        "scripts/verify_v2_0_error_classification_retry.py"
+      ]
     }
   ]
 }

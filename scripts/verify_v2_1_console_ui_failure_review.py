@@ -190,7 +190,7 @@ def verify_checklist_phase4() -> None:
         item = next(entry for entry in payload["phases"] if entry["phase"] == phase)
         require(item["status"] == "completed", f"Phase {phase} should be completed")
     later_phases = [item for item in payload["phases"] if item["phase"] > 7]
-    require(all(item["status"] == "pending" for item in later_phases), "phases after Phase 7 should remain pending")
+    require(all(item["status"] in {"pending", "completed"} for item in later_phases), "phases after Phase 7 should not regress")
 
 
 def main() -> int:

@@ -382,7 +382,7 @@ def verify_checklist_phase7() -> None:
     phase7 = next(entry for entry in payload["phases"] if entry["phase"] == 7)
     require("No retry execution" in phase7.get("non_goals", []), "Phase 7 non-goals should record no retry execution")
     later_phases = [item for item in payload["phases"] if item["phase"] > 7]
-    require(later_phases and all(item["status"] == "pending" for item in later_phases), "Phase 8+ should remain pending")
+    require(later_phases and all(item["status"] in {"pending", "completed"} for item in later_phases), "Phase 8+ should not regress")
 
 
 def verify_phase4_phase5_regressions() -> None:

@@ -26,6 +26,8 @@ const replanCandidateStatusFilter = document.getElementById("replanCandidateStat
 const replanCandidateTypeFilter = document.getElementById("replanCandidateTypeFilter");
 const replanCandidateRiskFilter = document.getElementById("replanCandidateRiskFilter");
 const replanCandidateSearchInput = document.getElementById("replanCandidateSearchInput");
+const similarFailureMemoryPanel = document.getElementById("similarFailureMemoryPanel");
+const failureMemoryPanel = document.getElementById("failureMemoryPanel");
 const workflowCreateResult = document.getElementById("workflowCreateResult");
 const reviewResult = document.getElementById("reviewResult");
 const providerCapabilities = document.getElementById("providerCapabilities");
@@ -41,6 +43,8 @@ let currentFailureReviewContextStatus = "";
 let currentReplanCandidates = [];
 let currentReplanCandidateSummary = {};
 let currentCandidateApplyPreviews = [];
+let currentFailureMemory = [];
+let currentSimilarFailureMemory = [];
 
 function renderJson(element, value) {
   element.textContent = JSON.stringify(value, null, 2);
@@ -352,6 +356,112 @@ function setCandidateApplyPreviews(previews) {
   currentCandidateApplyPreviews = Array.isArray(previews)
     ? previews.filter((item) => item && typeof item === "object").sort((a, b) => candidateField(b, "updated_at").localeCompare(candidateField(a, "updated_at")))
     : [];
+}
+
+function memoryField(memory, field) {
+  return String(memory[field] || "");
+}
+
+function setFailureMemory(memoryEntries, similarEntries) {
+  currentFailureMemory = Array.isArray(memoryEntries) ? memoryEntries.filter((item) => item && typeof item === "object") : [];
+  currentSimilarFailureMemory = Array.isArray(similarEntries) ? similarEntries.filter((item) => item && typeof item === "object") : [];
+  renderFailureMemory();
+  renderSimilarFailureMemory();
+}
+
+function memoryActionType(memory) {
+  return memoryField(memory, "candidate_action_type") || memoryField(memory, "action_type") || "-";
+}
+
+function renderFailureMemoryDetail(memory) {
+  const lines = [
+    "Phase 8 memory only, no execution.",
+    `memory_id: ${memory.memory_id || ""}`,
+    `source_task_id: ${memory.source_task_id || ""}`,
+    `source_review_id: ${memory.source_review_id || ""}`,
+    `source_decision_id: ${memory.source_decision_id || ""}`,
+    `source_candidate_id: ${memory.source_candidate_id || ""}`,
+    `source_preview_id: ${memory.source_preview_id || ""}`,
+    `trace_id: ${memory.trace_id || ""}`,
+    `plan_id: ${memory.plan_id || ""}`,
+    `step_id: ${memory.step_id || ""}`,
+    `error_type: ${memory.error_type || ""}`,
+    `action_type: ${memoryActionType(memory)}`,
+    `human_decision: ${memory.human_decision || ""}`,
+    `candidate_status: ${memory.candidate_status || ""}`,
+    `apply_preview_status: ${memory.apply_preview_status || ""}`,
+    `final_handling_status: ${memory.final_handling_status || ""}`,
+    `created_at: ${memory.created_at || ""}`,
+    `updated_at: ${memory.updated_at || ""}`,
+    "",
+    "failure_memory.json summary:",
+    JSON.stringify(memory, null, 2),
+  ];
+  fileResult.textContent = lines.join("\n");
+}
+
+function renderFailureMemoryRows(panel, entries, emptyText, mode) {
+  if (!panel) return;
+  panel.innerHTML = "";
+  const header = document.createElement("div");
+  header.className = "failure-review-field";
+  header.textContent = mode === "similar"
+    ? `Phase 8 memory only, no execution. similar records: ${entries.length}`
+    : `Phase 8 memory only, no execution. recent failure memory: ${entries.length}/5`;
+  panel.appendChild(header);
+  if (!entries.length) {
+    const empty = document.createElement("div");
+    empty.className = "failure-review-field";
+    empty.textContent = emptyText;
+    panel.appendChild(empty);
+    return;
+  }
+  for (const memory of entries) {
+    const row = document.createElement("div");
+    row.className = "failure-memory-row";
+
+    const meta = document.createElement("div");
+    meta.className = "failure-memory-meta";
+
+    const title = document.createElement("div");
+    title.className = "failure-memory-title";
+    const id = document.createElement("strong");
+    id.textContent = memory.memory_id || "failure_memory";
+    title.appendChild(id);
+    title.appendChild(makeStatusLabel(memory.error_type || "unknown_error"));
+    title.appendChild(makeStatusLabel(memory.final_handling_status || "recorded"));
+    meta.appendChild(title);
+
+    appendReviewField(meta, "error_type", memory.error_type);
+    appendReviewField(meta, "step_id", memory.step_id);
+    appendReviewField(meta, "action_type", memoryActionType(memory));
+    appendReviewField(meta, "human_decision", memory.human_decision);
+    appendReviewField(meta, "apply_preview_status", memory.apply_preview_status);
+    appendReviewField(meta, "created_at", memory.created_at);
+    appendReviewField(meta, "source_task_id", memory.source_task_id);
+    appendReviewField(meta, "source_review_id", memory.source_review_id);
+    appendReviewField(meta, "source_decision_id", memory.source_decision_id);
+    appendReviewField(meta, "source_candidate_id", memory.source_candidate_id);
+    appendReviewField(meta, "source_preview_id", memory.source_preview_id);
+    if (mode === "similar") {
+      appendReviewField(meta, "similarity", `${memory.similarity_score || 0} ${Array.isArray(memory.similarity_reasons) ? memory.similarity_reasons.join("; ") : ""}`);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "failure-memory-actions";
+    actions.appendChild(makeButton("View Memory Detail", () => renderFailureMemoryDetail(memory), false, "secondary"));
+    row.appendChild(meta);
+    row.appendChild(actions);
+    panel.appendChild(row);
+  }
+}
+
+function renderFailureMemory() {
+  renderFailureMemoryRows(failureMemoryPanel, currentFailureMemory, "No failure memory yet.", "recent");
+}
+
+function renderSimilarFailureMemory() {
+  renderFailureMemoryRows(similarFailureMemoryPanel, currentSimilarFailureMemory, "No similar failure memory.", "similar");
 }
 
 function previewErrorMessage(error) {
@@ -1193,6 +1303,7 @@ function renderTaskDetail(task) {
   setFailureReviews(task.failure_reviews || [], task.status || "");
   setCandidateApplyPreviews(task.candidate_apply_previews || []);
   setReplanCandidates(task.replan_candidates || [], task.replan_candidate_summary || {});
+  setFailureMemory(task.failure_memory || [], task.similar_failure_memory || []);
 
   const files = task.files || {};
   const health = task.health_summary || {};
@@ -1203,6 +1314,7 @@ function renderTaskDetail(task) {
   const retries = task.retry_summary || {};
   const failureReviews = task.failure_review_summary || {};
   const replanCandidates = task.replan_candidate_summary || {};
+  const failureMemory = task.failure_memory_summary || {};
   const lines = [
     `task_id: ${task.task_id || ""}`,
     `task_type: single_task`,
@@ -1241,6 +1353,9 @@ function renderTaskDetail(task) {
     `replan_candidates_selected: ${replanCandidates.selected_count || 0}`,
     `replan_candidates_dismissed: ${replanCandidates.dismissed_count || 0}`,
     `candidate_apply_previews: ${Array.isArray(task.candidate_apply_previews) ? task.candidate_apply_previews.length : 0}`,
+    `failure_memory: ${failureMemory.total || 0}`,
+    `failure_memory_phase: ${failureMemory.phase || ""}`,
+    `failure_memory_execution_performed: ${failureMemory.execution_performed === true ? "true" : "false"}`,
     `latest_failure_review_status: ${failureReviews.latest_status || ""}`,
     `latest_failure_review_decision: ${failureReviews.latest_decision || ""}`,
     `latest_failure_review_error_type: ${failureReviews.latest_error_type || ""}`,
@@ -1306,6 +1421,7 @@ function renderWorkflowSummary(workflow) {
   setFailureReviews(workflow.failure_reviews || [], workflow.status || "");
   setCandidateApplyPreviews(workflow.candidate_apply_previews || []);
   setReplanCandidates(workflow.replan_candidates || [], workflow.replan_candidate_summary || {});
+  setFailureMemory(workflow.failure_memory || [], workflow.similar_failure_memory || []);
   const health = workflow.health_summary || {};
   const latestHealth = workflow.latest_health_check || {};
   const control = workflow.control_summary || {};
@@ -1314,6 +1430,7 @@ function renderWorkflowSummary(workflow) {
   const retries = workflow.retry_summary || {};
   const failureReviews = workflow.failure_review_summary || {};
   const replanCandidates = workflow.replan_candidate_summary || {};
+  const failureMemory = workflow.failure_memory_summary || {};
   const lines = [
     `workflow_id: ${workflow.workflow_id || ""}`,
     `workflow_type: ${workflow.workflow_type || ""}`,
@@ -1353,6 +1470,9 @@ function renderWorkflowSummary(workflow) {
     `replan_candidates_selected: ${replanCandidates.selected_count || 0}`,
     `replan_candidates_dismissed: ${replanCandidates.dismissed_count || 0}`,
     `candidate_apply_previews: ${Array.isArray(workflow.candidate_apply_previews) ? workflow.candidate_apply_previews.length : 0}`,
+    `failure_memory: ${failureMemory.total || 0}`,
+    `failure_memory_phase: ${failureMemory.phase || ""}`,
+    `failure_memory_execution_performed: ${failureMemory.execution_performed === true ? "true" : "false"}`,
     `latest_failure_review_status: ${failureReviews.latest_status || ""}`,
     `latest_failure_review_decision: ${failureReviews.latest_decision || ""}`,
     `latest_failure_review_error_type: ${failureReviews.latest_error_type || ""}`,

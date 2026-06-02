@@ -239,7 +239,8 @@ textarea {
 .item-list,
 .stage-list,
 .failure-review-list,
-.replan-candidate-list {
+.replan-candidate-list,
+.failure-memory-list {
   display: grid;
   gap: 10px;
 }
@@ -247,7 +248,8 @@ textarea {
 .item-row,
 .stage-row,
 .failure-review-row,
-.replan-candidate-row {
+.replan-candidate-row,
+.failure-memory-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
@@ -263,7 +265,8 @@ textarea {
 }
 
 .failure-review-list,
-.replan-candidate-list {
+.replan-candidate-list,
+.failure-memory-list {
   max-height: 420px;
   overflow: auto;
   border: 1px solid var(--soft-border);
@@ -286,14 +289,16 @@ textarea {
 }
 
 .failure-review-meta,
-.replan-candidate-meta {
+.replan-candidate-meta,
+.failure-memory-meta {
   display: grid;
   gap: 6px;
   min-width: 0;
 }
 
 .failure-review-title,
-.replan-candidate-title {
+.replan-candidate-title,
+.failure-memory-title {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -301,7 +306,8 @@ textarea {
 }
 
 .failure-review-actions,
-.replan-candidate-actions {
+.replan-candidate-actions,
+.failure-memory-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
