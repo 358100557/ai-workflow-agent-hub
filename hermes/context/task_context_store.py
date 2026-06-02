@@ -6,6 +6,11 @@ from pathlib import Path
 from typing import Any
 
 from hermes.observability.trace_writer import safe_write_trace_event
+from hermes.schemas.candidate_apply_preview import (
+    build_candidate_apply_preview,
+    normalize_candidate_apply_preview as normalize_candidate_apply_preview_payload,
+    validate_candidate_apply_preview_status_transition,
+)
 from hermes.schemas.error_event import ErrorEvent
 from hermes.schemas.failure_review import FailureReview
 from hermes.schemas.replan_candidate import (
@@ -331,7 +336,81 @@ class TaskContextStore:
         for item in self.list_replan_candidates(task_id):
             if str(item.get("candidate_id") or "") == candidate_id_text:
                 return item
-        raise ValueError(f"replan candidate not found: {candidate_id}")
+        raise ValueError(f"candidate_not_found: candidate_id={candidate_id_text or '-'}")
+
+    def _candidate_selector(self, selector: dict[str, Any] | None = None) -> dict[str, str]:
+        raw = selector if isinstance(selector, dict) else {}
+        fields = ("source_review_id", "source_decision_id", "trace_id", "plan_id", "step_id")
+        return {
+            field: str(raw.get(field) or "").strip()
+            for field in fields
+            if str(raw.get(field) or "").strip()
+        }
+
+    def _find_replan_candidate_in_context(
+        self,
+        context: TaskContext,
+        candidate_id: str,
+        *,
+        selector: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        candidate_id_text = str(candidate_id or "").strip()
+        candidates = self._normalized_replan_candidates(context)
+        for item in candidates:
+            if str(item.get("candidate_id") or "").strip() == candidate_id_text:
+                return item
+
+        selector_fields = self._candidate_selector(selector)
+        if not candidate_id_text and selector_fields:
+            matches = [
+                item
+                for item in candidates
+                if all(str(item.get(field) or "").strip() == value for field, value in selector_fields.items())
+            ]
+            if len(matches) == 1:
+                return matches[0]
+
+        available = ", ".join(
+            str(item.get("candidate_id") or "").strip()
+            for item in candidates
+            if str(item.get("candidate_id") or "").strip()
+        ) or "none"
+        raise ValueError(
+            f"candidate_not_found: candidate_id={candidate_id_text or '-'} "
+            f"context_task_id={context.task_id} available_candidates={available}"
+        )
+
+    def _iter_known_context_paths(self) -> list[Path]:
+        roots = [
+            self.project_root / "tasks",
+            self.project_root / "output" / "hermes",
+            self.project_root / "outputs" / "hermes_runs",
+            self.project_root / "hermes_workspace" / "outputs",
+            self.project_root / "workspace" / "tasks",
+            self.project_root / "hermes_workspace" / "workflows",
+        ]
+        paths: list[Path] = []
+        for root in roots:
+            if not root.is_dir():
+                continue
+            paths.extend(path for path in root.rglob("context.json") if path.is_file())
+        paths.sort(key=lambda item: item.stat().st_mtime, reverse=True)
+        return paths
+
+    def _find_context_by_replan_candidate(
+        self,
+        candidate_id: str,
+        *,
+        selector: dict[str, Any] | None = None,
+    ) -> TaskContext | None:
+        for context_path in self._iter_known_context_paths():
+            try:
+                context = TaskContext.load(context_path)
+                self._find_replan_candidate_in_context(context, candidate_id, selector=selector)
+                return context
+            except (OSError, ValueError):
+                continue
+        return None
 
     def update_replan_candidate_status(
         self,
@@ -379,6 +458,135 @@ class TaskContextStore:
 
     def summarize_replan_candidates(self, candidates: list[dict[str, Any]]) -> dict[str, Any]:
         return summarize_replan_candidate_payloads(candidates)
+
+    def _normalized_candidate_apply_previews(self, context: TaskContext) -> list[dict[str, Any]]:
+        return [
+            normalize_candidate_apply_preview_payload(item)
+            for item in context.candidate_apply_previews
+            if isinstance(item, dict)
+        ]
+
+    def list_candidate_apply_previews(
+        self,
+        task_id: str | Path,
+        *,
+        candidate_id: str | None = None,
+        status: str | None = None,
+    ) -> list[dict[str, Any]]:
+        context = self.load_context(task_id)
+        previews = self._normalized_candidate_apply_previews(context)
+        candidate_id_text = str(candidate_id or "").strip()
+        status_text = str(status or "").strip()
+        if candidate_id_text:
+            previews = [item for item in previews if str(item.get("candidate_id") or "") == candidate_id_text]
+        if status_text:
+            previews = [item for item in previews if str(item.get("status") or "") == status_text]
+        return previews
+
+    def get_candidate_apply_preview(self, task_id: str | Path, preview_id: str) -> dict[str, Any]:
+        preview_id_text = str(preview_id or "").strip()
+        for item in self.list_candidate_apply_previews(task_id):
+            if str(item.get("preview_id") or "") == preview_id_text:
+                return item
+        raise ValueError(f"candidate apply preview not found: {preview_id}")
+
+    def create_candidate_apply_preview_for_candidate(
+        self,
+        task_id: str | Path,
+        candidate_id: str,
+        *,
+        reason: str = "",
+        operator: str = "local_user",
+        selector: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        task_id_text = str(task_id or "").strip()
+        try:
+            context = self.load_context(task_id)
+        except FileNotFoundError as exc:
+            fallback_context = self._find_context_by_replan_candidate(candidate_id, selector=selector)
+            if fallback_context is None:
+                raise FileNotFoundError(f"task_context_not_found: task_id={task_id_text or '-'} detail={exc}") from exc
+            context = fallback_context
+        try:
+            candidate = self._find_replan_candidate_in_context(context, candidate_id, selector=selector)
+        except ValueError:
+            fallback_context = self._find_context_by_replan_candidate(candidate_id, selector=selector)
+            if fallback_context is None or fallback_context.task_id == context.task_id:
+                raise
+            context = fallback_context
+            candidate = self._find_replan_candidate_in_context(context, candidate_id, selector=selector)
+        status = str(candidate.get("status") or "").strip()
+        if status != "selected":
+            raise ValueError(
+                f"candidate_not_selected: candidate_id={candidate.get('candidate_id') or candidate_id} "
+                f"status={status or 'unknown'}"
+            )
+        preview = build_candidate_apply_preview(
+            context=context,
+            candidate=candidate,
+            reason=reason,
+            operator=operator,
+        )
+        context.candidate_apply_previews = self._normalized_candidate_apply_previews(context)
+        context.candidate_apply_previews.append(preview)
+        context.updated_at = now_iso()
+        self.save_context(context)
+        self._write_candidate_apply_preview_file(context, preview)
+        return preview
+
+    def update_candidate_apply_preview_status(
+        self,
+        task_id: str | Path,
+        preview_id: str,
+        status: str,
+        *,
+        reason: str = "",
+        operator: str = "local_user",
+    ) -> dict[str, Any]:
+        context = self.load_context(task_id)
+        preview_id_text = str(preview_id or "").strip()
+        if not preview_id_text:
+            raise ValueError("preview_id is required")
+        previews = self._normalized_candidate_apply_previews(context)
+        updated_preview: dict[str, Any] | None = None
+        now = now_iso()
+        for item in previews:
+            if str(item.get("preview_id") or "") != preview_id_text:
+                continue
+            current_status = str(item.get("status") or "")
+            next_status = str(status or "").strip()
+            validate_candidate_apply_preview_status_transition(current_status, next_status)
+            metadata = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
+            item["status"] = next_status
+            item["updated_at"] = now
+            item["execution_allowed"] = False
+            item["metadata"] = sanitize_for_storage(
+                {
+                    **metadata,
+                    "status_reason": str(reason or ""),
+                    "status_operator": str(operator or "local_user"),
+                    "status_updated_at": now,
+                    "previous_status": current_status,
+                    "execution_performed": False,
+                    "preview_only": True,
+                }
+            )
+            updated_preview = item
+            break
+        if updated_preview is None:
+            raise ValueError(f"candidate apply preview not found: {preview_id}")
+        context.candidate_apply_previews = previews
+        context.updated_at = now
+        self.save_context(context)
+        self._write_candidate_apply_preview_file(context, updated_preview)
+        return updated_preview
+
+    def _write_candidate_apply_preview_file(self, context: TaskContext, preview: dict[str, Any]) -> str:
+        context_dir = self._task_dir_from_context(context)
+        preview_id = str(preview.get("preview_id") or "apply_preview")
+        preview_dir = context_dir / "candidate_apply_previews" / preview_id
+        path = preview_dir / "apply_preview.json"
+        return _atomic_write_json(path, preview)
 
     def apply_human_review_action(
         self,

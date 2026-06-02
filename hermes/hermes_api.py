@@ -25,6 +25,7 @@ from hermes.adapters.video.provider_registry import (
     list_video_provider_capabilities,
 )
 from hermes.context.task_context_store import TaskContextStore, safe_context_call
+from hermes.schemas.candidate_apply_preview import normalize_candidate_apply_preview as normalize_candidate_apply_preview_payload
 from hermes.schemas.replan_candidate import (
     normalize_replan_candidate as normalize_replan_candidate_payload,
     summarize_replan_candidates as summarize_replan_candidate_payloads,
@@ -127,6 +128,26 @@ class FailureReviewActionRequest(BaseModel):
 class ReplanCandidateStatusRequest(BaseModel):
     task_id: str
     candidate_id: str
+    status: str
+    reason: str = ""
+    operator: str = "local_user"
+
+
+class CandidateApplyPreviewCreateRequest(BaseModel):
+    task_id: str
+    candidate_id: str
+    trace_id: str = ""
+    source_review_id: str = ""
+    source_decision_id: str = ""
+    plan_id: str = ""
+    step_id: str = ""
+    reason: str = ""
+    operator: str = "local_user"
+
+
+class CandidateApplyPreviewStatusRequest(BaseModel):
+    task_id: str
+    preview_id: str
     status: str
     reason: str = ""
     operator: str = "local_user"
@@ -289,6 +310,12 @@ def _failure_review_detail(context: dict[str, Any]) -> dict[str, Any]:
         if isinstance(item, dict)
     ]
     candidate_summary = summarize_replan_candidate_payloads(candidates)
+    raw_previews = context.get("candidate_apply_previews") if isinstance(context.get("candidate_apply_previews"), list) else []
+    previews = [
+        normalize_candidate_apply_preview_payload(item)
+        for item in raw_previews
+        if isinstance(item, dict)
+    ]
     waiting_reviews = [
         item
         for item in reviews
@@ -310,6 +337,7 @@ def _failure_review_detail(context: dict[str, Any]) -> dict[str, Any]:
         "failure_reviews": reviews,
         "human_decision_log": [item for item in decision_log if isinstance(item, dict)],
         "replan_candidates": candidates,
+        "candidate_apply_previews": previews,
     }
 
 
@@ -1251,6 +1279,116 @@ def update_replan_candidate_status(request: ReplanCandidateStatusRequest) -> dic
         "candidate_id": candidate_id,
         "updated_candidate": updated_candidate,
         "replan_candidate_summary": store.summarize_replan_candidates(candidates),
+        "retry_executed": False,
+        "replan_executed": False,
+        "execution_performed": False,
+    }
+
+
+@app.get("/api/candidate-apply-previews")
+@app.get("/candidate-apply-previews")
+def list_candidate_apply_previews(
+    task_id: str = Query(...),
+    candidate_id: str | None = Query(None),
+    status: str | None = Query(None),
+) -> dict[str, Any]:
+    task_id_text = str(task_id or "").strip()
+    if not task_id_text:
+        raise HTTPException(status_code=400, detail="task_id is required")
+    store = TaskContextStore(PROJECT_ROOT)
+    try:
+        previews = store.list_candidate_apply_previews(task_id_text, candidate_id=candidate_id, status=status)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=f"task_context_not_found: task_id={task_id_text} detail={exc}") from exc
+    return {
+        "ok": True,
+        "task_id": task_id_text,
+        "candidate_id": str(candidate_id or ""),
+        "previews": previews,
+        "execution_allowed": False,
+        "retry_executed": False,
+        "replan_executed": False,
+        "execution_performed": False,
+    }
+
+
+@app.post("/api/candidate-apply-previews/create")
+@app.post("/candidate-apply-previews/create")
+def create_candidate_apply_preview(request: CandidateApplyPreviewCreateRequest) -> dict[str, Any]:
+    task_id = str(request.task_id or "").strip()
+    candidate_id = str(request.candidate_id or "").strip()
+    if not task_id:
+        raise HTTPException(status_code=400, detail="task_id is required")
+    if not candidate_id:
+        raise HTTPException(status_code=400, detail="candidate_id is required")
+    store = TaskContextStore(PROJECT_ROOT)
+    selector = {
+        "trace_id": request.trace_id,
+        "source_review_id": request.source_review_id,
+        "source_decision_id": request.source_decision_id,
+        "plan_id": request.plan_id,
+        "step_id": request.step_id,
+    }
+    try:
+        preview = store.create_candidate_apply_preview_for_candidate(
+            task_id,
+            candidate_id,
+            reason=request.reason,
+            operator=request.operator or "local_user",
+            selector=selector,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        message = str(exc)
+        if "candidate_not_found" in message:
+            raise HTTPException(status_code=404, detail=message) from exc
+        if "candidate_not_selected" in message:
+            raise HTTPException(status_code=409, detail=message) from exc
+        raise HTTPException(status_code=400, detail=message) from exc
+    return {
+        "ok": True,
+        "task_id": task_id,
+        "candidate_id": candidate_id,
+        "preview": preview,
+        "execution_allowed": False,
+        "retry_executed": False,
+        "replan_executed": False,
+        "execution_performed": False,
+    }
+
+
+@app.post("/api/candidate-apply-previews/status")
+@app.post("/candidate-apply-previews/status")
+def update_candidate_apply_preview_status(request: CandidateApplyPreviewStatusRequest) -> dict[str, Any]:
+    task_id = str(request.task_id or "").strip()
+    preview_id = str(request.preview_id or "").strip()
+    if not task_id:
+        raise HTTPException(status_code=400, detail="task_id is required")
+    if not preview_id:
+        raise HTTPException(status_code=400, detail="preview_id is required")
+    store = TaskContextStore(PROJECT_ROOT)
+    try:
+        preview = store.update_candidate_apply_preview_status(
+            task_id,
+            preview_id,
+            request.status,
+            reason=request.reason,
+            operator=request.operator or "local_user",
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=f"task_context_not_found: task_id={task_id} detail={exc}") from exc
+    except ValueError as exc:
+        message = str(exc)
+        if "not found" in message:
+            raise HTTPException(status_code=404, detail=message) from exc
+        raise HTTPException(status_code=409 if "terminal" in message or "transition" in message or "already" in message else 400, detail=message) from exc
+    return {
+        "ok": True,
+        "task_id": task_id,
+        "preview_id": preview_id,
+        "preview": preview,
+        "execution_allowed": False,
         "retry_executed": False,
         "replan_executed": False,
         "execution_performed": False,

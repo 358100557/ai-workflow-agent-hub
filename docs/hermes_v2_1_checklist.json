@@ -1,7 +1,7 @@
 {
   "version": "Hermes V2.1",
   "title": "Failure Review + Human Recovery",
-  "status": "phase_6_completed",
+  "status": "phase_7_completed",
   "phases": [
     {
       "phase": 1,
@@ -78,7 +78,41 @@
     },
     {
       "phase": 7,
-      "name": "Human-confirmed retry/replan execution",
+      "name": "Candidate Apply Preview / Manual Gate Minimal",
+      "status": "completed",
+      "scope": [
+        "Add Candidate Apply Preview schema",
+        "Add TaskContext candidate_apply_previews records",
+        "Generate rule-based apply preview for selected candidates only",
+        "Expose candidate apply preview API list/create/status endpoints",
+        "Add minimal Console controls for Generate/View/Approve/Cancel preview",
+        "Write candidate apply preview JSON artifacts"
+      ],
+      "non_goals": [
+        "No retry execution",
+        "No replan execution",
+        "No selected candidate execution",
+        "No Provider calls",
+        "No PlanExecutor calls from preview actions",
+        "No LLM/new plan generation",
+        "No Phase 8 Failure Memory"
+      ],
+      "verification": [
+        "scripts/verify_v2_1_candidate_apply_preview.py",
+        "scripts/verify_v2_1_replan_candidates.py",
+        "scripts/verify_v2_1_human_review_action.py",
+        "scripts/verify_v2_1_console_ui_failure_review.py",
+        "scripts/verify_v2_1_plan_executor_failure_review.py",
+        "scripts/verify_v2_1_failure_reviewer_rules.py",
+        "scripts/verify_v2_1_failure_review.py",
+        "python -m compileall hermes scripts",
+        "node --check hermes_console/app.js",
+        "scripts/verify_v2_0_error_classification_retry.py"
+      ]
+    },
+    {
+      "phase": 8,
+      "name": "Failure Memory",
       "status": "pending",
       "scope": []
     }

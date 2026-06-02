@@ -236,11 +236,11 @@ def verify_old_context_compatibility() -> None:
 def verify_checklist_phase5() -> None:
     checklist_path = WORKSPACE_ROOT / "docs" / "hermes_v2_1_checklist.json"
     payload = json.loads(checklist_path.read_text(encoding="utf-8"))
-    for phase in (1, 2, 3, 4, 5, 6):
+    for phase in (1, 2, 3, 4, 5, 6, 7):
         item = next(entry for entry in payload["phases"] if entry["phase"] == phase)
         require(item["status"] == "completed", f"Phase {phase} should be completed")
-    later_phases = [item for item in payload["phases"] if item["phase"] > 6]
-    require(all(item["status"] == "pending" for item in later_phases), "phases after Phase 6 should remain pending")
+    later_phases = [item for item in payload["phases"] if item["phase"] > 7]
+    require(all(item["status"] == "pending" for item in later_phases), "phases after Phase 7 should remain pending")
 
 
 def main() -> int:

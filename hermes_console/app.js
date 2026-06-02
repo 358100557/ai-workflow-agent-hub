@@ -40,6 +40,7 @@ let currentFailureReviews = [];
 let currentFailureReviewContextStatus = "";
 let currentReplanCandidates = [];
 let currentReplanCandidateSummary = {};
+let currentCandidateApplyPreviews = [];
 
 function renderJson(element, value) {
   element.textContent = JSON.stringify(value, null, 2);
@@ -347,6 +348,81 @@ function setReplanCandidates(candidates, summary) {
   renderReplanCandidates();
 }
 
+function setCandidateApplyPreviews(previews) {
+  currentCandidateApplyPreviews = Array.isArray(previews)
+    ? previews.filter((item) => item && typeof item === "object").sort((a, b) => candidateField(b, "updated_at").localeCompare(candidateField(a, "updated_at")))
+    : [];
+}
+
+function previewErrorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function alertPreviewError(message) {
+  if (typeof window !== "undefined" && typeof window.alert === "function") {
+    window.alert(message);
+  }
+}
+
+function upsertCandidateApplyPreview(preview) {
+  if (!preview || typeof preview !== "object" || !preview.preview_id) {
+    return null;
+  }
+  const index = currentCandidateApplyPreviews.findIndex((item) => item.preview_id === preview.preview_id);
+  if (index >= 0) {
+    currentCandidateApplyPreviews[index] = preview;
+  } else {
+    currentCandidateApplyPreviews.push(preview);
+  }
+  setCandidateApplyPreviews(currentCandidateApplyPreviews);
+  renderReplanCandidates();
+  return preview;
+}
+
+function upsertCandidateApplyPreviews(previews) {
+  if (!Array.isArray(previews)) return [];
+  for (const preview of previews) {
+    if (preview && typeof preview === "object" && preview.preview_id) {
+      const index = currentCandidateApplyPreviews.findIndex((item) => item.preview_id === preview.preview_id);
+      if (index >= 0) {
+        currentCandidateApplyPreviews[index] = preview;
+      } else {
+        currentCandidateApplyPreviews.push(preview);
+      }
+    }
+  }
+  setCandidateApplyPreviews(currentCandidateApplyPreviews);
+  renderReplanCandidates();
+  return previews;
+}
+
+async function refreshCandidateApplyPreviewsForCandidate(taskId, candidateId) {
+  const data = await requestJson(
+    `${API_BASE}/api/candidate-apply-previews?task_id=${encodeURIComponent(taskId)}&candidate_id=${encodeURIComponent(candidateId)}`,
+  );
+  return upsertCandidateApplyPreviews(data.previews || []);
+}
+
+async function refreshSelectedDetail() {
+  if (selectedWorkflowId) {
+    await loadWorkflowDetail(selectedWorkflowId);
+  } else if (selectedTaskId) {
+    await loadTaskDetail(selectedTaskId);
+  }
+}
+
+function selectedContextId() {
+  return selectedTaskId || selectedWorkflowId || "";
+}
+
+function contextIdForCandidate(candidate) {
+  return selectedContextId() || candidateField(candidate, "task_id");
+}
+
+function contextIdForPreview(preview) {
+  return selectedContextId() || candidateField(preview, "source_task_id");
+}
+
 function candidateMatchesFilters(candidate) {
   const statusValue = replanCandidateStatusFilter ? replanCandidateStatusFilter.value : "all";
   const typeValue = replanCandidateTypeFilter ? replanCandidateTypeFilter.value : "all";
@@ -384,17 +460,73 @@ function renderCandidateDetails(candidate) {
   renderJson(fileResult, candidate);
 }
 
+function previewsForCandidate(candidate) {
+  const candidateId = candidateField(candidate, "candidate_id");
+  return currentCandidateApplyPreviews
+    .filter((preview) => candidateField(preview, "candidate_id") === candidateId)
+    .sort((a, b) => candidateField(b, "updated_at").localeCompare(candidateField(a, "updated_at")));
+}
+
+function latestPreviewForCandidate(candidate) {
+  return previewsForCandidate(candidate)[0] || null;
+}
+
+function renderApplyPreview(preview) {
+  const lines = [
+    "Phase 7 preview only, no execution.",
+    "apply_preview.json",
+    `preview_id: ${preview.preview_id || ""}`,
+    `candidate_id: ${preview.candidate_id || ""}`,
+    `status: ${preview.status || ""}`,
+    `action_type: ${preview.action_type || ""}`,
+    `risk: ${preview.risk || ""}`,
+    `execution_allowed: ${preview.execution_allowed === true ? "true" : "false"}`,
+    `source_task_id: ${preview.source_task_id || ""}`,
+    `source_review_id: ${preview.source_review_id || ""}`,
+    `source_decision_id: ${preview.source_decision_id || ""}`,
+    `trace_id: ${preview.trace_id || ""}`,
+    `plan_id: ${preview.plan_id || ""}`,
+    `step_id: ${preview.step_id || ""}`,
+    `summary: ${preview.summary || ""}`,
+    "",
+    "planned_changes:",
+    ...(Array.isArray(preview.planned_changes) ? preview.planned_changes.map((item) => `- ${item}`) : []),
+    "",
+    "affected_files:",
+    ...(Array.isArray(preview.affected_files) && preview.affected_files.length ? preview.affected_files.map((item) => `- ${item}`) : ["-"]),
+    "",
+    "expected_outputs:",
+    ...(Array.isArray(preview.expected_outputs) ? preview.expected_outputs.map((item) => `- ${item}`) : []),
+    "",
+    "apply_preview.json:",
+    JSON.stringify(preview, null, 2),
+  ];
+  fileResult.textContent = lines.join("\n");
+}
+
 function candidateActionButtons(candidate) {
   const actions = document.createElement("div");
   actions.className = "replan-candidate-actions";
   const status = normalized(candidate.status);
+  const preview = latestPreviewForCandidate(candidate);
   actions.appendChild(makeButton("Details", () => renderCandidateDetails(candidate), false, "secondary"));
+  if (preview) {
+    actions.appendChild(makeStatusLabel(`Preview ${preview.status || "created"}`));
+    actions.appendChild(makeButton("View Apply Preview", () => renderApplyPreview(preview), false, "secondary"));
+    if (normalized(preview.status) === "preview_created") {
+      actions.appendChild(makeButton("Approve Preview", () => submitCandidateApplyPreviewStatus(preview, "approved"), false, "secondary"));
+      actions.appendChild(makeButton("Cancel Preview", () => submitCandidateApplyPreviewStatus(preview, "canceled"), false, "secondary"));
+    }
+  }
   if (status === "proposed") {
     actions.appendChild(makeButton("Mark Selected", () => submitReplanCandidateStatus(candidate, "selected"), false, "secondary"));
     actions.appendChild(makeButton("Dismiss", () => submitReplanCandidateStatus(candidate, "dismissed"), false, "secondary"));
     return actions;
   }
   if (status === "selected") {
+    if (!preview) {
+      actions.appendChild(makeButton("Generate Apply Preview", () => submitCandidateApplyPreviewCreate(candidate), false, "secondary"));
+    }
     actions.appendChild(makeButton("Dismiss", () => submitReplanCandidateStatus(candidate, "dismissed"), false, "secondary"));
     return actions;
   }
@@ -423,7 +555,7 @@ function renderReplanCandidates() {
   const summary = currentReplanCandidateSummary || {};
   const header = document.createElement("div");
   header.className = "failure-review-field";
-  header.textContent = `candidates: ${summary.total ?? currentReplanCandidates.length} | proposed: ${summary.proposed_count || 0} | selected: ${summary.selected_count || 0} | dismissed: ${summary.dismissed_count || 0}`;
+  header.textContent = `Phase 7 preview only, no execution. candidates: ${summary.total ?? currentReplanCandidates.length} | proposed: ${summary.proposed_count || 0} | selected: ${summary.selected_count || 0} | dismissed: ${summary.dismissed_count || 0} | apply_previews: ${currentCandidateApplyPreviews.length}`;
   replanCandidatePanel.appendChild(header);
 
   for (const candidate of candidates) {
@@ -455,6 +587,12 @@ function renderReplanCandidates() {
     appendReviewField(meta, "step_id", candidate.step_id);
     appendReviewField(meta, "created_at", candidate.created_at);
     appendReviewField(meta, "updated_at", candidate.updated_at);
+    const latestPreview = latestPreviewForCandidate(candidate);
+    if (latestPreview) {
+      appendReviewField(meta, "apply_preview_id", latestPreview.preview_id);
+      appendReviewField(meta, "apply_preview_status", latestPreview.status);
+      appendReviewField(meta, "execution_allowed", latestPreview.execution_allowed === true ? "true" : "false");
+    }
     if (candidate.metadata && candidate.metadata.missing_source) {
       appendReviewField(meta, "source", "missing_source", "failure-review-text");
     }
@@ -462,6 +600,78 @@ function renderReplanCandidates() {
     row.appendChild(meta);
     row.appendChild(candidateActionButtons(candidate));
     replanCandidatePanel.appendChild(row);
+  }
+}
+
+async function submitCandidateApplyPreviewCreate(candidate) {
+  const taskId = contextIdForCandidate(candidate);
+  if (!taskId || !candidate.candidate_id) {
+    renderError(fileResult, "Missing task_id or candidate_id for apply preview.");
+    return;
+  }
+  const reason = window.prompt("Reason for apply preview", "") || "";
+  try {
+    fileResult.textContent = "Creating apply preview...";
+    const data = await requestJson(`${API_BASE}/api/candidate-apply-previews/create`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        task_id: taskId,
+        candidate_id: candidate.candidate_id,
+        trace_id: candidate.trace_id || "",
+        source_review_id: candidate.source_review_id || "",
+        source_decision_id: candidate.source_decision_id || "",
+        plan_id: candidate.plan_id || "",
+        step_id: candidate.step_id || "",
+        reason,
+        operator: "local_user",
+      }),
+    });
+    const preview = upsertCandidateApplyPreview(data.preview || {});
+    await refreshCandidateApplyPreviewsForCandidate(taskId, candidate.candidate_id);
+    await refreshSelectedDetail();
+    await refreshAll();
+    const latestPreview = preview ? currentCandidateApplyPreviews.find((item) => item.preview_id === preview.preview_id) || preview : latestPreviewForCandidate(candidate);
+    renderApplyPreview(latestPreview || {});
+  } catch (error) {
+    const message = `Apply preview create failed: ${previewErrorMessage(error)}`;
+    renderError(fileResult, message);
+    alertPreviewError(message);
+  }
+}
+
+async function submitCandidateApplyPreviewStatus(preview, status) {
+  const taskId = contextIdForPreview(preview);
+  if (!taskId || !preview.preview_id) {
+    renderError(fileResult, "Missing task_id or preview_id for apply preview status update.");
+    return;
+  }
+  const reason = window.prompt(`Reason for ${status}`, "") || "";
+  try {
+    fileResult.textContent = `Updating apply preview status to ${status}...`;
+    const data = await requestJson(`${API_BASE}/api/candidate-apply-previews/status`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        task_id: taskId,
+        preview_id: preview.preview_id,
+        status,
+        reason,
+        operator: "local_user",
+      }),
+    });
+    const updatedPreview = upsertCandidateApplyPreview(data.preview || {});
+    if (updatedPreview && updatedPreview.candidate_id) {
+      await refreshCandidateApplyPreviewsForCandidate(taskId, updatedPreview.candidate_id);
+    }
+    await refreshSelectedDetail();
+    await refreshAll();
+    const latestPreview = updatedPreview ? currentCandidateApplyPreviews.find((item) => item.preview_id === updatedPreview.preview_id) || updatedPreview : data.preview;
+    renderApplyPreview(latestPreview || {});
+  } catch (error) {
+    const message = `Apply preview status update failed: ${previewErrorMessage(error)}`;
+    renderError(fileResult, message);
+    alertPreviewError(message);
   }
 }
 
@@ -981,6 +1191,7 @@ function renderTaskDetail(task) {
   workflowStages.textContent = "No workflow selected.";
   failedWorkflowPanel.textContent = "No failed workflow selected.";
   setFailureReviews(task.failure_reviews || [], task.status || "");
+  setCandidateApplyPreviews(task.candidate_apply_previews || []);
   setReplanCandidates(task.replan_candidates || [], task.replan_candidate_summary || {});
 
   const files = task.files || {};
@@ -1029,6 +1240,7 @@ function renderTaskDetail(task) {
     `replan_candidates_proposed: ${replanCandidates.proposed_count || 0}`,
     `replan_candidates_selected: ${replanCandidates.selected_count || 0}`,
     `replan_candidates_dismissed: ${replanCandidates.dismissed_count || 0}`,
+    `candidate_apply_previews: ${Array.isArray(task.candidate_apply_previews) ? task.candidate_apply_previews.length : 0}`,
     `latest_failure_review_status: ${failureReviews.latest_status || ""}`,
     `latest_failure_review_decision: ${failureReviews.latest_decision || ""}`,
     `latest_failure_review_error_type: ${failureReviews.latest_error_type || ""}`,
@@ -1092,6 +1304,7 @@ async function loadTaskDetail(taskId) {
 function renderWorkflowSummary(workflow) {
   selectedTaskId = "";
   setFailureReviews(workflow.failure_reviews || [], workflow.status || "");
+  setCandidateApplyPreviews(workflow.candidate_apply_previews || []);
   setReplanCandidates(workflow.replan_candidates || [], workflow.replan_candidate_summary || {});
   const health = workflow.health_summary || {};
   const latestHealth = workflow.latest_health_check || {};
@@ -1139,6 +1352,7 @@ function renderWorkflowSummary(workflow) {
     `replan_candidates_proposed: ${replanCandidates.proposed_count || 0}`,
     `replan_candidates_selected: ${replanCandidates.selected_count || 0}`,
     `replan_candidates_dismissed: ${replanCandidates.dismissed_count || 0}`,
+    `candidate_apply_previews: ${Array.isArray(workflow.candidate_apply_previews) ? workflow.candidate_apply_previews.length : 0}`,
     `latest_failure_review_status: ${failureReviews.latest_status || ""}`,
     `latest_failure_review_decision: ${failureReviews.latest_decision || ""}`,
     `latest_failure_review_error_type: ${failureReviews.latest_error_type || ""}`,
