@@ -3,324 +3,125 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Hermes Console V1.5.0</title>
+    <title>Hermes Console Phase 10A</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <main class="shell">
-      <header class="topbar">
-        <div>
-          <h1>Hermes Console</h1>
-          <p>Version: V1.5.0</p>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Hermes navigation">
+        <div class="brand">
+          <div class="brand-mark">H</div>
+          <div>
+            <div class="brand-name">Hermes</div>
+            <div class="brand-subtitle">Agent Console</div>
+          </div>
         </div>
-        <div class="top-actions">
-          <span id="healthBadge" class="status-label muted">Health: Unknown</span>
-          <span class="mode-pill">Mode: dry-run</span>
-          <button id="refreshAllBtn" type="button">Refresh</button>
-          <button id="focusGoldenMemoryBtn" type="button">Golden Memory</button>
-          <button id="focusCreateTaskBtn" type="button">Create Task</button>
-          <button id="createWorkflowBtn" type="button">Create Workflow</button>
-        </div>
-      </header>
 
-      <section id="createTaskPanel" class="panel">
-        <div class="panel-head">
-          <h2>Create Task</h2>
-          <div class="panel-actions">
-            <button id="checkHealthBtn" type="button">Check Health</button>
-            <button id="createTaskBtn" type="button">Create Task</button>
-          </div>
-        </div>
-        <label for="taskPrompt">Prompt</label>
-        <textarea
-          id="taskPrompt"
-          name="taskPrompt"
-          rows="4"
-          placeholder="请输入任务描述"
-        >生成一张高端高尔夫球包产品广告图，真实摄影风格</textarea>
-        <div class="form-row">
-          <label for="modeSelect">Mode</label>
-          <select id="modeSelect">
-            <option value="dry-run" selected>dry-run</option>
-            <option value="real-run">real-run</option>
-          </select>
-        </div>
-        <pre id="healthResult" class="result compact">No health check yet.</pre>
-        <pre id="createResult" class="result compact">No task created yet.</pre>
-      </section>
+        <nav class="nav-menu" aria-label="Main">
+          <button class="nav-item active" type="button" id="newTaskNav">
+            <span class="nav-icon" aria-hidden="true">+</span>
+            新任务
+          </button>
+          <button class="nav-item" type="button">
+            <span class="nav-icon" aria-hidden="true">▧</span>
+            图片
+          </button>
+          <button class="nav-item muted" type="button" disabled>
+            <span class="nav-icon" aria-hidden="true">▶</span>
+            视频（即将支持）
+          </button>
+          <button class="nav-item" type="button">
+            <span class="nav-icon" aria-hidden="true">◎</span>
+            创作历史
+          </button>
+        </nav>
 
-      <section id="createWorkflowPanel" class="panel">
-        <div class="panel-head">
-          <h2>Create Workflow Task</h2>
-          <div class="panel-actions">
-            <button id="previewWorkflowTaskBtn" type="button">Preview JSON</button>
-            <button id="createWorkflowTaskBtn" type="button">Create Task Package</button>
-          </div>
-        </div>
-        <div class="workflow-form">
-          <div>
-            <label for="workflowNameInput">Workflow Name</label>
-            <input id="workflowNameInput" type="text" value="workflow_demo_video_001" />
-          </div>
-          <div>
-            <label for="workflowTemplateSelect">Workflow Template</label>
-            <select id="workflowTemplateSelect">
-              <option value="video_pipeline_basic" selected>video_pipeline_basic</option>
-            </select>
-          </div>
-          <div class="wide-field">
-            <label for="workflowPromptInput">Prompt</label>
-            <textarea id="workflowPromptInput" rows="3">根据参考视频和分镜图生成一条 9:16 的 6 秒高尔夫广告视频</textarea>
-          </div>
-          <div>
-            <label for="workflowModeSelect">Mode</label>
-            <select id="workflowModeSelect">
-              <option value="dry-run" selected>dry-run</option>
-              <option value="real-run">real-run</option>
-            </select>
-          </div>
-          <div>
-            <label for="videoProviderSelect">Video Provider</label>
-            <select id="videoProviderSelect">
-              <option value="mock_video" selected>mock_video</option>
-              <option value="runninghub_video">runninghub_video (reserved)</option>
-              <option value="gemini_video">gemini_video (reserved)</option>
-              <option value="kling_video">kling_video (reserved)</option>
-              <option value="seedance_video">seedance_video (reserved)</option>
-              <option value="jimeng_video">jimeng_video (reserved)</option>
-              <option value="libtv_video">libtv_video (reserved)</option>
-            </select>
-          </div>
-          <div>
-            <label for="videoModelInput">Model</label>
-            <input id="videoModelInput" type="text" value="mock-video-v1" />
-          </div>
-          <div>
-            <label for="aspectRatioInput">Aspect Ratio</label>
-            <input id="aspectRatioInput" type="text" value="9:16" />
-          </div>
-          <div>
-            <label for="durationInput">Duration</label>
-            <input id="durationInput" type="number" min="1" value="6" />
-          </div>
-          <div>
-            <label for="fpsInput">FPS</label>
-            <input id="fpsInput" type="number" min="1" value="24" />
-          </div>
-          <div>
-            <label for="resolutionInput">Resolution</label>
-            <input id="resolutionInput" type="text" value="1080x1920" />
-          </div>
-        </div>
-        <h2 class="section-title">Provider Capabilities</h2>
-        <pre id="providerCapabilities" class="capabilities-block">Loading provider capabilities...</pre>
-        <pre id="workflowCreateResult" class="result compact">No workflow preview yet.</pre>
-      </section>
-
-      <details id="crossReviewPanel" class="panel collapsible-panel">
-        <summary>Cross-Review / Architecture Review</summary>
-        <div class="panel-note">
-          Disabled by default. Nothing runs unless Review Enabled is checked and a button is clicked.
-        </div>
-        <div class="workflow-form review-form">
-          <div>
-            <label for="reviewEnabledInput">Review Enabled</label>
-            <label class="checkbox-line">
-              <input id="reviewEnabledInput" type="checkbox" />
-              <span>Enable explicit review</span>
-            </label>
-          </div>
-          <div>
-            <label for="reviewerProviderSelect">Reviewer Provider</label>
-            <select id="reviewerProviderSelect">
-              <option value="mock_reviewer" selected>mock_reviewer</option>
-              <option value="claude_reviewer">claude_reviewer (reserved)</option>
-              <option value="gemini_reviewer">gemini_reviewer (reserved)</option>
-              <option value="deepseek_reviewer">deepseek_reviewer (reserved)</option>
-              <option value="kimi_reviewer">kimi_reviewer (reserved)</option>
-              <option value="qwen_reviewer">qwen_reviewer (reserved)</option>
-              <option value="doubao_reviewer">doubao_reviewer (reserved)</option>
-              <option value="chatgpt_reviewer">chatgpt_reviewer (reserved)</option>
-            </select>
-          </div>
-          <div>
-            <label for="reviewTypeSelect">Review Type</label>
-            <select id="reviewTypeSelect">
-              <option value="architecture_review" selected>architecture_review</option>
-              <option value="risk_review">risk_review</option>
-              <option value="implementation_plan_review">implementation_plan_review</option>
-              <option value="release_gate_review">release_gate_review</option>
-            </select>
-          </div>
-          <div>
-            <label for="riskLevelSelect">Risk Level</label>
-            <select id="riskLevelSelect">
-              <option value="low">low</option>
-              <option value="medium">medium</option>
-              <option value="high" selected>high</option>
-            </select>
-          </div>
-          <div class="wide-field">
-            <label for="reviewTargetNameInput">Target Name</label>
-            <input id="reviewTargetNameInput" type="text" value="Hermes Console V1.6 Provider Capabilities Proposal" />
-          </div>
-          <div class="wide-field">
-            <label for="reviewContentInput">Content</label>
-            <textarea id="reviewContentInput" rows="4">Mock Codex proposal content for cross-review skeleton validation.</textarea>
-          </div>
-        </div>
-        <div class="panel-actions left-actions">
-          <button id="previewReviewBtn" type="button">Preview Review</button>
-          <button id="createReviewPackageBtn" type="button">Create Review Package</button>
-        </div>
-        <pre id="reviewResult" class="result compact">Cross-Review is disabled by default.</pre>
-      </details>
-
-      <section class="inspector-grid">
-        <aside class="panel list-panel">
-          <div class="panel-head">
-            <h2>Tasks &amp; Workflows</h2>
-            <button id="refreshTasksBtn" type="button">Refresh</button>
-          </div>
-          <div class="filters">
-            <label for="categoryFilter">Category</label>
-            <select id="categoryFilter">
-              <option value="all" selected>All</option>
-              <option value="single">Single Tasks</option>
-              <option value="workflow">Workflows</option>
-            </select>
-            <label for="statusFilter">Status</label>
-            <select id="statusFilter">
-              <option value="all" selected>All</option>
-              <option value="created">Created</option>
-              <option value="running">Running</option>
-              <option value="done">Done</option>
-              <option value="failed">Failed</option>
-              <option value="waiting_review">Waiting Review</option>
-            </select>
-            <label for="searchInput">Search</label>
-            <input id="searchInput" type="search" placeholder="id or type" />
-          </div>
-          <div id="taskList" class="item-list"></div>
-          <pre id="runResult" class="result compact">No task run yet.</pre>
-        </aside>
-
-        <section class="panel workflow-panel">
-          <div class="panel-head">
-            <h2>Workflow Detail</h2>
-            <button id="refreshWorkflowsBtn" type="button">Refresh Workflows</button>
-          </div>
-          <div id="workflowSummary" class="summary-block">Select a workflow to inspect.</div>
-          <h2 class="section-title">Failure Reviews</h2>
-          <div class="failure-review-controls">
-            <div>
-              <label for="failureReviewSortSelect">Sort</label>
-              <select id="failureReviewSortSelect">
-                <option value="created_at" selected>created_at</option>
-                <option value="updated_at">updated_at</option>
-                <option value="task_id">task_id</option>
-                <option value="step_id">step_id</option>
-                <option value="decision">decision</option>
-                <option value="status">status</option>
-                <option value="error_type">error_type</option>
-              </select>
-            </div>
-            <div>
-              <label for="failureReviewStatusFilter">Status</label>
-              <select id="failureReviewStatusFilter">
-                <option value="all" selected>All</option>
-              </select>
-            </div>
-            <div>
-              <label for="failureReviewDecisionFilter">Decision</label>
-              <select id="failureReviewDecisionFilter">
-                <option value="all" selected>All</option>
-              </select>
-            </div>
-            <div>
-              <label for="failureReviewSearchInput">Search</label>
-              <input id="failureReviewSearchInput" type="search" placeholder="task, step, decision, status, type" />
-            </div>
-          </div>
-          <div id="failureReviewPanel" class="failure-review-list">No task or workflow selected.</div>
-          <h2 class="section-title">Similar Failure Memory</h2>
-          <div id="similarFailureMemoryPanel" class="failure-memory-list">No task or workflow selected.</div>
-          <h2 class="section-title">Replan Candidates</h2>
-          <div class="replan-candidate-controls">
-            <div>
-              <label for="replanCandidateSortSelect">Sort</label>
-              <select id="replanCandidateSortSelect">
-                <option value="created_at" selected>created_at</option>
-                <option value="updated_at">updated_at</option>
-                <option value="type">type</option>
-                <option value="status">status</option>
-                <option value="risk_level">risk_level</option>
-              </select>
-            </div>
-            <div>
-              <label for="replanCandidateStatusFilter">Status</label>
-              <select id="replanCandidateStatusFilter">
-                <option value="all" selected>All</option>
-              </select>
-            </div>
-            <div>
-              <label for="replanCandidateTypeFilter">Type</label>
-              <select id="replanCandidateTypeFilter">
-                <option value="all" selected>All</option>
-              </select>
-            </div>
-            <div>
-              <label for="replanCandidateRiskFilter">Risk</label>
-              <select id="replanCandidateRiskFilter">
-                <option value="all" selected>All</option>
-              </select>
-            </div>
-            <div class="wide-field">
-              <label for="replanCandidateSearchInput">Search</label>
-              <input id="replanCandidateSearchInput" type="search" placeholder="candidate, task, step, source, summary, reason" />
-            </div>
-          </div>
-          <div id="replanCandidatePanel" class="replan-candidate-list">No task or workflow selected.</div>
-          <h2 class="section-title">Failure Memory</h2>
-          <div id="failureMemoryPanel" class="failure-memory-list">No task or workflow selected.</div>
-          <section id="goldenMemorySection" class="golden-memory-section">
-            <div class="panel-head compact-head">
-              <div>
-                <h2 class="section-title">Golden Memory</h2>
-                <div class="panel-note">Human-approved best practice library / 人工确认的最佳实践记忆库. Phase 9B management only, no execution.</div>
-              </div>
-              <div class="golden-memory-controls">
-                <label for="goldenMemoryStatusFilter">Filter</label>
-                <select id="goldenMemoryStatusFilter">
-                  <option value="all" selected>All</option>
-                  <option value="draft">Draft</option>
-                  <option value="approved">Approved</option>
-                  <option value="deprecated">Deprecated</option>
-                  <option value="pinned">Pinned</option>
-                </select>
-              </div>
-            </div>
-            <div id="goldenMemoryPanel" class="golden-memory-list">Loading Golden Memory...</div>
-            <div id="goldenMemoryDetailPanel" class="golden-memory-detail">Select a Golden Memory entry.</div>
-          </section>
-          <h2 class="section-title">Failed Workflow Panel</h2>
-          <div id="failedWorkflowPanel" class="failure-block">No failed workflow selected.</div>
-          <h2 class="section-title">Workflow Stages</h2>
-          <div id="workflowStages" class="stage-list">No workflow selected.</div>
+        <section class="recent-section" aria-labelledby="recentTitle">
+          <div class="sidebar-label" id="recentTitle">最近任务</div>
+          <div id="recentTaskList" class="recent-list"></div>
         </section>
 
-        <aside class="panel detail-panel">
-          <div class="panel-head">
-            <h2>Detail / Actions</h2>
+        <button class="settings-entry" type="button">
+          <span class="nav-icon" aria-hidden="true">⚙</span>
+          设置
+        </button>
+      </aside>
+
+      <main class="workspace">
+        <header class="task-header">
+          <div class="task-title-block">
+            <div class="eyebrow">Conversational Workflow</div>
+            <h1 id="taskTitle">未来都市概念海报</h1>
+            <p id="taskPromptSummary">赛博朋克黄昏城市，飞行汽车穿过城市全景，商业海报质感。</p>
           </div>
-          <pre id="detailResult" class="result">Select a task or workflow to view details.</pre>
-          <div id="fileActions" class="panel-actions action-grid"></div>
-          <h2 class="section-title">File Viewer</h2>
-          <pre id="fileResult" class="result viewer">No file selected.</pre>
-          <div id="applyPreviewGoldenMemoryPanel" class="relevant-golden-memory-panel"></div>
-        </aside>
+          <div class="task-header-actions">
+            <span id="statusBadge" class="status-badge">等待确认</span>
+            <div class="dev-tools" aria-label="Mock failure triggers">
+              <button id="mockAnalysisFailedBtn" class="ghost-button" type="button">模拟分析失败</button>
+              <button id="mockPreviewFailedBtn" class="ghost-button" type="button">模拟预览失败</button>
+              <button id="resetMockBtn" class="ghost-button" type="button">重置</button>
+            </div>
+          </div>
+        </header>
+
+        <section class="workflow-surface" aria-label="Hermes workflow">
+          <div id="workflowTimeline" class="workflow-timeline"></div>
+        </section>
+      </main>
+    </div>
+
+    <form id="composerForm" class="composer-bar" aria-label="Composer">
+      <div id="composerModeHint" class="composer-hint" hidden></div>
+      <div id="referencePreviewList" class="reference-preview-list" aria-live="polite"></div>
+      <div id="dropZone" class="composer-input-row">
+        <button id="uploadReferenceBtn" class="icon-button" type="button" title="上传参考图" aria-label="上传参考图">+</button>
+        <input id="referenceFileInput" type="file" accept="image/*" multiple hidden />
+        <textarea id="composerPrompt" rows="2" placeholder="描述你要生成的图像，例如：未来都市概念海报，飞行汽车，黄昏，赛博朋克。"></textarea>
+        <button id="submitPromptBtn" class="send-button" type="submit">发送</button>
+      </div>
+      <div class="composer-options">
+        <label>
+          模型
+          <select id="modelSelector">
+            <option value="Hermes 2.0">Hermes 2.0</option>
+            <option value="Banana">Banana</option>
+            <option value="GPT Image">GPT Image</option>
+          </select>
+        </label>
+        <label>
+          比例
+          <select id="aspectRatioSelector">
+            <option value="16:9">16:9</option>
+            <option value="9:16">9:16</option>
+            <option value="4:5">4:5</option>
+            <option value="1:1">1:1</option>
+          </select>
+        </label>
+        <label>
+          风格
+          <select id="styleSelector">
+            <option value="自动">自动</option>
+            <option value="写实摄影">写实摄影</option>
+            <option value="商业广告">商业广告</option>
+            <option value="赛博朋克" selected>赛博朋克</option>
+          </select>
+        </label>
+      </div>
+    </form>
+
+    <div id="previewLightbox" class="lightbox" aria-hidden="true">
+      <div class="lightbox-backdrop" data-lightbox-close></div>
+      <section class="lightbox-panel" role="dialog" aria-modal="true" aria-label="Preview image">
+        <button class="lightbox-close" type="button" data-lightbox-close aria-label="关闭预览">×</button>
+        <button id="lightboxPrevBtn" class="lightbox-nav prev" type="button" aria-label="上一张">‹</button>
+        <img id="lightboxImage" alt="大图预览" />
+        <button id="lightboxNextBtn" class="lightbox-nav next" type="button" aria-label="下一张">›</button>
+        <div class="lightbox-footer">
+          <div id="lightboxTitle">Apply Preview</div>
+          <div id="lightboxCounter">1 / 4</div>
+        </div>
       </section>
-    </main>
+    </div>
 
     <script src="app.js"></script>
   </body>
