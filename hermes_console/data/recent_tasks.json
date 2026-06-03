@@ -1,0 +1,11 @@
+[
+  {
+    "id": "mock_task_001",
+    "title": "Phase 10B-2 Static JSON Task",
+    "prompt": "Create a futuristic city concept poster with flying cars, dusk lighting, and a cyberpunk commercial look.",
+    "mode": "image",
+    "status": "preview_created",
+    "createdAt": "2026-06-03T09:00:00.000Z",
+    "updatedAt": "2026-06-03T09:30:00.000Z"
+  }
+]

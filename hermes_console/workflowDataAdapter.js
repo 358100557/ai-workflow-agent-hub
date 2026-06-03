@@ -1,7 +1,11 @@
 (() => {
   "use strict";
 
-  const DATA_SOURCE_MODE = "mock";
+  const DATA_SOURCE_MODE = "static_json";
+  const DATA_BASE_URL = "./data";
+  const DEFAULT_TASK_ID = "mock_task_001";
+  const TASK_FILE_PATTERN = "{taskId}.json";
+  const RECENT_TASKS_FILE = "recent_tasks.json";
 
   const UI_TASK_STATUSES = Object.freeze([
     "draft",
@@ -42,7 +46,45 @@
 
   function fallbackToMock(reason) {
     warn(`fallback to mock: ${reason}`);
-    return normalizeToWorkflowViewModel(mockSource.loadTaskWorkflow("mock_task_001"));
+    return normalizeToWorkflowViewModel(mockSource.loadTaskWorkflow(DEFAULT_TASK_ID), {
+      dataSource: "mock",
+      isFallback: true,
+    });
+  }
+
+  function buildTaskUrl(taskId) {
+    const safeTaskId = encodeURIComponent(taskId || DEFAULT_TASK_ID);
+    return `${DATA_BASE_URL}/${TASK_FILE_PATTERN.replace("{taskId}", safeTaskId)}`;
+  }
+
+  function buildRecentTasksUrl() {
+    return `${DATA_BASE_URL}/${RECENT_TASKS_FILE}`;
+  }
+
+  async function fetchJsonReadOnly(url, options = {}) {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutMs = options.timeoutMs || 5000;
+    let timeoutId = null;
+
+    try {
+      if (controller) {
+        timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+      }
+
+      const response = await fetch(url, {
+        method: "GET",
+        cache: "no-store",
+        signal: controller ? controller.signal : undefined,
+      });
+
+      if (!response.ok) {
+        throw new Error(`GET ${url} failed: ${response.status}`);
+      }
+
+      return await response.json();
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
   }
 
   function coerceArray(value) {
@@ -234,6 +276,10 @@
       item.url,
       item.imageUrl,
       item.image_url,
+      item.image,
+      item.image_path,
+      item.preview_image,
+      item.thumbnail,
       item.thumbnailUrl,
       item.thumbnail_url,
       item.previewUrl,
@@ -589,7 +635,7 @@
     };
   }
 
-  function normalizeToWorkflowViewModel(raw) {
+  function normalizeToWorkflowViewModel(raw, meta = {}) {
     if (!raw) return fallbackToMock("empty task workflow input");
     const preview = normalizeApplyPreview(raw.preview || raw.apply_preview || raw.applyPreview || raw.candidate_apply_previews || raw.candidateApplyPreviews);
     const status = normalizeTaskStatus(raw.status, {
@@ -631,10 +677,12 @@
       approval: normalizeApproval(raw, status, preview),
       execution: normalizeExecution(raw, status),
       result,
+      dataSource: meta.dataSource || raw.dataSource || "unknown",
+      isFallback: Boolean(meta.isFallback || raw.isFallback),
     };
   }
 
-  function normalizeRecentTask(raw) {
+  function normalizeRecentTask(raw, meta = {}) {
     const status = normalizeTaskStatus(raw.status, raw);
     return {
       id: firstText(raw.id, raw.taskId, raw.task_id),
@@ -646,6 +694,8 @@
       thumbnailUrl: firstText(raw.thumbnailUrl, raw.thumbnail_url),
       createdAt: firstText(raw.createdAt, raw.created_at),
       updatedAt: firstText(raw.updatedAt, raw.updated_at, raw.createdAt, raw.created_at),
+      dataSource: meta.dataSource || raw.dataSource || "unknown",
+      isFallback: Boolean(meta.isFallback || raw.isFallback),
     };
   }
 
@@ -772,32 +822,70 @@
   };
 
   const staticJsonSource = {
-    loadRecentTasks() {
-      return null;
+    async loadRecentTasks() {
+      return await fetchJsonReadOnly(buildRecentTasksUrl(), { timeoutMs: 5000 });
     },
-    loadTaskWorkflow() {
-      return null;
+    async loadTaskWorkflow(taskId) {
+      return await fetchJsonReadOnly(buildTaskUrl(taskId || DEFAULT_TASK_ID), { timeoutMs: 5000 });
     },
   };
 
   function activeSource() {
     if (DATA_SOURCE_MODE === "api-readonly") return apiSource;
-    if (DATA_SOURCE_MODE === "static-json") return staticJsonSource;
+    if (DATA_SOURCE_MODE === "static_json") return staticJsonSource;
     return mockSource;
   }
 
-  function loadRecentTasks() {
-    const source = activeSource();
-    const rawTasks = source.loadRecentTasks && source.loadRecentTasks();
-    if (!rawTasks) return mockSource.loadRecentTasks().map(normalizeRecentTask).sort(sortByUpdatedAt);
-    return rawTasks.map(normalizeRecentTask).sort(sortByUpdatedAt);
+  function activeSourceName() {
+    if (DATA_SOURCE_MODE === "static_json") return "static_json";
+    if (DATA_SOURCE_MODE === "api-readonly") return "api-readonly";
+    return "mock";
   }
 
-  function loadTaskWorkflow(taskId) {
+  async function loadRecentTasks() {
     const source = activeSource();
-    const rawTask = source.loadTaskWorkflow && source.loadTaskWorkflow(taskId);
-    if (!rawTask) return fallbackToMock(`${DATA_SOURCE_MODE} task workflow unavailable`);
-    return normalizeToWorkflowViewModel(rawTask);
+    const sourceName = activeSourceName();
+
+    try {
+      const rawTasks = source.loadRecentTasks && await source.loadRecentTasks();
+      if (!Array.isArray(rawTasks)) {
+        throw new Error(`${sourceName} recent tasks unavailable`);
+      }
+      if (sourceName === "static_json") {
+        console.info("[HermesWorkflowDataAdapter] loaded recent tasks from static_json");
+      }
+      return rawTasks
+        .map((task) => normalizeRecentTask(task, { dataSource: sourceName, isFallback: false }))
+        .sort(sortByUpdatedAt);
+    } catch (error) {
+      warn(`${sourceName} recent tasks failed; fallback to mock`, error);
+      return mockSource.loadRecentTasks()
+        .map((task) => normalizeRecentTask(task, { dataSource: "mock", isFallback: sourceName !== "mock" }))
+        .sort(sortByUpdatedAt);
+    }
+  }
+
+  async function loadTaskWorkflow(taskId) {
+    const source = activeSource();
+    const sourceName = activeSourceName();
+    const requestedTaskId = taskId || DEFAULT_TASK_ID;
+
+    try {
+      const rawTask = source.loadTaskWorkflow && await source.loadTaskWorkflow(requestedTaskId);
+      if (!rawTask || !isObject(rawTask)) {
+        throw new Error(`${sourceName} task workflow unavailable`);
+      }
+      if (sourceName === "static_json") {
+        console.info("[HermesWorkflowDataAdapter] loaded task from static_json:", requestedTaskId);
+      }
+      return normalizeToWorkflowViewModel(rawTask, { dataSource: sourceName, isFallback: false });
+    } catch (error) {
+      warn(`${sourceName} task workflow failed; fallback to mock`, error);
+      return normalizeToWorkflowViewModel(mockSource.loadTaskWorkflow(DEFAULT_TASK_ID), {
+        dataSource: "mock",
+        isFallback: sourceName !== "mock",
+      });
+    }
   }
 
   window.HermesWorkflowDataAdapter = Object.freeze({

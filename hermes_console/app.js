@@ -54,7 +54,7 @@ if (!workflowDataAdapter) {
   throw new Error("HermesWorkflowDataAdapter is required before app.js");
 }
 
-let recentTasks = workflowDataAdapter.loadRecentTasks();
+let recentTasks = [];
 
 let parsingTimer = null;
 let progressTimer = null;
@@ -69,11 +69,11 @@ function resultItemFromPreview(item) {
   return workflowDataAdapter.createMockResultItem(item);
 }
 
-function createInitialViewModel() {
-  return workflowDataAdapter.loadTaskWorkflow("mock_task_001");
+async function createInitialViewModel() {
+  return await workflowDataAdapter.loadTaskWorkflow("mock_task_001");
 }
 
-let viewModel = createInitialViewModel();
+let viewModel = null;
 
 function clearTimers() {
   if (parsingTimer) {
@@ -113,6 +113,7 @@ function escapeText(value) {
 }
 
 function render() {
+  if (!viewModel) return;
   renderRecentTasks();
   renderHeader();
   renderComposer();
@@ -120,7 +121,6 @@ function render() {
 }
 
 function renderRecentTasks() {
-  recentTasks = workflowDataAdapter.loadRecentTasks();
   elements.recentTaskList.innerHTML = recentTasks.map((task, index) => `
     <article class="recent-card ${index === 0 ? "active" : ""}">
       <div class="recent-title">${escapeText(task.title)}</div>
@@ -722,15 +722,17 @@ function retryPreview() {
   }, 900);
 }
 
-function resetMock() {
+async function resetMock() {
   clearTimers();
   revokeLocalReferences();
   previewRevision = 1;
-  viewModel = createInitialViewModel();
+  viewModel = await createInitialViewModel();
+  recentTasks = await workflowDataAdapter.loadRecentTasks();
   render();
 }
 
 function revokeLocalReferences() {
+  if (!viewModel) return;
   for (const reference of viewModel.referenceImages) {
     if (reference.localUrl) URL.revokeObjectURL(reference.url);
   }
@@ -934,4 +936,12 @@ window.addEventListener("beforeunload", () => {
   revokeLocalReferences();
 });
 
-render();
+async function initializeConsole() {
+  viewModel = await createInitialViewModel();
+  recentTasks = await workflowDataAdapter.loadRecentTasks();
+  render();
+}
+
+initializeConsole().catch((error) => {
+  console.error("Hermes Console initialization failed", error);
+});

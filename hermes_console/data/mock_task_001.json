@@ -1,0 +1,40 @@
+{
+  "id": "mock_task_001",
+  "title": "Phase 10B-2 Static JSON Task",
+  "mode": "image",
+  "status": "preview_created",
+  "prompt": "Create a futuristic city concept poster with flying cars, dusk lighting, and a cyberpunk commercial look.",
+  "message": "Loaded from static JSON through workflowDataAdapter.",
+  "summary": "This task simulates a real workflow result but contains no secrets.",
+  "apply_preview": {
+    "status": "preview_created",
+    "requires_manual_confirm": true,
+    "items": [
+      {
+        "id": "preview_001",
+        "candidate_id": "candidate_static_001",
+        "type": "image",
+        "title": "Static JSON Preview",
+        "description": "Preview loaded from static JSON. Thumbnail intentionally uses adapter fallback.",
+        "actions": [
+          "parse intent",
+          "preserve locked elements",
+          "prepare preview candidate"
+        ],
+        "dry_run_compatible": true
+      }
+    ]
+  },
+  "result": {
+    "status": "preview_created",
+    "message": "Waiting for approval.",
+    "summary": "Static JSON result summary.",
+    "outputs": {
+      "images": [],
+      "video_path": ""
+    },
+    "logsAvailable": false,
+    "executionPlanAvailable": true,
+    "debugArtifactAvailable": false
+  }
+}
