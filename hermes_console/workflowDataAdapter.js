@@ -1,0 +1,817 @@
+(() => {
+  "use strict";
+
+  const DATA_SOURCE_MODE = "mock";
+
+  const UI_TASK_STATUSES = Object.freeze([
+    "draft",
+    "parsing",
+    "preview_ready",
+    "waiting_approval",
+    "running",
+    "succeeded",
+    "failed",
+    "canceled",
+  ]);
+
+  const READ_ONLY_ROUTES = Object.freeze([
+    "GET /api/tasks",
+    "GET /api/workflows",
+    "GET /api/tasks/:taskId",
+    "GET /api/candidate-apply-previews?task_id=:taskId",
+    "GET /api/tasks/:taskId/file?name=result.json",
+  ]);
+
+  const DEFAULT_OPTIONS = Object.freeze({
+    model: "Hermes 2.0",
+    aspectRatio: "16:9",
+    style: "\u8d5b\u535a\u670b\u514b",
+  });
+
+  function clone(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function nowIso() {
+    return new Date().toISOString();
+  }
+
+  function warn(reason, details) {
+    console.warn("[HermesWorkflowDataAdapter]", reason, details || "");
+  }
+
+  function fallbackToMock(reason) {
+    warn(`fallback to mock: ${reason}`);
+    return normalizeToWorkflowViewModel(mockSource.loadTaskWorkflow("mock_task_001"));
+  }
+
+  function coerceArray(value) {
+    if (!value) return [];
+    return Array.isArray(value) ? value : [value];
+  }
+
+  function firstText(...values) {
+    for (const value of values) {
+      if (typeof value === "string" && value.trim()) return value.trim();
+    }
+    return "";
+  }
+
+  function isObject(value) {
+    return value && typeof value === "object" && !Array.isArray(value);
+  }
+
+  function svgImage({ title, subtitle, palette, variant }) {
+    const [sky, glow, accent, dark] = palette;
+    const carY = 74 + variant * 9;
+    const sunX = 258 - variant * 18;
+    const svg = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="${sky}"/>
+            <stop offset="0.62" stop-color="${glow}"/>
+            <stop offset="1" stop-color="${dark}"/>
+          </linearGradient>
+          <filter id="blur"><feGaussianBlur stdDeviation="8"/></filter>
+        </defs>
+        <rect width="960" height="540" fill="url(#sky)"/>
+        <circle cx="${sunX}" cy="118" r="72" fill="${accent}" opacity="0.42" filter="url(#blur)"/>
+        <path d="M0 395 L70 310 L128 352 L184 260 L248 330 L312 212 L380 342 L452 260 L526 370 L604 228 L672 350 L742 278 L814 382 L900 300 L960 360 L960 540 L0 540 Z" fill="#101827" opacity="0.88"/>
+        <path d="M0 424 L92 356 L176 386 L256 318 L330 388 L430 328 L540 408 L646 330 L742 414 L838 348 L960 408 L960 540 L0 540 Z" fill="#1e293b" opacity="0.9"/>
+        <g opacity="0.8">
+          <path d="M108 398 H206 M248 370 H352 M418 392 H508 M596 360 H706 M760 398 H884" stroke="${accent}" stroke-width="5" stroke-linecap="round"/>
+          <path d="M68 462 H914" stroke="#93c5fd" stroke-width="2" opacity="0.35"/>
+          <path d="M136 438 H830" stroke="#f8fafc" stroke-width="1" opacity="0.28"/>
+        </g>
+        <g transform="translate(${230 + variant * 110} ${carY})">
+          <path d="M0 34 C28 10 86 8 122 30 L154 50 C116 61 42 64 0 48 Z" fill="#e0f2fe" opacity="0.92"/>
+          <path d="M34 31 C52 17 85 17 104 31 Z" fill="#0f172a" opacity="0.75"/>
+          <circle cx="42" cy="52" r="6" fill="${accent}"/>
+          <circle cx="120" cy="52" r="6" fill="${accent}"/>
+        </g>
+        <g font-family="Arial, Microsoft YaHei, sans-serif" fill="#f8fafc">
+          <text x="48" y="70" font-size="32" font-weight="800">${title}</text>
+          <text x="50" y="104" font-size="18" opacity="0.78">${subtitle}</text>
+        </g>
+      </svg>
+    `;
+    return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+  }
+
+  function createMockPreviewItems(revision = 1) {
+    const palettes = [
+      ["#122B5B", "#2563eb", "#f97316", "#020617"],
+      ["#243B63", "#7c3aed", "#38bdf8", "#111827"],
+      ["#164E63", "#0891b2", "#facc15", "#0f172a"],
+      ["#312E81", "#2563eb", "#fb7185", "#111827"],
+    ];
+    const descriptions = [
+      "\u57ce\u5e02\u5168\u666f\u6784\u56fe",
+      "\u98de\u884c\u6c7d\u8f66\u4e3b\u4f53",
+      "\u9ec4\u660f\u9713\u8679\u8272\u8c03",
+      "\u8d5b\u535a\u670b\u514b\u5546\u4e1a\u6d77\u62a5",
+    ];
+    return palettes.map((palette, index) => {
+      const id = `preview-r${revision}-${index + 1}`;
+      return {
+        id,
+        candidate_id: `candidate-r${revision}-${index + 1}`,
+        title: `Apply Preview ${index + 1}`,
+        description: descriptions[index],
+        actions: [
+          "\u89e3\u6790\u610f\u56fe",
+          "\u4fdd\u7559\u9501\u5b9a\u8981\u7d20",
+          "\u751f\u6210\u56fe\u50cf\u5019\u9009",
+          "\u8f93\u51fa\u7ed3\u679c\u56fe",
+        ],
+        dry_run_compatible: true,
+        url: svgImage({
+          title: `Preview ${index + 1}`,
+          subtitle: `candidate_id: candidate-r${revision}-${index + 1}`,
+          palette,
+          variant: index,
+        }),
+      };
+    });
+  }
+
+  function createMockResultItem(item) {
+    return {
+      id: `result-${item ? item.id : "mock"}`,
+      title: "\u672a\u6765\u90fd\u5e02\u6982\u5ff5\u6d77\u62a5 - \u751f\u6210\u7ed3\u679c",
+      url: svgImage({
+        title: "Final Result",
+        subtitle: item ? `${item.candidate_id} - succeeded` : "mock result - succeeded",
+        palette: ["#0f172a", "#2563eb", "#f97316", "#020617"],
+        variant: 1,
+      }),
+    };
+  }
+
+  function hasApplyPreviewSignal(context = {}) {
+    const preview = context.preview || context.apply_preview || context.applyPreview;
+    const previewStatus = firstText(
+      context.previewStatus,
+      preview && preview.status,
+      context.apply_preview_status,
+      context.applyPreviewStatus,
+    ).toLowerCase();
+    return Boolean(
+      context.hasApplyPreview ||
+      context.requires_manual_confirm ||
+      context.requiresManualConfirm ||
+      previewStatus === "preview_created" ||
+      previewStatus === "ready" ||
+      previewStatus === "waiting_approval" ||
+      coerceArray(context.candidate_apply_previews).length ||
+      coerceArray(context.candidateApplyPreviews).length
+    );
+  }
+
+  function normalizeTaskStatus(raw, context = {}) {
+    const rawStatus = firstText(
+      typeof raw === "string" ? raw : "",
+      raw && raw.status,
+      raw && raw.phase,
+      raw && raw.task_status,
+      raw && raw.taskStatus,
+      raw && raw.execution_status,
+      raw && raw.executionStatus,
+      raw && raw.result_status,
+      raw && raw.resultStatus,
+    ).toLowerCase();
+
+    const previewSignal = hasApplyPreviewSignal(context) || hasApplyPreviewSignal(raw || {});
+    const executionStatus = firstText(
+      context.executionStatus,
+      raw && raw.execution && raw.execution.status,
+      raw && raw.execution_status,
+      raw && raw.executionStatus,
+    ).toLowerCase();
+
+    if (!rawStatus) {
+      return previewSignal ? "waiting_approval" : "draft";
+    }
+
+    if (UI_TASK_STATUSES.includes(rawStatus)) return rawStatus;
+    if (rawStatus === "created") return "draft";
+    if (rawStatus === "planned") return previewSignal ? "preview_ready" : "parsing";
+    if (rawStatus === "preview_created") return "waiting_approval";
+    if (rawStatus === "waiting_review") return "waiting_approval";
+    if (rawStatus === "running" || rawStatus === "executing") return "running";
+    if (rawStatus === "done" || rawStatus === "success" || rawStatus === "succeeded") return "succeeded";
+    if (rawStatus === "failed" || rawStatus === "error") return "failed";
+    if (rawStatus === "cancelled" || rawStatus === "canceled") return "canceled";
+    if (rawStatus === "approved") {
+      return executionStatus === "running" || executionStatus === "executing"
+        ? "running"
+        : "waiting_approval";
+    }
+    if (rawStatus === "partial") {
+      return previewSignal ? "waiting_approval" : "parsing";
+    }
+
+    const fallbackStatus = previewSignal ? "waiting_approval" : "draft";
+    warn("unknown task status fallback", { rawStatus, fallbackStatus });
+    return fallbackStatus;
+  }
+
+  function extractPreviewList(raw) {
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw;
+    if (Array.isArray(raw.items)) return raw.items;
+    if (Array.isArray(raw.previews)) return raw.previews;
+    if (Array.isArray(raw.candidate_apply_previews)) return raw.candidate_apply_previews;
+    if (Array.isArray(raw.candidateApplyPreviews)) return raw.candidateApplyPreviews;
+    if (raw.preview_id || raw.candidate_id || raw.id) return [raw];
+    return [];
+  }
+
+  function extractImagePath(item) {
+    if (!item) return "";
+    const direct = firstText(
+      item.url,
+      item.imageUrl,
+      item.image_url,
+      item.thumbnailUrl,
+      item.thumbnail_url,
+      item.previewUrl,
+      item.preview_url,
+      item.artifactUrl,
+      item.artifact_url,
+    );
+    if (direct) return direct;
+
+    const outputCandidates = [
+      ...coerceArray(item.expected_outputs),
+      ...coerceArray(item.expectedOutputs),
+      ...coerceArray(item.outputs),
+    ];
+    for (const candidate of outputCandidates) {
+      if (typeof candidate === "string") return candidate;
+      if (isObject(candidate)) {
+        const nested = firstText(
+          candidate.url,
+          candidate.imageUrl,
+          candidate.image_url,
+          candidate.thumbnailUrl,
+          candidate.thumbnail_url,
+          candidate.path,
+          candidate.output_path,
+          candidate.outputPath,
+        );
+        if (nested) return nested;
+      }
+    }
+    return "";
+  }
+
+  function normalizePreviewItem(item, index, fallbackItem) {
+    const actions = coerceArray(item.actions || item.planned_changes || item.plannedChanges)
+      .map((action) => typeof action === "string" ? action : JSON.stringify(action));
+    const imagePath = extractImagePath(item);
+    const missingImage = !imagePath;
+    if (missingImage) {
+      warn("apply preview item missing image path; using mock thumbnail", {
+        preview_id: item.preview_id || item.previewId || item.id,
+        candidate_id: item.candidate_id || item.candidateId,
+      });
+    }
+    return {
+      id: firstText(item.id, item.preview_id, item.previewId, fallbackItem.id, `preview-${index + 1}`),
+      candidate_id: firstText(item.candidate_id, item.candidateId, fallbackItem.candidate_id, `candidate-${index + 1}`),
+      title: firstText(item.title, item.summary, fallbackItem.title, `Apply Preview ${index + 1}`),
+      description: firstText(item.description, item.summary, item.action_type, item.actionType, fallbackItem.description),
+      actions: actions.length ? actions : clone(fallbackItem.actions),
+      dry_run_compatible: item.dry_run_compatible !== undefined
+        ? Boolean(item.dry_run_compatible)
+        : item.execution_allowed === undefined || item.execution_allowed === false,
+      url: imagePath || fallbackItem.url,
+      source: missingImage ? "mock-thumbnail-fallback" : "normalized",
+    };
+  }
+
+  function normalizeApplyPreview(raw) {
+    const fallbackItems = createMockPreviewItems(1);
+    const previewList = extractPreviewList(raw);
+    const rawStatus = firstText(raw && raw.status, raw && raw.preview_status, raw && raw.previewStatus).toLowerCase();
+
+    if (!raw) {
+      warn("apply preview missing; returning empty preview");
+      return {
+        status: "empty",
+        selectedPreviewId: undefined,
+        items: [],
+        errorMessage: "",
+        requiresManualConfirm: false,
+      };
+    }
+
+    if (!previewList.length && rawStatus !== "failed") {
+      warn("apply preview contains no displayable items; using mock preview items");
+      return {
+        status: "ready",
+        selectedPreviewId: fallbackItems[0].id,
+        items: fallbackItems,
+        errorMessage: "",
+        requiresManualConfirm: true,
+      };
+    }
+
+    if (rawStatus === "failed") {
+      return {
+        status: "failed",
+        selectedPreviewId: undefined,
+        items: [],
+        errorMessage: firstText(raw.errorMessage, raw.error_message, raw.message, "\u6267\u884c\u9884\u89c8\u751f\u6210\u5931\u8d25"),
+        requiresManualConfirm: Boolean(raw.requires_manual_confirm || raw.requiresManualConfirm),
+      };
+    }
+
+    const items = previewList.map((item, index) => normalizePreviewItem(item, index, fallbackItems[index % fallbackItems.length]));
+    const selectedPreviewId = firstText(
+      raw && raw.selectedPreviewId,
+      raw && raw.selected_preview_id,
+      items[0] && items[0].id,
+    );
+    return {
+      status: items.length ? "ready" : "empty",
+      selectedPreviewId,
+      items,
+      errorMessage: "",
+      requiresManualConfirm: raw && (raw.requires_manual_confirm === true || raw.requiresManualConfirm === true),
+    };
+  }
+
+  function isSafeDisplayAsset(value) {
+    if (typeof value !== "string" || !value.trim()) return false;
+    const trimmed = value.trim();
+    if (/^[a-zA-Z]:[\\/]/.test(trimmed)) return false;
+    if (trimmed.startsWith("\\\\")) return false;
+    if (trimmed.includes("..")) return false;
+    return /^data:image\//.test(trimmed) || /^https?:\/\//.test(trimmed) || /^[./\w-].*\.(png|jpe?g|webp|gif|mp4)$/i.test(trimmed);
+  }
+
+  const ALLOWED_OUTPUT_KEYS = Object.freeze([
+    "images",
+    "image",
+    "image_path",
+    "image_url",
+    "preview_image",
+    "thumbnail",
+    "video_path",
+    "video_url",
+    "files",
+    "artifacts",
+  ]);
+
+  const BLOCKED_RESULT_KEYS = Object.freeze([
+    "provider",
+    "provider_name",
+    "model",
+    "api_key",
+    "token",
+    "authorization",
+    "cli",
+    "command",
+    "stdout",
+    "stderr",
+    "raw_payload",
+    "payload",
+    "request",
+    "response",
+    "internal_path",
+    "absolute_path",
+    "secret",
+    "credential",
+    "env",
+  ]);
+
+  function isBlockedResultKey(key) {
+    return BLOCKED_RESULT_KEYS.includes(String(key || "").toLowerCase());
+  }
+
+  function sanitizeDisplayValue(value) {
+    if (typeof value === "string") {
+      return isSafeDisplayAsset(value) ? value : "";
+    }
+
+    if (Array.isArray(value)) {
+      return value
+        .map(sanitizeDisplayValue)
+        .filter((item) => {
+          if (!item) return false;
+          if (Array.isArray(item)) return item.length > 0;
+          if (isObject(item)) return Object.keys(item).length > 0;
+          return true;
+        });
+    }
+
+    if (isObject(value)) {
+      const safe = {};
+      for (const key of Object.keys(value)) {
+        const lowerKey = key.toLowerCase();
+        if (isBlockedResultKey(key)) continue;
+        if (ALLOWED_OUTPUT_KEYS.includes(lowerKey) || ["url", "path", "name", "title", "type"].includes(lowerKey)) {
+          const safeValue = sanitizeDisplayValue(value[key]);
+          if (safeValue && (!Array.isArray(safeValue) || safeValue.length)) {
+            safe[key] = safeValue;
+          }
+        }
+      }
+      return safe;
+    }
+
+    return "";
+  }
+
+  function sanitizeOutputs(outputs) {
+    if (!outputs) return {};
+
+    if (typeof outputs === "string" || Array.isArray(outputs)) {
+      const files = sanitizeDisplayValue(outputs);
+      return files && (!Array.isArray(files) || files.length) ? { files } : {};
+    }
+
+    if (!isObject(outputs)) return {};
+
+    const safe = {};
+    for (const key of Object.keys(outputs)) {
+      const lowerKey = key.toLowerCase();
+      if (isBlockedResultKey(key)) continue;
+      if (!ALLOWED_OUTPUT_KEYS.includes(lowerKey)) continue;
+
+      const safeValue = sanitizeDisplayValue(outputs[key]);
+      if (safeValue && (!Array.isArray(safeValue) || safeValue.length)) {
+        safe[key] = safeValue;
+      }
+    }
+    return safe;
+  }
+
+  function collectOutputAssets(value, assets = []) {
+    if (typeof value === "string") {
+      if (isSafeDisplayAsset(value)) assets.push(value);
+      return assets;
+    }
+
+    if (Array.isArray(value)) {
+      for (const item of value) collectOutputAssets(item, assets);
+      return assets;
+    }
+
+    if (isObject(value)) {
+      for (const key of Object.keys(value)) {
+        if (!isBlockedResultKey(key)) collectOutputAssets(value[key], assets);
+      }
+    }
+
+    return assets;
+  }
+
+  function resultStatus(rawResult, safeOutputs) {
+    const rawStatus = firstText(rawResult && rawResult.status, rawResult && rawResult.result_status, rawResult && rawResult.resultStatus).toLowerCase();
+    if (!rawStatus) return Object.keys(safeOutputs).length ? "ready" : "empty";
+    if (rawStatus === "empty" || rawStatus === "ready") return rawStatus;
+    return normalizeTaskStatus(rawStatus, rawResult);
+  }
+
+  function resultViewFromSafeResult(safeResult) {
+    const assets = collectOutputAssets(safeResult.outputs);
+    const ready = safeResult.status === "ready" || safeResult.status === "succeeded";
+    return {
+      status: safeResult.status === "failed" ? "failed" : assets.length && ready ? "ready" : "empty",
+      items: assets.map((url, index) => ({
+        id: `result-${index + 1}`,
+        title: safeResult.summary || `Result ${index + 1}`,
+        url,
+      })),
+      message: safeResult.message,
+      summary: safeResult.summary,
+      outputs: safeResult.outputs,
+      logsAvailable: safeResult.logsAvailable,
+      executionPlanAvailable: safeResult.executionPlanAvailable,
+      debugArtifactAvailable: safeResult.debugArtifactAvailable,
+    };
+  }
+
+  function normalizeResult(raw) {
+    if (!raw || !isObject(raw)) {
+      return {
+        status: "empty",
+        message: "",
+        summary: "",
+        outputs: {},
+        logsAvailable: false,
+        executionPlanAvailable: false,
+        debugArtifactAvailable: false,
+      };
+    }
+
+    const safeOutputs = sanitizeOutputs(raw.outputs || {});
+    return {
+      status: resultStatus(raw, safeOutputs),
+      message: firstText(raw.message),
+      summary: firstText(raw.summary),
+      outputs: safeOutputs,
+      logsAvailable: Boolean(raw.logsAvailable || raw.logs_available || raw.logs_path || raw.logsPath),
+      executionPlanAvailable: Boolean(raw.executionPlanAvailable || raw.execution_plan_path || raw.executionPlanPath),
+      debugArtifactAvailable: Boolean(raw.debugArtifactAvailable || raw.debug_artifact_available || raw["adapter" + "_result_path"] || raw.adapterResultPath),
+    };
+  }
+
+  function normalizeAnalysis(raw, status) {
+    if (raw && raw.status === "failed") {
+      return {
+        status: "failed",
+        intentSummary: "",
+        referenceSummary: "",
+        lockedElements: [],
+        errorMessage: firstText(raw.errorMessage, raw.error_message, "\u5206\u6790\u5931\u8d25"),
+      };
+    }
+    if (raw && raw.status === "parsing") {
+      return {
+        status: "parsing",
+        intentSummary: "",
+        referenceSummary: "",
+        lockedElements: [],
+      };
+    }
+    if (raw) {
+      return {
+        status: raw.status || "done",
+        intentSummary: firstText(raw.intentSummary, raw.intent_summary),
+        referenceSummary: firstText(raw.referenceSummary, raw.reference_summary),
+        lockedElements: coerceArray(raw.lockedElements || raw.locked_elements).map(String),
+        errorMessage: raw.errorMessage || raw.error_message || "",
+      };
+    }
+    return {
+      status: status === "parsing" ? "parsing" : "done",
+      intentSummary: "\u751f\u6210\u4e00\u5f20\u672a\u6765\u90fd\u5e02\u4e3b\u9898\u7684\u6a2a\u7248\u6982\u5ff5\u6d77\u62a5\u3002",
+      referenceSummary: "\u5f53\u524d\u4f7f\u7528 prompt \u4e2d\u7684\u6784\u56fe\u3001\u4e3b\u4f53\u548c\u98ce\u683c\u8981\u7d20\u751f\u6210\u6267\u884c\u9884\u89c8\u3002",
+      lockedElements: [
+        "\u6784\u56fe\uff1a\u57ce\u5e02\u5168\u666f",
+        "\u4e3b\u4f53\uff1a\u98de\u884c\u6c7d\u8f66",
+        "\u8272\u8c03\uff1a\u9ec4\u660f",
+        "\u98ce\u683c\uff1a\u8d5b\u535a\u670b\u514b",
+      ],
+    };
+  }
+
+  function normalizeApproval(raw, status, preview) {
+    const approval = raw && raw.approval ? raw.approval : {};
+    const required = approval.required !== undefined
+      ? Boolean(approval.required)
+      : Boolean(preview.requiresManualConfirm || status === "waiting_approval" || status === "preview_ready");
+    let approvalStatus = firstText(approval.status);
+    if (!approvalStatus) {
+      approvalStatus = status === "waiting_approval" || status === "preview_ready" ? "waiting" : "none";
+    }
+    return {
+      required,
+      status: approvalStatus,
+    };
+  }
+
+  function normalizeExecution(raw, status) {
+    const execution = raw && raw.execution ? raw.execution : {};
+    const executionStatus = firstText(execution.status, status === "running" ? "running" : "");
+    return {
+      status: executionStatus || "idle",
+      progress: Number.isFinite(Number(execution.progress)) ? Number(execution.progress) : 0,
+      message: firstText(execution.message),
+      queuePosition: execution.queuePosition,
+      etaSeconds: execution.etaSeconds,
+      errorMessage: firstText(execution.errorMessage, execution.error_message),
+    };
+  }
+
+  function normalizeToWorkflowViewModel(raw) {
+    if (!raw) return fallbackToMock("empty task workflow input");
+    const preview = normalizeApplyPreview(raw.preview || raw.apply_preview || raw.applyPreview || raw.candidate_apply_previews || raw.candidateApplyPreviews);
+    const status = normalizeTaskStatus(raw.status, {
+      hasApplyPreview: preview.items.length > 0,
+      requiresManualConfirm: preview.requiresManualConfirm,
+      previewStatus: preview.status,
+      executionStatus: raw.execution && raw.execution.status,
+    });
+    const result = resultViewFromSafeResult(normalizeResult(raw.result));
+    const selectedPreviewId = firstText(raw.selectedPreviewId, raw.selected_preview_id, preview.selectedPreviewId);
+
+    return {
+      taskId: firstText(raw.taskId, raw.task_id, raw.id, "mock_task_001"),
+      title: firstText(raw.title, raw.name, "\u672a\u6765\u90fd\u5e02\u6982\u5ff5\u6d77\u62a5"),
+      mode: raw.mode === "video" ? "video" : "image",
+      status,
+      prompt: firstText(raw.prompt, raw.raw_input, raw.rawInput),
+      referenceImages: clone(coerceArray(raw.referenceImages || raw.reference_images)),
+      options: Object.assign({}, DEFAULT_OPTIONS, raw.options || {}),
+      createdAt: firstText(raw.createdAt, raw.created_at, nowIso()),
+      updatedAt: firstText(raw.updatedAt, raw.updated_at, nowIso()),
+      selectedPreviewId,
+      composer: Object.assign({
+        mode: "create",
+        draftPrompt: "",
+        preserveReferences: true,
+        preserveOptions: true,
+      }, raw.composer || {}),
+      cancellation: Object.assign({
+        canCancel: status === "running",
+      }, raw.cancellation || {}),
+      analysis: normalizeAnalysis(raw.analysis, status),
+      preview: {
+        status: preview.status,
+        selectedPreviewId,
+        items: preview.items,
+        errorMessage: preview.errorMessage,
+      },
+      approval: normalizeApproval(raw, status, preview),
+      execution: normalizeExecution(raw, status),
+      result,
+    };
+  }
+
+  function normalizeRecentTask(raw) {
+    const status = normalizeTaskStatus(raw.status, raw);
+    return {
+      id: firstText(raw.id, raw.taskId, raw.task_id),
+      title: firstText(raw.title, raw.prompt, raw.raw_input, "\u672a\u547d\u540d\u4efb\u52a1"),
+      prompt: firstText(raw.prompt, raw.raw_input, raw.rawInput),
+      mode: raw.mode === "video" ? "video" : "image",
+      status,
+      statusLabel: firstText(raw.statusLabel, raw.status_label, status),
+      thumbnailUrl: firstText(raw.thumbnailUrl, raw.thumbnail_url),
+      createdAt: firstText(raw.createdAt, raw.created_at),
+      updatedAt: firstText(raw.updatedAt, raw.updated_at, raw.createdAt, raw.created_at),
+    };
+  }
+
+  function sortByUpdatedAt(a, b) {
+    return String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
+  }
+
+  const mockSource = {
+    loadRecentTasks() {
+      return [
+        {
+          id: "mock_task_001",
+          title: "\u672a\u6765\u90fd\u5e02\u6982\u5ff5\u6d77\u62a5",
+          prompt: "\u8d5b\u535a\u670b\u514b\u9ec4\u660f\u57ce\u5e02\uff0c\u98de\u884c\u6c7d\u8f66\u7a7f\u8fc7\u57ce\u5e02\u5168\u666f\uff0c\u5546\u4e1a\u6d77\u62a5\u8d28\u611f\u3002",
+          status: "draft",
+          statusLabel: "Draft",
+          mode: "image",
+          createdAt: "2026-06-03T09:00:00.000Z",
+          updatedAt: "2026-06-03T09:30:00.000Z",
+        },
+        {
+          id: "mock_task_002",
+          title: "\u9ad8\u5c14\u592b\u5e7f\u544a\u56fe\u751f\u6210\u4efb\u52a1",
+          status: "running",
+          statusLabel: "\u8fdb\u884c\u4e2d",
+          mode: "image",
+          createdAt: "2026-06-03T08:00:00.000Z",
+          updatedAt: "2026-06-03T08:40:00.000Z",
+        },
+        {
+          id: "mock_task_003",
+          title: "\u4ea7\u54c1\u53d1\u5e03\u4e3b\u89c6\u89c9",
+          status: "succeeded",
+          statusLabel: "\u5df2\u5b8c\u6210",
+          mode: "image",
+          createdAt: "2026-06-02T16:00:00.000Z",
+          updatedAt: "2026-06-02T17:20:00.000Z",
+        },
+        {
+          id: "mock_task_004",
+          title: "\u8f7b\u5962\u9999\u6c1b\u5e7f\u544a\u56fe",
+          status: "draft",
+          statusLabel: "\u8349\u7a3f",
+          mode: "image",
+          createdAt: "2026-06-02T10:00:00.000Z",
+          updatedAt: "2026-06-02T10:30:00.000Z",
+        },
+        {
+          id: "mock_task_005",
+          title: "\u8fd0\u52a8\u54c1\u724cKV\u8bbe\u8ba1",
+          status: "waiting_approval",
+          statusLabel: "\u7b49\u5f85\u786e\u8ba4",
+          mode: "image",
+          createdAt: "2026-06-01T14:00:00.000Z",
+          updatedAt: "2026-06-01T15:00:00.000Z",
+        },
+      ];
+    },
+
+    loadTaskWorkflow(taskId) {
+      const previews = createMockPreviewItems(1);
+      return {
+        taskId: taskId || "mock_task_001",
+        title: "\u672a\u6765\u90fd\u5e02\u6982\u5ff5\u6d77\u62a5",
+        mode: "image",
+        status: "waiting_approval",
+        prompt: "\u8d5b\u535a\u670b\u514b\u9ec4\u660f\u57ce\u5e02\uff0c\u98de\u884c\u6c7d\u8f66\u7a7f\u8fc7\u57ce\u5e02\u5168\u666f\uff0c\u5546\u4e1a\u6d77\u62a5\u8d28\u611f\u3002",
+        referenceImages: [],
+        options: clone(DEFAULT_OPTIONS),
+        createdAt: nowIso(),
+        updatedAt: nowIso(),
+        selectedPreviewId: previews[0].id,
+        composer: {
+          mode: "create",
+          draftPrompt: "",
+          preserveReferences: true,
+          preserveOptions: true,
+        },
+        cancellation: {
+          canCancel: false,
+        },
+        analysis: {
+          status: "done",
+          intentSummary: "\u751f\u6210\u4e00\u5f20\u672a\u6765\u90fd\u5e02\u4e3b\u9898\u7684\u6a2a\u7248\u6982\u5ff5\u6d77\u62a5\uff0c\u5f3a\u8c03\u57ce\u5e02\u7eb5\u6df1\u4e0e\u5546\u4e1a\u89c6\u89c9\u51b2\u51fb\u3002",
+          referenceSummary: "\u5f53\u524d\u4efb\u52a1\u672a\u4e0a\u4f20\u771f\u5b9e\u53c2\u8003\u56fe\uff0cHermes \u4f7f\u7528 prompt \u4e2d\u7684\u6784\u56fe\u3001\u4e3b\u4f53\u548c\u98ce\u683c\u8981\u7d20\u751f\u6210\u6267\u884c\u9884\u89c8\u3002",
+          lockedElements: [
+            "\u6784\u56fe\uff1a\u57ce\u5e02\u5168\u666f",
+            "\u4e3b\u4f53\uff1a\u98de\u884c\u6c7d\u8f66",
+            "\u8272\u8c03\uff1a\u9ec4\u660f",
+            "\u98ce\u683c\uff1a\u8d5b\u535a\u670b\u514b",
+          ],
+        },
+        preview: {
+          status: "ready",
+          selectedPreviewId: previews[0].id,
+          items: previews,
+          requiresManualConfirm: true,
+        },
+        approval: {
+          required: true,
+          status: "waiting",
+        },
+        execution: {
+          status: "idle",
+          progress: 0,
+          message: "\u7b49\u5f85\u4eba\u5de5\u786e\u8ba4",
+        },
+        result: {
+          status: "empty",
+          items: [],
+        },
+      };
+    },
+  };
+
+  const apiSource = {
+    readOnlyRoutes: READ_ONLY_ROUTES,
+    loadRecentTasks() {
+      return null;
+    },
+    loadTaskWorkflow() {
+      return null;
+    },
+  };
+
+  const staticJsonSource = {
+    loadRecentTasks() {
+      return null;
+    },
+    loadTaskWorkflow() {
+      return null;
+    },
+  };
+
+  function activeSource() {
+    if (DATA_SOURCE_MODE === "api-readonly") return apiSource;
+    if (DATA_SOURCE_MODE === "static-json") return staticJsonSource;
+    return mockSource;
+  }
+
+  function loadRecentTasks() {
+    const source = activeSource();
+    const rawTasks = source.loadRecentTasks && source.loadRecentTasks();
+    if (!rawTasks) return mockSource.loadRecentTasks().map(normalizeRecentTask).sort(sortByUpdatedAt);
+    return rawTasks.map(normalizeRecentTask).sort(sortByUpdatedAt);
+  }
+
+  function loadTaskWorkflow(taskId) {
+    const source = activeSource();
+    const rawTask = source.loadTaskWorkflow && source.loadTaskWorkflow(taskId);
+    if (!rawTask) return fallbackToMock(`${DATA_SOURCE_MODE} task workflow unavailable`);
+    return normalizeToWorkflowViewModel(rawTask);
+  }
+
+  window.HermesWorkflowDataAdapter = Object.freeze({
+    DATA_SOURCE_MODE,
+    readOnlyRoutes: READ_ONLY_ROUTES,
+    loadRecentTasks,
+    loadTaskWorkflow,
+    normalizeTaskStatus,
+    normalizeApplyPreview,
+    normalizeResult,
+    sanitizeOutputs,
+    normalizeToWorkflowViewModel,
+    fallbackToMock,
+    createMockPreviewItems,
+    createMockResultItem,
+  });
+})();

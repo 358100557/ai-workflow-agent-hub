@@ -48,147 +48,29 @@ const elements = {
   lightboxNextBtn: document.getElementById("lightboxNextBtn"),
 };
 
-const recentTasks = [
-  ["未来都市概念海报", "Draft"],
-  ["高尔夫广告图生成任务", "进行中"],
-  ["产品发布主视觉", "已完成"],
-  ["轻奢香氛广告图", "草稿"],
-  ["运动品牌KV设计", "等待确认"],
-];
+const workflowDataAdapter = window.HermesWorkflowDataAdapter;
+
+if (!workflowDataAdapter) {
+  throw new Error("HermesWorkflowDataAdapter is required before app.js");
+}
+
+let recentTasks = workflowDataAdapter.loadRecentTasks();
 
 let parsingTimer = null;
 let progressTimer = null;
 let previewRevision = 1;
 let lightboxState = { open: false, items: [], index: 0, title: "" };
 
-function svgImage({ title, subtitle, palette, variant }) {
-  const [sky, glow, accent, dark] = palette;
-  const carY = 74 + variant * 9;
-  const sunX = 258 - variant * 18;
-  const svg = `
-    <svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
-      <defs>
-        <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="${sky}"/>
-          <stop offset="0.62" stop-color="${glow}"/>
-          <stop offset="1" stop-color="${dark}"/>
-        </linearGradient>
-        <filter id="blur"><feGaussianBlur stdDeviation="8"/></filter>
-      </defs>
-      <rect width="960" height="540" fill="url(#sky)"/>
-      <circle cx="${sunX}" cy="118" r="72" fill="${accent}" opacity="0.42" filter="url(#blur)"/>
-      <path d="M0 395 L70 310 L128 352 L184 260 L248 330 L312 212 L380 342 L452 260 L526 370 L604 228 L672 350 L742 278 L814 382 L900 300 L960 360 L960 540 L0 540 Z" fill="#101827" opacity="0.88"/>
-      <path d="M0 424 L92 356 L176 386 L256 318 L330 388 L430 328 L540 408 L646 330 L742 414 L838 348 L960 408 L960 540 L0 540 Z" fill="#1e293b" opacity="0.9"/>
-      <g opacity="0.8">
-        <path d="M108 398 H206 M248 370 H352 M418 392 H508 M596 360 H706 M760 398 H884" stroke="${accent}" stroke-width="5" stroke-linecap="round"/>
-        <path d="M68 462 H914" stroke="#93c5fd" stroke-width="2" opacity="0.35"/>
-        <path d="M136 438 H830" stroke="#f8fafc" stroke-width="1" opacity="0.28"/>
-      </g>
-      <g transform="translate(${230 + variant * 110} ${carY})">
-        <path d="M0 34 C28 10 86 8 122 30 L154 50 C116 61 42 64 0 48 Z" fill="#e0f2fe" opacity="0.92"/>
-        <path d="M34 31 C52 17 85 17 104 31 Z" fill="#0f172a" opacity="0.75"/>
-        <circle cx="42" cy="52" r="6" fill="${accent}"/>
-        <circle cx="120" cy="52" r="6" fill="${accent}"/>
-      </g>
-      <g font-family="Arial, Microsoft YaHei, sans-serif" fill="#f8fafc">
-        <text x="48" y="70" font-size="32" font-weight="800">${title}</text>
-        <text x="50" y="104" font-size="18" opacity="0.78">${subtitle}</text>
-      </g>
-    </svg>
-  `;
-  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
-}
-
 function previewItems(revision = 1) {
-  const palettes = [
-    ["#122B5B", "#2563eb", "#f97316", "#020617"],
-    ["#243B63", "#7c3aed", "#38bdf8", "#111827"],
-    ["#164E63", "#0891b2", "#facc15", "#0f172a"],
-    ["#312E81", "#2563eb", "#fb7185", "#111827"],
-  ];
-  return palettes.map((palette, index) => {
-    const id = `preview-r${revision}-${index + 1}`;
-    return {
-      id,
-      candidate_id: `candidate-r${revision}-${index + 1}`,
-      title: `Apply Preview ${index + 1}`,
-      description: ["城市全景构图", "飞行汽车主体", "黄昏霓虹色调", "赛博朋克商业海报"][index],
-      actions: ["解析意图", "保留锁定要素", "生成图像候选", "输出结果图"],
-      dry_run_compatible: true,
-      url: svgImage({
-        title: `Preview ${index + 1}`,
-        subtitle: `candidate_id: candidate-r${revision}-${index + 1}`,
-        palette,
-        variant: index,
-      }),
-    };
-  });
+  return workflowDataAdapter.createMockPreviewItems(revision);
 }
 
 function resultItemFromPreview(item) {
-  return {
-    id: `result-${item ? item.id : "mock"}`,
-    title: "未来都市概念海报 - 生成结果",
-    url: svgImage({
-      title: "Final Result",
-      subtitle: item ? `${item.candidate_id} · succeeded` : "mock result · succeeded",
-      palette: ["#0f172a", "#2563eb", "#f97316", "#020617"],
-      variant: 1,
-    }),
-  };
+  return workflowDataAdapter.createMockResultItem(item);
 }
 
 function createInitialViewModel() {
-  const previews = previewItems(previewRevision);
-  return {
-    taskId: "mock-task-10a-001",
-    title: "未来都市概念海报",
-    mode: "image",
-    status: "waiting_approval",
-    prompt: "赛博朋克黄昏城市，飞行汽车穿过城市全景，商业海报质感。",
-    referenceImages: [],
-    options: {
-      model: "Hermes 2.0",
-      aspectRatio: "16:9",
-      style: "赛博朋克",
-    },
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    selectedPreviewId: previews[0].id,
-    composer: {
-      mode: "create",
-      draftPrompt: "",
-      preserveReferences: true,
-      preserveOptions: true,
-    },
-    cancellation: {
-      canCancel: false,
-    },
-    analysis: {
-      status: "done",
-      intentSummary: "生成一张未来都市主题的横版概念海报，强调城市纵深与商业视觉冲击。",
-      referenceSummary: "当前任务未上传真实参考图，Hermes 使用 prompt 中的构图、主体和风格要素生成执行预览。",
-      lockedElements: ["构图：城市全景", "主体：飞行汽车", "色调：黄昏", "风格：赛博朋克"],
-    },
-    preview: {
-      status: "ready",
-      selectedPreviewId: previews[0].id,
-      items: previews,
-    },
-    approval: {
-      required: true,
-      status: "waiting",
-    },
-    execution: {
-      status: "idle",
-      progress: 0,
-      message: "等待人工确认",
-    },
-    result: {
-      status: "empty",
-      items: [],
-    },
-  };
+  return workflowDataAdapter.loadTaskWorkflow("mock_task_001");
 }
 
 let viewModel = createInitialViewModel();
@@ -238,10 +120,11 @@ function render() {
 }
 
 function renderRecentTasks() {
-  elements.recentTaskList.innerHTML = recentTasks.map(([title, status], index) => `
+  recentTasks = workflowDataAdapter.loadRecentTasks();
+  elements.recentTaskList.innerHTML = recentTasks.map((task, index) => `
     <article class="recent-card ${index === 0 ? "active" : ""}">
-      <div class="recent-title">${escapeText(title)}</div>
-      <div class="recent-meta">${escapeText(status)}</div>
+      <div class="recent-title">${escapeText(task.title)}</div>
+      <div class="recent-meta">${escapeText(task.statusLabel || task.status)}</div>
     </article>
   `).join("");
 }
