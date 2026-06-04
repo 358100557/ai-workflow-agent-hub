@@ -10,7 +10,7 @@ const TASK_STATUS = Object.freeze([
 ]);
 
 const STATUS_LABELS = {
-  draft: "Draft",
+  draft: "草稿",
   parsing: "解析中",
   preview_ready: "等待确认",
   waiting_approval: "等待确认",
@@ -37,7 +37,6 @@ const elements = {
   dropZone: document.getElementById("dropZone"),
   modelSelector: document.getElementById("modelSelector"),
   aspectRatioSelector: document.getElementById("aspectRatioSelector"),
-  styleSelector: document.getElementById("styleSelector"),
   mockAnalysisFailedBtn: document.getElementById("mockAnalysisFailedBtn"),
   mockPreviewFailedBtn: document.getElementById("mockPreviewFailedBtn"),
   refreshDataBtn: document.getElementById("refreshDataBtn"),
@@ -130,24 +129,61 @@ function render() {
 }
 
 function dataSourceLabel(model) {
-  if (!model) return "Loading";
+  if (!model) return "加载中";
   const source = model.dataSource || "unknown";
-  const sourceLabel = source === "api_readonly"
-    ? "API"
-    : source === "static_json"
-      ? "Static JSON"
-      : source === "mock"
-        ? "Mock"
-        : source;
-  const suffix = model.cacheHit ? " cached" : model.isFallback ? " fallback" : "";
+  const sourceLabel = dataSourceName(source);
+  const suffix = model.cacheHit ? " · 缓存" : model.isFallback ? " · 回退" : "";
   return `${sourceLabel}${suffix}`;
 }
 
 function dataSourceName(source) {
   if (source === "api_readonly") return "API";
-  if (source === "static_json") return "Static JSON";
-  if (source === "mock") return "Mock";
-  return source || "Unknown";
+  if (source === "static_json") return "静态 JSON";
+  if (source === "mock") return "模拟数据";
+  return source || "未知";
+}
+
+function displayStatusLabel(status, fallback = "") {
+  const normalized = String(status || fallback || "").toLowerCase();
+  if (STATUS_LABELS[normalized]) return STATUS_LABELS[normalized];
+  if (fallback === "Draft") return STATUS_LABELS.draft;
+  return fallback || status || "未知状态";
+}
+
+function cacheStateLabel(cacheHit) {
+  return cacheHit ? "命中（cacheHit）" : "最新";
+}
+
+function fallbackStateLabel(isFallback) {
+  return isFallback ? "已回退" : "未回退";
+}
+
+function outputLabel(label) {
+  const normalized = String(label || "").toLowerCase();
+  const labels = {
+    output: "输出",
+    outputs: "生成结果",
+    images: "图片",
+    image: "图片",
+    image_path: "图片路径",
+    image_url: "图片链接",
+    preview_image: "预览图",
+    thumbnail: "缩略图",
+    video_path: "视频路径",
+    video_url: "视频链接",
+    files: "文件",
+    artifacts: "产物",
+  };
+  return labels[normalized] || label || "输出";
+}
+
+function lightboxDisplayTitle(item, fallbackTitle) {
+  const title = String(item && item.title ? item.title : fallbackTitle || "").trim();
+  const previewMatch = title.match(/^Apply Preview\s*(\d*)$/i);
+  if (previewMatch) {
+    return previewMatch[1] ? `执行预览 ${previewMatch[1]}` : "执行预览";
+  }
+  return title || "预览";
 }
 
 function displayModel(value) {
@@ -194,11 +230,11 @@ function sourceMetaHtml(model) {
   const chainText = fallbackChain.length ? fallbackChain.join(" > ") : "-";
   return `
     <div class="source-meta-grid">
-      <span><strong>Data Source</strong>${escapeText(dataSourceName(model.dataSource))}</span>
-      <span><strong>Fallback</strong>${model.isFallback ? "Yes" : "No"}</span>
-      <span><strong>Cache</strong>${model.cacheHit ? "Cached" : "Fresh"}</span>
-      <span><strong>Loaded</strong>${escapeText(formatLoadedAt(model.loadedAt))}</span>
-      <span class="source-chain"><strong>Chain</strong>${escapeText(chainText)}</span>
+      <span><strong>数据源</strong>${escapeText(dataSourceName(model.dataSource))}</span>
+      <span><strong>回退</strong>${escapeText(fallbackStateLabel(model.isFallback))}</span>
+      <span><strong>缓存</strong>${escapeText(cacheStateLabel(model.cacheHit))}</span>
+      <span><strong>加载时间</strong>${escapeText(formatLoadedAt(model.loadedAt))}</span>
+      <span class="source-chain"><strong>回退链路（fallbackChain）</strong>${escapeText(chainText)}</span>
     </div>
   `;
 }
@@ -218,7 +254,7 @@ function setRefreshing(refreshing) {
   if (!elements.refreshDataBtn) return;
   elements.refreshDataBtn.disabled = refreshing;
   elements.refreshDataBtn.classList.toggle("refreshing", refreshing);
-  elements.refreshDataBtn.textContent = refreshing ? "Refreshing..." : "Refresh Data";
+  elements.refreshDataBtn.textContent = refreshing ? "正在刷新..." : "刷新数据";
 }
 
 async function loadTaskWorkflowForUi(taskId = DEFAULT_TASK_ID, options = {}) {
@@ -273,7 +309,7 @@ async function refreshReadOnlyData() {
 
 function renderRecentTasks() {
   if (!recentTasks.length) {
-    elements.recentTaskList.innerHTML = `<p class="empty-note compact">No recent tasks</p>`;
+    elements.recentTaskList.innerHTML = `<p class="empty-note compact">暂无最近任务</p>`;
     return;
   }
 
@@ -285,10 +321,10 @@ function renderRecentTasks() {
         <div class="recent-copy">
           <div class="recent-title">${escapeText(task.title)}</div>
           <div class="recent-meta-row">
-            <span class="mini-status ${statusClass(task.status)}">${escapeText(task.statusLabel || task.status)}</span>
+            <span class="mini-status ${statusClass(task.status)}">${escapeText(displayStatusLabel(task.status, task.statusLabel))}</span>
             <span>${escapeText(formatLoadedAt(task.updatedAt || task.loadedAt))}</span>
           </div>
-          <div class="recent-source">${escapeText(dataSourceName(task.dataSource))}${task.cacheHit ? " cached" : task.isFallback ? " fallback" : ""}</div>
+          <div class="recent-source">${escapeText(dataSourceName(task.dataSource))}${task.cacheHit ? " · 缓存" : task.isFallback ? " · 回退" : ""}</div>
         </div>
       </div>
     </article>
@@ -310,7 +346,6 @@ function renderComposer() {
     elements.modelSelector.value = "GPT Image 2.0";
   }
   elements.aspectRatioSelector.value = viewModel.options.aspectRatio;
-  elements.styleSelector.value = viewModel.options.style;
 
   if (viewModel.composer.mode === "revise") {
     elements.composerModeHint.hidden = false;
@@ -365,43 +400,45 @@ function safeSummaryHtml() {
   const details = [];
 
   if (viewModel.isFallback) {
-    details.push(`Showing ${dataSourceName(viewModel.dataSource)} fallback data.`);
+    details.push(`正在显示 ${dataSourceName(viewModel.dataSource)} 回退数据。`);
   }
   if (viewModel.status === "failed" || (viewModel.result && viewModel.result.status === "failed")) {
-    details.push(`Task status: ${viewModel.status}`);
+    details.push(`任务状态：${displayStatusLabel(viewModel.status)}`);
   }
   if (summary.errorName || summary.errorMessage) {
-    details.push(`${summary.errorName || "Error"}: ${summary.errorMessage || "Read failed"}`);
+    details.push(`${summary.errorName || "读取错误"}：${summary.errorMessage || "读取失败"}`);
   }
   if (fallbackChain.length) {
-    details.push(`Fallback chain: ${fallbackChain.join(" > ")}`);
+    details.push(`回退链路（fallbackChain）：${fallbackChain.join(" > ")}`);
   }
 
   if (!details.length) return "";
   return `
     <div class="safe-summary">
-      <strong>Safe summary</strong>
+      <strong>安全摘要</strong>
       ${details.map((item) => `<span>${escapeText(item)}</span>`).join("")}
     </div>
   `;
 }
 
 function renderDataStatusStep() {
-  const summary = `${dataSourceName(viewModel.dataSource)} / ${viewModel.cacheHit ? "Cached" : "Fresh"} / ${viewModel.isFallback ? "Fallback" : "Primary"}`;
   return stepHtml({
     number: "D",
-    title: "Read-only data",
-    kicker: "Source / cache / fallback",
+    title: "只读数据",
+    kicker: "数据源 / 缓存 / 回退链路",
     state: viewModel.isFallback ? "running" : "done",
     body: `
       <div class="readonly-strip">
-        <span class="readonly-pill">${escapeText(summary)}</span>
-        <span class="readonly-pill">Loaded ${escapeText(formatLoadedAt(viewModel.loadedAt))}</span>
+        <span class="readonly-pill">只读模式（Read-only）</span>
+        <span class="readonly-pill">数据源：${escapeText(dataSourceName(viewModel.dataSource))}</span>
+        <span class="readonly-pill">缓存：${escapeText(cacheStateLabel(viewModel.cacheHit))}</span>
+        <span class="readonly-pill">回退：${escapeText(fallbackStateLabel(viewModel.isFallback))}</span>
+        <span class="readonly-pill">加载时间：${escapeText(formatLoadedAt(viewModel.loadedAt))}</span>
       </div>
       <details class="details-panel">
-        <summary>Read-only details</summary>
+        <summary>只读详情</summary>
         ${sourceMetaHtml(viewModel)}
-        ${safeSummaryHtml() || `<p class="empty-note compact">No fallback details</p>`}
+        ${safeSummaryHtml() || `<p class="empty-note compact">暂无回退详情</p>`}
       </details>
     `,
   });
@@ -414,15 +451,14 @@ function renderTaskInputStep() {
   return stepHtml({
     number: "1",
     title: "你的任务",
-    kicker: viewModel.mode === "video" ? "Video placeholder" : "Image task",
+    kicker: viewModel.mode === "video" ? "视频占位" : "图像任务",
     state: "done",
     body: `
       <p class="task-prompt">${escapeText(viewModel.prompt || "尚未提交任务。")}</p>
-      <div class="tag-list" aria-label="Task options">
-        <span class="tag">${escapeText(displayModel(viewModel.options.model))}</span>
-        <span class="tag">${escapeText(viewModel.options.aspectRatio)}</span>
-        <span class="tag">${escapeText(viewModel.options.style)}</span>
-        <span class="tag">${escapeText(referenceText)}</span>
+      <div class="tag-list" aria-label="任务参数">
+        <span class="tag">模型：${escapeText(displayModel(viewModel.options.model))}</span>
+        <span class="tag">比例：${escapeText(viewModel.options.aspectRatio)}</span>
+        <span class="tag">参考图：${escapeText(referenceText)}</span>
       </div>
     `,
   });
@@ -433,7 +469,7 @@ function renderAnalysisStep() {
     return stepHtml({
       number: "2",
       title: "Hermes 分析失败",
-      kicker: "Analysis",
+      kicker: "分析",
       state: "failed",
       body: `
         <div class="failure-box">
@@ -451,7 +487,7 @@ function renderAnalysisStep() {
     return stepHtml({
       number: "2",
       title: "Hermes 分析",
-      kicker: "Parsing",
+      kicker: "解析中",
       state: "running",
       body: `
         <div class="skeleton-line"></div>
@@ -463,7 +499,7 @@ function renderAnalysisStep() {
   return stepHtml({
     number: "2",
     title: "Hermes 分析",
-    kicker: "Intent / References / Locks",
+    kicker: "意图 / 参考图 / 锁定元素",
     state: "done",
     body: `
       <div class="analysis-grid">
@@ -476,7 +512,8 @@ function renderAnalysisStep() {
           <span>${escapeText(viewModel.analysis.referenceSummary)}</span>
         </div>
       </div>
-      <div class="locked-list" aria-label="Locked elements">
+      <div class="section-subtitle">锁定元素</div>
+      <div class="locked-list" aria-label="锁定元素">
         ${viewModel.analysis.lockedElements.map((item) => `<span class="locked-tag">${escapeText(item)}</span>`).join("")}
       </div>
     `,
@@ -488,7 +525,7 @@ function renderApplyPreviewStep() {
     return stepHtml({
       number: "3",
       title: "执行预览（Apply Preview）",
-      kicker: "Structured apply_preview.json",
+      kicker: "结构化 apply_preview.json",
       state: "running",
       body: `
         <div class="preview-section">
@@ -508,7 +545,7 @@ function renderApplyPreviewStep() {
     return stepHtml({
       number: "3",
       title: "执行预览生成失败",
-      kicker: "Apply Preview",
+      kicker: "执行预览",
       state: "failed",
       body: `
         <div class="failure-box">
@@ -526,9 +563,9 @@ function renderApplyPreviewStep() {
     return stepHtml({
       number: "3",
       title: "执行预览（Apply Preview）",
-      kicker: "Structured apply_preview.json",
+      kicker: "结构化 apply_preview.json",
       state: "",
-      body: `<p class="empty-note">No apply preview yet</p>`,
+      body: `<p class="empty-note">暂无执行预览</p>`,
     });
   }
 
@@ -551,19 +588,19 @@ function renderApplyPreviewStep() {
         `).join("")}
       </div>
       <div class="tag-list">
-        <span class="tag">candidate_id: ${escapeText(selectedPreview()?.candidate_id || "-")}</span>
-        <span class="tag">actions: ${escapeText(String(selectedPreview()?.actions.length || 0))}</span>
-        <span class="tag">dry_run_compatible: true</span>
+        <span class="tag">候选 ID（candidate_id）：${escapeText(selectedPreview()?.candidate_id || "-")}</span>
+        <span class="tag">操作数：${escapeText(String(selectedPreview()?.actions.length || 0))}</span>
+        <span class="tag">dry-run 兼容：是</span>
       </div>
       ${canApprove ? `
         <div class="approval-row">
           <div>
-            <div class="step-title">修改任务 / 确认执行</div>
-            <div class="approval-note">当前为 read-only preview，占位按钮不会触发真实执行。</div>
+            <div class="approval-title">修改任务 / 确认执行</div>
+            <div class="approval-note">当前为只读预览（Read-only preview），占位按钮不会触发真实执行。</div>
           </div>
           <div class="approval-actions">
             <button class="secondary-button" type="button" data-action="modify-task">修改任务</button>
-            <button class="primary-button" type="button" disabled aria-disabled="true" title="Read-only preview phase">确认执行（只读预览）</button>
+            <button class="primary-button" type="button" disabled aria-disabled="true" title="只读预览阶段">确认执行（只读预览）</button>
           </div>
         </div>
       ` : ""}
@@ -573,7 +610,7 @@ function renderApplyPreviewStep() {
   return stepHtml({
     number: "3",
     title: "执行预览（Apply Preview）",
-    kicker: "Structured apply_preview.json",
+    kicker: "结构化 apply_preview.json",
     state: viewModel.preview.status === "ready" ? "done" : "",
     body: previewBody,
   });
@@ -586,7 +623,7 @@ function renderExecutionStep() {
     return stepHtml({
       number: "4",
       title: "执行中",
-      kicker: "Read-only status",
+      kicker: "只读状态",
       state: "running",
       body: `
         <div class="progress-shell">
@@ -598,7 +635,7 @@ function renderExecutionStep() {
             <strong>${viewModel.execution.progress}%</strong>
           </div>
           <div class="running-actions">
-            <span class="readonly-pill">只读展示，不提供取消或执行操作</span>
+            <span class="readonly-pill">只读模式（Read-only）：不提供取消或执行操作</span>
           </div>
         </div>
       `,
@@ -609,7 +646,7 @@ function renderExecutionStep() {
     return stepHtml({
       number: "4",
       title: "本次执行已停止，可修改任务后重新查看预览。",
-      kicker: "Canceled",
+      kicker: "已取消",
       state: "failed",
       body: `
         <div class="canceled-box">
@@ -625,7 +662,7 @@ function renderExecutionStep() {
     return stepHtml({
       number: "4",
       title: "执行完成",
-      kicker: "Succeeded",
+      kicker: "已完成",
       state: "done",
       body: `
         <div class="progress-shell">
@@ -644,7 +681,7 @@ function renderExecutionStep() {
   return stepHtml({
     number: "4",
     title: hasRecoverableFailure ? "等待恢复" : viewModel.status === "waiting_approval" ? "等待确认" : "执行中",
-    kicker: "Read-only gate",
+    kicker: "只读门控",
     state: "",
     body: hasRecoverableFailure
       ? `<p class="empty-note">请修改任务后重新查看安全预览。</p>`
@@ -680,14 +717,14 @@ function collectOutputEntries(value, label = "output", entries = []) {
 function renderSafeOutputs(outputs) {
   const entries = collectOutputEntries(outputs || {});
   if (!entries.length) {
-    return `<p class="empty-note compact">No outputs yet</p>`;
+    return `<p class="empty-note compact">暂无生成结果</p>`;
   }
 
   return `
     <div class="output-list">
       ${entries.map((entry) => {
         const value = escapeText(entry.value);
-        const label = escapeText(entry.label);
+        const label = escapeText(outputLabel(entry.label));
         const image = isImageOutput(entry.value)
           ? `<img src="${value}" alt="${label}" />`
           : "";
@@ -710,7 +747,7 @@ function renderResultStep() {
     return stepHtml({
       number: "5",
       title: "生成结果",
-      kicker: "Result",
+      kicker: "结果",
       state: "done",
       body: `
         <div class="result-grid">
@@ -729,7 +766,7 @@ function renderResultStep() {
   return stepHtml({
     number: "5",
     title: "生成结果",
-    kicker: "Result",
+    kicker: "结果",
     state: "",
     body: renderSafeOutputs(viewModel.result.outputs),
   });
@@ -751,7 +788,6 @@ function startParsing({ failureMode = "" } = {}) {
   viewModel.options = {
     model: elements.modelSelector.value,
     aspectRatio: elements.aspectRatioSelector.value,
-    style: elements.styleSelector.value,
   };
   viewModel.selectedPreviewId = undefined;
   viewModel.composer.mode = "create";
@@ -1050,7 +1086,7 @@ function updateLightbox() {
   const item = lightboxState.items[lightboxState.index];
   if (!item) return;
   elements.lightboxImage.src = item.url;
-  elements.lightboxTitle.textContent = item.title || lightboxState.title;
+  elements.lightboxTitle.textContent = lightboxDisplayTitle(item, lightboxState.title);
   elements.lightboxCounter.textContent = `${lightboxState.index + 1} / ${lightboxState.items.length}`;
 }
 
@@ -1072,7 +1108,7 @@ elements.workflowTimeline.addEventListener("click", (event) => {
     viewModel.selectedPreviewId = previewId;
     viewModel.preview.selectedPreviewId = previewId;
     render();
-    openLightbox(viewModel.preview.items, index, "Apply Preview");
+    openLightbox(viewModel.preview.items, index, "执行预览");
   }
   if (action === "open-result") {
     openLightbox(viewModel.result.items, Number(actionElement.dataset.index || 0), "生成结果");
@@ -1099,10 +1135,6 @@ elements.modelSelector.addEventListener("change", () => {
 
 elements.aspectRatioSelector.addEventListener("change", () => {
   viewModel.options.aspectRatio = elements.aspectRatioSelector.value;
-});
-
-elements.styleSelector.addEventListener("change", () => {
-  viewModel.options.style = elements.styleSelector.value;
 });
 
 elements.uploadReferenceBtn.addEventListener("click", () => {

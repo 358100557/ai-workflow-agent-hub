@@ -3,21 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Hermes Console 10C UI Baseline V1</title>
+    <title>Hermes 控制台 10C UI Baseline V1</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
     <div class="app-shell">
-      <aside class="sidebar" aria-label="Hermes navigation">
+      <aside class="sidebar" aria-label="Hermes 导航">
         <div class="brand">
           <div class="brand-mark">H</div>
           <div>
             <div class="brand-name">Hermes</div>
-            <div class="brand-subtitle">Agent Console</div>
+            <div class="brand-subtitle">Agent 控制台</div>
           </div>
         </div>
 
-        <nav class="nav-menu" aria-label="Main">
+        <nav class="nav-menu" aria-label="主导航">
           <button class="nav-item active" type="button" id="newTaskNav">
             <span class="nav-icon" aria-hidden="true">+</span>
             新任务
@@ -50,30 +50,30 @@
       <main class="workspace">
         <header class="task-header">
           <div class="task-title-block">
-            <div class="eyebrow">Conversational Workflow</div>
+            <div class="eyebrow">对话式工作流</div>
             <h1 id="taskTitle">未来都市概念海报</h1>
             <p id="taskPromptSummary">赛博朋克黄昏城市，飞行汽车穿过城市全景，商业海报质感。</p>
-            <div id="dataSourceMeta" class="source-meta" aria-label="Data source details"></div>
+            <div id="dataSourceMeta" class="source-meta" aria-label="数据源详情"></div>
           </div>
           <div class="task-header-actions">
             <span id="statusBadge" class="status-badge">等待确认</span>
             <span id="dataSourceBadge" class="data-source-badge">API</span>
-            <div class="dev-tools" aria-label="Mock failure triggers">
+            <div class="dev-tools" aria-label="模拟失败触发器">
               <button id="mockAnalysisFailedBtn" class="ghost-button" type="button">模拟分析失败</button>
               <button id="mockPreviewFailedBtn" class="ghost-button" type="button">模拟预览失败</button>
-              <button id="refreshDataBtn" class="ghost-button" type="button">Refresh Data</button>
+              <button id="refreshDataBtn" class="ghost-button" type="button">刷新数据</button>
               <button id="resetMockBtn" class="ghost-button" type="button">重置</button>
             </div>
           </div>
         </header>
 
-        <section class="workflow-surface" aria-label="Hermes workflow">
+        <section class="workflow-surface" aria-label="Hermes 工作流">
           <div id="workflowTimeline" class="workflow-timeline"></div>
         </section>
       </main>
     </div>
 
-    <form id="composerForm" class="composer-bar" aria-label="Composer">
+    <form id="composerForm" class="composer-bar" aria-label="任务输入">
       <div id="composerModeHint" class="composer-hint" hidden></div>
       <div id="referencePreviewList" class="reference-preview-list" aria-live="polite"></div>
       <div class="drop-hint">+ 上传参考图，也可拖拽图片到输入框</div>
@@ -104,27 +104,18 @@
             <option value="1:1">1:1</option>
           </select>
         </label>
-        <label>
-          风格
-          <select id="styleSelector">
-            <option value="自动">自动</option>
-            <option value="写实摄影">写实摄影</option>
-            <option value="商业广告">商业广告</option>
-            <option value="赛博朋克" selected>赛博朋克</option>
-          </select>
-        </label>
       </div>
     </form>
 
     <div id="previewLightbox" class="lightbox" aria-hidden="true">
       <div class="lightbox-backdrop" data-lightbox-close></div>
-      <section class="lightbox-panel" role="dialog" aria-modal="true" aria-label="Preview image">
+      <section class="lightbox-panel" role="dialog" aria-modal="true" aria-label="预览图片">
         <button class="lightbox-close" type="button" data-lightbox-close aria-label="关闭预览">×</button>
         <button id="lightboxPrevBtn" class="lightbox-nav prev" type="button" aria-label="上一张">‹</button>
         <img id="lightboxImage" alt="大图预览" />
         <button id="lightboxNextBtn" class="lightbox-nav next" type="button" aria-label="下一张">›</button>
         <div class="lightbox-footer">
-          <div id="lightboxTitle">Apply Preview</div>
+          <div id="lightboxTitle">执行预览</div>
           <div id="lightboxCounter">1 / 4</div>
         </div>
       </section>
