@@ -26,6 +26,7 @@ const elements = {
   taskPromptSummary: document.getElementById("taskPromptSummary"),
   statusBadge: document.getElementById("statusBadge"),
   dataSourceBadge: document.getElementById("dataSourceBadge"),
+  dataSourceMeta: document.getElementById("dataSourceMeta"),
   workflowTimeline: document.getElementById("workflowTimeline"),
   composerForm: document.getElementById("composerForm"),
   composerPrompt: document.getElementById("composerPrompt"),
@@ -66,6 +67,8 @@ let previewRevision = 1;
 let lightboxState = { open: false, items: [], index: 0, title: "" };
 let latestTaskRequestSeq = 0;
 let latestRecentRequestSeq = 0;
+let latestRefreshSeq = 0;
+let isRefreshing = false;
 
 function previewItems(revision = 1) {
   return workflowDataAdapter.createMockPreviewItems(revision);
@@ -140,11 +143,55 @@ function dataSourceLabel(model) {
   return `${sourceLabel}${suffix}`;
 }
 
+function dataSourceName(source) {
+  if (source === "api_readonly") return "API";
+  if (source === "static_json") return "Static JSON";
+  if (source === "mock") return "Mock";
+  return source || "Unknown";
+}
+
+function formatLoadedAt(value) {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+function sourceMetaHtml(model) {
+  if (!model) return "";
+  const fallbackChain = Array.isArray(model.fallbackChain) ? model.fallbackChain : [];
+  const chainText = fallbackChain.length ? fallbackChain.join(" > ") : "-";
+  return `
+    <div class="source-meta-grid">
+      <span><strong>Data Source</strong>${escapeText(dataSourceName(model.dataSource))}</span>
+      <span><strong>Fallback</strong>${model.isFallback ? "Yes" : "No"}</span>
+      <span><strong>Cache</strong>${model.cacheHit ? "Cached" : "Fresh"}</span>
+      <span><strong>Loaded</strong>${escapeText(formatLoadedAt(model.loadedAt))}</span>
+      <span class="source-chain"><strong>Chain</strong>${escapeText(chainText)}</span>
+    </div>
+  `;
+}
+
 function updateDataSourceBadge() {
   if (!elements.dataSourceBadge) return;
   elements.dataSourceBadge.textContent = dataSourceLabel(viewModel);
   elements.dataSourceBadge.classList.toggle("fallback", Boolean(viewModel && viewModel.isFallback));
   elements.dataSourceBadge.classList.toggle("cached", Boolean(viewModel && viewModel.cacheHit));
+  if (elements.dataSourceMeta) {
+    elements.dataSourceMeta.innerHTML = sourceMetaHtml(viewModel);
+  }
+}
+
+function setRefreshing(refreshing) {
+  isRefreshing = refreshing;
+  if (!elements.refreshDataBtn) return;
+  elements.refreshDataBtn.disabled = refreshing;
+  elements.refreshDataBtn.classList.toggle("refreshing", refreshing);
+  elements.refreshDataBtn.textContent = refreshing ? "Refreshing..." : "Refresh Data";
 }
 
 async function loadTaskWorkflowForUi(taskId = DEFAULT_TASK_ID, options = {}) {
@@ -182,18 +229,35 @@ async function loadRecentTasksForUi(options = {}) {
 }
 
 async function refreshReadOnlyData() {
+  const refreshSeq = ++latestRefreshSeq;
   const taskId = viewModel && viewModel.taskId ? viewModel.taskId : DEFAULT_TASK_ID;
-  await Promise.all([
-    loadTaskWorkflowForUi(taskId, { forceRefresh: true }),
-    loadRecentTasksForUi({ forceRefresh: true }),
-  ]);
+  setRefreshing(true);
+  try {
+    await Promise.all([
+      loadTaskWorkflowForUi(taskId, { forceRefresh: true }),
+      loadRecentTasksForUi({ forceRefresh: true }),
+    ]);
+  } finally {
+    if (refreshSeq === latestRefreshSeq) {
+      setRefreshing(false);
+    }
+  }
 }
 
 function renderRecentTasks() {
+  if (!recentTasks.length) {
+    elements.recentTaskList.innerHTML = `<p class="empty-note compact">No recent tasks</p>`;
+    return;
+  }
+
+  const activeTaskId = viewModel && viewModel.taskId ? viewModel.taskId : "";
   elements.recentTaskList.innerHTML = recentTasks.map((task, index) => `
-    <article class="recent-card ${index === 0 ? "active" : ""}">
+    <article class="recent-card ${task.id === activeTaskId || (!activeTaskId && index === 0) ? "active" : ""}" data-task-id="${escapeText(task.id)}" tabindex="0">
       <div class="recent-title">${escapeText(task.title)}</div>
-      <div class="recent-meta">${escapeText(task.statusLabel || task.status)}</div>
+      <div class="recent-meta-row">
+        <span class="mini-status ${statusClass(task.status)}">${escapeText(task.statusLabel || task.status)}</span>
+        <span>${escapeText(dataSourceName(task.dataSource))}${task.cacheHit ? " cached" : task.isFallback ? " fallback" : ""}</span>
+      </div>
     </article>
   `).join("");
 }
@@ -249,12 +313,54 @@ function stepHtml({ number, title, kicker, state, body }) {
 function renderTimeline() {
   const steps = [
     renderTaskInputStep(),
+    renderDataStatusStep(),
     renderAnalysisStep(),
     renderApplyPreviewStep(),
     renderExecutionStep(),
     renderResultStep(),
   ].filter(Boolean);
   elements.workflowTimeline.innerHTML = steps.join("");
+}
+
+function safeSummaryHtml() {
+  if (!viewModel) return "";
+  const summary = viewModel.errorSummary || {};
+  const fallbackChain = Array.isArray(viewModel.fallbackChain) ? viewModel.fallbackChain : [];
+  const details = [];
+
+  if (viewModel.isFallback) {
+    details.push(`Showing ${dataSourceName(viewModel.dataSource)} fallback data.`);
+  }
+  if (viewModel.status === "failed" || (viewModel.result && viewModel.result.status === "failed")) {
+    details.push(`Task status: ${viewModel.status}`);
+  }
+  if (summary.errorName || summary.errorMessage) {
+    details.push(`${summary.errorName || "Error"}: ${summary.errorMessage || "Read failed"}`);
+  }
+  if (fallbackChain.length) {
+    details.push(`Fallback chain: ${fallbackChain.join(" > ")}`);
+  }
+
+  if (!details.length) return "";
+  return `
+    <div class="safe-summary">
+      <strong>Safe summary</strong>
+      ${details.map((item) => `<span>${escapeText(item)}</span>`).join("")}
+    </div>
+  `;
+}
+
+function renderDataStatusStep() {
+  return stepHtml({
+    number: "D",
+    title: "Read-only data",
+    kicker: "Source / cache / fallback",
+    state: viewModel.isFallback ? "running" : "done",
+    body: `
+      ${sourceMetaHtml(viewModel)}
+      ${safeSummaryHtml()}
+    `,
+  });
 }
 
 function renderTaskInputStep() {
@@ -380,7 +486,7 @@ function renderApplyPreviewStep() {
       title: "执行预览（Apply Preview）",
       kicker: "Structured apply_preview.json",
       state: "",
-      body: `<p class="empty-note">提交任务后会在这里显示 4 张执行预览缩略图。</p>`,
+      body: `<p class="empty-note">No apply preview yet</p>`,
     });
   }
 
@@ -506,6 +612,59 @@ function renderExecutionStep() {
   });
 }
 
+function isImageOutput(value) {
+  return /^data:image\//.test(value) || /\.(png|jpe?g|webp|gif)$/i.test(value);
+}
+
+function collectOutputEntries(value, label = "output", entries = []) {
+  if (!value) return entries;
+
+  if (typeof value === "string") {
+    const text = value.trim();
+    if (text) entries.push({ label, value: text });
+    return entries;
+  }
+
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => collectOutputEntries(item, `${label} ${index + 1}`, entries));
+    return entries;
+  }
+
+  if (typeof value === "object") {
+    Object.keys(value).forEach((key) => collectOutputEntries(value[key], key, entries));
+  }
+
+  return entries;
+}
+
+function renderSafeOutputs(outputs) {
+  const entries = collectOutputEntries(outputs || {});
+  if (!entries.length) {
+    return `<p class="empty-note compact">No outputs yet</p>`;
+  }
+
+  return `
+    <div class="output-list">
+      ${entries.map((entry) => {
+        const value = escapeText(entry.value);
+        const label = escapeText(entry.label);
+        const image = isImageOutput(entry.value)
+          ? `<img src="${value}" alt="${label}" />`
+          : "";
+        return `
+          <div class="output-card">
+            ${image}
+            <div>
+              <strong>${label}</strong>
+              <span>${value}</span>
+            </div>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
 function renderResultStep() {
   if (viewModel.result.status === "ready") {
     return stepHtml({
@@ -522,6 +681,7 @@ function renderResultStep() {
             </button>
           `).join("")}
         </div>
+        ${renderSafeOutputs(viewModel.result.outputs)}
       `,
     });
   }
@@ -531,7 +691,7 @@ function renderResultStep() {
     title: "生成结果",
     kicker: "Result",
     state: "",
-    body: `<p class="empty-note">确认执行并完成后，结果将在这里显示。</p>`,
+    body: renderSafeOutputs(viewModel.result.outputs),
   });
 }
 
@@ -917,6 +1077,25 @@ elements.referenceFileInput.addEventListener("change", (event) => {
 elements.referencePreviewList.addEventListener("click", (event) => {
   const button = event.target.closest("[data-reference-id]");
   if (button) removeReference(button.dataset.referenceId);
+});
+
+elements.recentTaskList.addEventListener("click", (event) => {
+  const card = event.target.closest("[data-task-id]");
+  if (!card) return;
+  loadTaskWorkflowForUi(card.dataset.taskId).catch((error) => {
+    console.warn("[HermesConsole] read-only task load failed", {
+      errorName: error && error.name ? error.name : "UnknownError",
+      errorMessage: error && error.message ? error.message : "Task load failed",
+    });
+  });
+});
+
+elements.recentTaskList.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  const card = event.target.closest("[data-task-id]");
+  if (!card) return;
+  event.preventDefault();
+  card.click();
 });
 
 for (const eventName of ["dragenter", "dragover"]) {
