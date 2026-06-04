@@ -7,6 +7,11 @@
   const DEFAULT_TASK_ID = "mock_task_001";
   const TASK_FILE_PATTERN = "{taskId}.json";
   const RECENT_TASKS_FILE = "recent_tasks.json";
+  const DEFAULT_TIMEOUT_MS = 5000;
+  const RECENT_TASKS_CACHE_TTL_MS = 5000;
+  const DRAFT_CACHE_TTL_MS = 8000;
+  const FINAL_CACHE_TTL_MS = 30000;
+  const memoryCache = new Map();
 
   const UI_TASK_STATUSES = Object.freeze([
     "draft",
@@ -50,6 +55,9 @@
     return normalizeToWorkflowViewModel(mockSource.loadTaskWorkflow(DEFAULT_TASK_ID), {
       dataSource: "mock",
       isFallback: true,
+      fallbackChain: ["mock_success"],
+      loadedAt: nowIso(),
+      cacheHit: false,
     });
   }
 
@@ -70,21 +78,90 @@
     return `${API_BASE_URL}/tasks/recent`;
   }
 
-  function safeErrorSummary(error) {
-    return {
-      errorName: error && error.name ? error.name : "UnknownError",
-      errorMessage: error && error.message ? error.message : "Unknown error",
+  function safeErrorName(error) {
+    const name = error && error.name ? String(error.name) : "UnknownError";
+    return /^[a-zA-Z0-9_-]+$/.test(name) ? name : "UnknownError";
+  }
+
+  function safeErrorMessage(error) {
+    if (!error) return "GET request failed";
+    if (error.name === "AbortError") return "GET request timed out";
+    if (error.name === "TypeError") return "Network request failed";
+
+    const message = String(error.message || "");
+    if (message.startsWith("GET failed with status ")) return message;
+    if (message === "GET JSON parse failed") return message;
+    return "GET request failed";
+  }
+
+  function createSafeErrorSummary(error, meta = {}) {
+    const summary = {
+      errorName: safeErrorName(error),
+      errorMessage: safeErrorMessage(error),
     };
+
+    if (meta.source) summary.source = String(meta.source);
+    if (meta.fallbackTo) summary.fallbackTo = String(meta.fallbackTo);
+    return summary;
+  }
+
+  function withCacheHit(value, cacheHit) {
+    const copy = clone(value);
+    if (Array.isArray(copy)) {
+      return copy.map((item) => isObject(item) ? Object.assign({}, item, { cacheHit }) : item);
+    }
+    if (isObject(copy)) {
+      return Object.assign({}, copy, { cacheHit });
+    }
+    return copy;
+  }
+
+  function getCacheTtlForStatus(status) {
+    const normalizedStatus = String(status || "").toLowerCase();
+    if (normalizedStatus === "succeeded" || normalizedStatus === "done" || normalizedStatus === "failed" || normalizedStatus === "canceled") {
+      return FINAL_CACHE_TTL_MS;
+    }
+    if (normalizedStatus === "draft" || normalizedStatus === "waiting_approval" || normalizedStatus === "preview_ready") {
+      return DRAFT_CACHE_TTL_MS;
+    }
+    return 0;
+  }
+
+  function getCachedValue(cacheKey) {
+    const entry = memoryCache.get(cacheKey);
+    if (!entry) return null;
+    if (entry.expiresAt <= Date.now()) {
+      memoryCache.delete(cacheKey);
+      return null;
+    }
+    return withCacheHit(entry.value, true);
+  }
+
+  function setCachedValue(cacheKey, value, ttlMs) {
+    if (!ttlMs || ttlMs <= 0) return;
+    memoryCache.set(cacheKey, {
+      expiresAt: Date.now() + ttlMs,
+      value: withCacheHit(value, false),
+    });
   }
 
   async function fetchJsonReadOnly(url, options = {}) {
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const timeoutMs = options.timeoutMs || 5000;
+    const timeoutMs = options.timeoutMs || DEFAULT_TIMEOUT_MS;
     let timeoutId = null;
+    let didAbort = false;
 
     try {
       if (controller) {
-        timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+        timeoutId = setTimeout(() => {
+          if (didAbort) return;
+          didAbort = true;
+          try {
+            controller.abort();
+          } catch (_abortError) {
+            // Ignore duplicate or unsupported abort attempts.
+          }
+        }, timeoutMs);
       }
 
       const response = await fetch(url, {
@@ -100,8 +177,10 @@
       try {
         return await response.json();
       } catch (jsonError) {
-        throw new Error(`GET JSON parse failed for ${url}`);
+        throw new Error("GET JSON parse failed");
       }
+    } catch (error) {
+      throw error;
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
     }
@@ -699,6 +778,10 @@
       result,
       dataSource: meta.dataSource || raw.dataSource || "unknown",
       isFallback: Boolean(meta.isFallback || raw.isFallback),
+      fallbackChain: clone(coerceArray(meta.fallbackChain || raw.fallbackChain)),
+      loadedAt: firstText(meta.loadedAt, raw.loadedAt, nowIso()),
+      cacheHit: Boolean(meta.cacheHit || raw.cacheHit),
+      errorSummary: meta.errorSummary ? clone(meta.errorSummary) : undefined,
     };
   }
 
@@ -716,6 +799,10 @@
       updatedAt: firstText(raw.updatedAt, raw.updated_at, raw.createdAt, raw.created_at),
       dataSource: meta.dataSource || raw.dataSource || "unknown",
       isFallback: Boolean(meta.isFallback || raw.isFallback),
+      fallbackChain: clone(coerceArray(meta.fallbackChain || raw.fallbackChain)),
+      loadedAt: firstText(meta.loadedAt, raw.loadedAt, nowIso()),
+      cacheHit: Boolean(meta.cacheHit || raw.cacheHit),
+      errorSummary: meta.errorSummary ? clone(meta.errorSummary) : undefined,
     };
   }
 
@@ -862,9 +949,28 @@
     return "mock";
   }
 
-  async function loadRecentTasks() {
+  async function loadRecentTasks(options = {}) {
     const source = activeSource();
     const sourceName = activeSourceName();
+    const forceRefresh = Boolean(options.forceRefresh);
+    const cacheKey = "recentTasks";
+    const cachedTasks = forceRefresh ? null : getCachedValue(cacheKey);
+    if (cachedTasks) return cachedTasks;
+
+    const loadedAt = nowIso();
+    const fallbackChain = [];
+    let errorSummary = null;
+
+    function normalizeRecentTaskList(rawTasks, meta) {
+      return rawTasks
+        .map((task) => normalizeRecentTask(task, meta))
+        .sort(sortByUpdatedAt);
+    }
+
+    function finishRecentTasks(tasks) {
+      setCachedValue(cacheKey, tasks, RECENT_TASKS_CACHE_TTL_MS);
+      return tasks;
+    }
 
     if (sourceName === "api_readonly") {
       const apiUrl = buildApiRecentTasksUrl();
@@ -874,15 +980,24 @@
           throw new Error("api_readonly recent tasks unavailable");
         }
         console.info("[HermesWorkflowDataAdapter] loaded recent tasks from api_readonly");
-        return rawTasks
-          .map((task) => normalizeRecentTask(task, { dataSource: "api_readonly", isFallback: false }))
-          .sort(sortByUpdatedAt);
+        return finishRecentTasks(normalizeRecentTaskList(rawTasks, {
+          dataSource: "api_readonly",
+          isFallback: false,
+          fallbackChain: ["api_readonly_success"],
+          loadedAt,
+          cacheHit: false,
+        }));
       } catch (apiError) {
+        errorSummary = createSafeErrorSummary(apiError, {
+          source: "api_readonly",
+          fallbackTo: "static_json",
+        });
+        fallbackChain.push("api_readonly_failed");
         console.warn("[HermesWorkflowDataAdapter] api_readonly recent tasks fetch failed; fallback to static_json", {
           source: "api_readonly",
           url: apiUrl,
           fallbackTo: "static_json",
-          ...safeErrorSummary(apiError),
+          ...errorSummary,
         });
       }
 
@@ -893,21 +1008,36 @@
           throw new Error("static_json recent tasks unavailable");
         }
         console.info("[HermesWorkflowDataAdapter] loaded recent tasks from static_json fallback");
-        return rawTasks
-          .map((task) => normalizeRecentTask(task, { dataSource: "static_json", isFallback: true }))
-          .sort(sortByUpdatedAt);
+        return finishRecentTasks(normalizeRecentTaskList(rawTasks, {
+          dataSource: "static_json",
+          isFallback: true,
+          fallbackChain: fallbackChain.concat("static_json_success"),
+          loadedAt,
+          cacheHit: false,
+          errorSummary,
+        }));
       } catch (staticError) {
+        errorSummary = createSafeErrorSummary(staticError, {
+          source: "static_json",
+          fallbackTo: "mock",
+        });
+        fallbackChain.push("static_json_failed");
         console.warn("[HermesWorkflowDataAdapter] static_json recent tasks fallback failed; fallback to mock", {
           source: "static_json",
           url: staticUrl,
           fallbackTo: "mock",
-          ...safeErrorSummary(staticError),
+          ...errorSummary,
         });
       }
 
-      return mockSource.loadRecentTasks()
-        .map((task) => normalizeRecentTask(task, { dataSource: "mock", isFallback: true }))
-        .sort(sortByUpdatedAt);
+      return finishRecentTasks(normalizeRecentTaskList(mockSource.loadRecentTasks(), {
+        dataSource: "mock",
+        isFallback: true,
+        fallbackChain: fallbackChain.concat("mock_success"),
+        loadedAt,
+        cacheHit: false,
+        errorSummary,
+      }));
     }
 
     try {
@@ -918,21 +1048,47 @@
       if (sourceName === "static_json") {
         console.info("[HermesWorkflowDataAdapter] loaded recent tasks from static_json");
       }
-      return rawTasks
-        .map((task) => normalizeRecentTask(task, { dataSource: sourceName, isFallback: false }))
-        .sort(sortByUpdatedAt);
+      return finishRecentTasks(normalizeRecentTaskList(rawTasks, {
+        dataSource: sourceName,
+        isFallback: false,
+        fallbackChain: [`${sourceName}_success`],
+        loadedAt,
+        cacheHit: false,
+      }));
     } catch (error) {
-      warn(`${sourceName} recent tasks failed; fallback to mock`, error);
-      return mockSource.loadRecentTasks()
-        .map((task) => normalizeRecentTask(task, { dataSource: "mock", isFallback: sourceName !== "mock" }))
-        .sort(sortByUpdatedAt);
+      errorSummary = createSafeErrorSummary(error, {
+        source: sourceName,
+        fallbackTo: "mock",
+      });
+      warn(`${sourceName} recent tasks failed; fallback to mock`, errorSummary);
+      return finishRecentTasks(normalizeRecentTaskList(mockSource.loadRecentTasks(), {
+        dataSource: "mock",
+        isFallback: sourceName !== "mock",
+        fallbackChain: [`${sourceName}_failed`, "mock_success"],
+        loadedAt,
+        cacheHit: false,
+        errorSummary,
+      }));
     }
   }
 
-  async function loadTaskWorkflow(taskId) {
+  async function loadTaskWorkflow(taskId, options = {}) {
     const source = activeSource();
     const sourceName = activeSourceName();
     const requestedTaskId = taskId || DEFAULT_TASK_ID;
+    const forceRefresh = Boolean(options.forceRefresh);
+    const cacheKey = `task:${requestedTaskId}`;
+    const cachedWorkflow = forceRefresh ? null : getCachedValue(cacheKey);
+    if (cachedWorkflow) return cachedWorkflow;
+
+    const loadedAt = nowIso();
+    const fallbackChain = [];
+    let errorSummary = null;
+
+    function finishWorkflow(workflow) {
+      setCachedValue(cacheKey, workflow, getCacheTtlForStatus(workflow.status));
+      return workflow;
+    }
 
     if (sourceName === "api_readonly") {
       const apiUrl = buildApiTaskUrl(requestedTaskId);
@@ -942,14 +1098,25 @@
           throw new Error("api_readonly task workflow unavailable");
         }
         console.info("[HermesWorkflowDataAdapter] loaded task from api_readonly:", requestedTaskId);
-        return normalizeToWorkflowViewModel(rawTask, { dataSource: "api_readonly", isFallback: false });
+        return finishWorkflow(normalizeToWorkflowViewModel(rawTask, {
+          dataSource: "api_readonly",
+          isFallback: false,
+          fallbackChain: ["api_readonly_success"],
+          loadedAt,
+          cacheHit: false,
+        }));
       } catch (apiError) {
+        errorSummary = createSafeErrorSummary(apiError, {
+          source: "api_readonly",
+          fallbackTo: "static_json",
+        });
+        fallbackChain.push("api_readonly_failed");
         console.warn("[HermesWorkflowDataAdapter] api_readonly task fetch failed; fallback to static_json", {
           source: "api_readonly",
           taskId: requestedTaskId,
           url: apiUrl,
           fallbackTo: "static_json",
-          ...safeErrorSummary(apiError),
+          ...errorSummary,
         });
       }
 
@@ -960,21 +1127,37 @@
           throw new Error("static_json task workflow unavailable");
         }
         console.info("[HermesWorkflowDataAdapter] loaded task from static_json fallback:", requestedTaskId);
-        return normalizeToWorkflowViewModel(rawTask, { dataSource: "static_json", isFallback: true });
+        return finishWorkflow(normalizeToWorkflowViewModel(rawTask, {
+          dataSource: "static_json",
+          isFallback: true,
+          fallbackChain: fallbackChain.concat("static_json_success"),
+          loadedAt,
+          cacheHit: false,
+          errorSummary,
+        }));
       } catch (staticError) {
+        errorSummary = createSafeErrorSummary(staticError, {
+          source: "static_json",
+          fallbackTo: "mock",
+        });
+        fallbackChain.push("static_json_failed");
         console.warn("[HermesWorkflowDataAdapter] static_json task fallback failed; fallback to mock", {
           source: "static_json",
           taskId: requestedTaskId,
           url: staticUrl,
           fallbackTo: "mock",
-          ...safeErrorSummary(staticError),
+          ...errorSummary,
         });
       }
 
-      return normalizeToWorkflowViewModel(mockSource.loadTaskWorkflow(DEFAULT_TASK_ID), {
+      return finishWorkflow(normalizeToWorkflowViewModel(mockSource.loadTaskWorkflow(DEFAULT_TASK_ID), {
         dataSource: "mock",
         isFallback: true,
-      });
+        fallbackChain: fallbackChain.concat("mock_success"),
+        loadedAt,
+        cacheHit: false,
+        errorSummary,
+      }));
     }
 
     try {
@@ -985,13 +1168,27 @@
       if (sourceName === "static_json") {
         console.info("[HermesWorkflowDataAdapter] loaded task from static_json:", requestedTaskId);
       }
-      return normalizeToWorkflowViewModel(rawTask, { dataSource: sourceName, isFallback: false });
+      return finishWorkflow(normalizeToWorkflowViewModel(rawTask, {
+        dataSource: sourceName,
+        isFallback: false,
+        fallbackChain: [`${sourceName}_success`],
+        loadedAt,
+        cacheHit: false,
+      }));
     } catch (error) {
-      warn(`${sourceName} task workflow failed; fallback to mock`, error);
-      return normalizeToWorkflowViewModel(mockSource.loadTaskWorkflow(DEFAULT_TASK_ID), {
+      errorSummary = createSafeErrorSummary(error, {
+        source: sourceName,
+        fallbackTo: "mock",
+      });
+      warn(`${sourceName} task workflow failed; fallback to mock`, errorSummary);
+      return finishWorkflow(normalizeToWorkflowViewModel(mockSource.loadTaskWorkflow(DEFAULT_TASK_ID), {
         dataSource: "mock",
         isFallback: sourceName !== "mock",
-      });
+        fallbackChain: [`${sourceName}_failed`, "mock_success"],
+        loadedAt,
+        cacheHit: false,
+        errorSummary,
+      }));
     }
   }
 
@@ -1000,6 +1197,7 @@
     readOnlyRoutes: READ_ONLY_ROUTES,
     loadRecentTasks,
     loadTaskWorkflow,
+    createSafeErrorSummary,
     normalizeTaskStatus,
     normalizeApplyPreview,
     normalizeResult,

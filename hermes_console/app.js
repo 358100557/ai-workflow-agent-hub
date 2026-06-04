@@ -25,6 +25,7 @@ const elements = {
   taskTitle: document.getElementById("taskTitle"),
   taskPromptSummary: document.getElementById("taskPromptSummary"),
   statusBadge: document.getElementById("statusBadge"),
+  dataSourceBadge: document.getElementById("dataSourceBadge"),
   workflowTimeline: document.getElementById("workflowTimeline"),
   composerForm: document.getElementById("composerForm"),
   composerPrompt: document.getElementById("composerPrompt"),
@@ -38,6 +39,7 @@ const elements = {
   styleSelector: document.getElementById("styleSelector"),
   mockAnalysisFailedBtn: document.getElementById("mockAnalysisFailedBtn"),
   mockPreviewFailedBtn: document.getElementById("mockPreviewFailedBtn"),
+  refreshDataBtn: document.getElementById("refreshDataBtn"),
   resetMockBtn: document.getElementById("resetMockBtn"),
   newTaskNav: document.getElementById("newTaskNav"),
   previewLightbox: document.getElementById("previewLightbox"),
@@ -54,12 +56,16 @@ if (!workflowDataAdapter) {
   throw new Error("HermesWorkflowDataAdapter is required before app.js");
 }
 
+const DEFAULT_TASK_ID = "mock_task_001";
+
 let recentTasks = [];
 
 let parsingTimer = null;
 let progressTimer = null;
 let previewRevision = 1;
 let lightboxState = { open: false, items: [], index: 0, title: "" };
+let latestTaskRequestSeq = 0;
+let latestRecentRequestSeq = 0;
 
 function previewItems(revision = 1) {
   return workflowDataAdapter.createMockPreviewItems(revision);
@@ -69,8 +75,8 @@ function resultItemFromPreview(item) {
   return workflowDataAdapter.createMockResultItem(item);
 }
 
-async function createInitialViewModel() {
-  return await workflowDataAdapter.loadTaskWorkflow("mock_task_001");
+async function createInitialViewModel(options = {}) {
+  return await workflowDataAdapter.loadTaskWorkflow(DEFAULT_TASK_ID, options);
 }
 
 let viewModel = null;
@@ -120,6 +126,69 @@ function render() {
   renderTimeline();
 }
 
+function dataSourceLabel(model) {
+  if (!model) return "Loading";
+  const source = model.dataSource || "unknown";
+  const sourceLabel = source === "api_readonly"
+    ? "API"
+    : source === "static_json"
+      ? "Static JSON"
+      : source === "mock"
+        ? "Mock"
+        : source;
+  const suffix = model.cacheHit ? " cached" : model.isFallback ? " fallback" : "";
+  return `${sourceLabel}${suffix}`;
+}
+
+function updateDataSourceBadge() {
+  if (!elements.dataSourceBadge) return;
+  elements.dataSourceBadge.textContent = dataSourceLabel(viewModel);
+  elements.dataSourceBadge.classList.toggle("fallback", Boolean(viewModel && viewModel.isFallback));
+  elements.dataSourceBadge.classList.toggle("cached", Boolean(viewModel && viewModel.cacheHit));
+}
+
+async function loadTaskWorkflowForUi(taskId = DEFAULT_TASK_ID, options = {}) {
+  const requestSeq = ++latestTaskRequestSeq;
+  const workflow = await workflowDataAdapter.loadTaskWorkflow(taskId, options);
+
+  if (requestSeq !== latestTaskRequestSeq) {
+    console.debug("[HermesConsole] ignore stale task response", {
+      requestSeq,
+      latestTaskRequestSeq,
+    });
+    return null;
+  }
+
+  viewModel = workflow;
+  render();
+  return workflow;
+}
+
+async function loadRecentTasksForUi(options = {}) {
+  const requestSeq = ++latestRecentRequestSeq;
+  const tasks = await workflowDataAdapter.loadRecentTasks(options);
+
+  if (requestSeq !== latestRecentRequestSeq) {
+    console.debug("[HermesConsole] ignore stale recent tasks response", {
+      requestSeq,
+      latestRecentRequestSeq,
+    });
+    return null;
+  }
+
+  recentTasks = tasks;
+  renderRecentTasks();
+  return tasks;
+}
+
+async function refreshReadOnlyData() {
+  const taskId = viewModel && viewModel.taskId ? viewModel.taskId : DEFAULT_TASK_ID;
+  await Promise.all([
+    loadTaskWorkflowForUi(taskId, { forceRefresh: true }),
+    loadRecentTasksForUi({ forceRefresh: true }),
+  ]);
+}
+
 function renderRecentTasks() {
   elements.recentTaskList.innerHTML = recentTasks.map((task, index) => `
     <article class="recent-card ${index === 0 ? "active" : ""}">
@@ -134,6 +203,7 @@ function renderHeader() {
   elements.taskPromptSummary.textContent = viewModel.prompt || "等待输入新的创作任务。";
   elements.statusBadge.textContent = STATUS_LABELS[viewModel.status] || viewModel.status;
   elements.statusBadge.className = `status-badge ${statusClass(viewModel.status)}`;
+  updateDataSourceBadge();
 }
 
 function renderComposer() {
@@ -726,9 +796,8 @@ async function resetMock() {
   clearTimers();
   revokeLocalReferences();
   previewRevision = 1;
-  viewModel = await createInitialViewModel();
-  recentTasks = await workflowDataAdapter.loadRecentTasks();
-  render();
+  await loadTaskWorkflowForUi(DEFAULT_TASK_ID, { forceRefresh: true });
+  await loadRecentTasksForUi({ forceRefresh: true });
 }
 
 function revokeLocalReferences() {
@@ -878,6 +947,15 @@ elements.mockPreviewFailedBtn.addEventListener("click", () => {
   startParsing({ failureMode: "preview_failed" });
 });
 
+elements.refreshDataBtn.addEventListener("click", () => {
+  refreshReadOnlyData().catch((error) => {
+    console.warn("[HermesConsole] read-only refresh failed", {
+      errorName: error && error.name ? error.name : "UnknownError",
+      errorMessage: error && error.message ? error.message : "Refresh failed",
+    });
+  });
+});
+
 elements.resetMockBtn.addEventListener("click", resetMock);
 
 elements.newTaskNav.addEventListener("click", () => {
@@ -937,9 +1015,8 @@ window.addEventListener("beforeunload", () => {
 });
 
 async function initializeConsole() {
-  viewModel = await createInitialViewModel();
-  recentTasks = await workflowDataAdapter.loadRecentTasks();
-  render();
+  await loadTaskWorkflowForUi(DEFAULT_TASK_ID);
+  await loadRecentTasksForUi();
 }
 
 initializeConsole().catch((error) => {
