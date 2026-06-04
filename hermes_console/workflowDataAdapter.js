@@ -33,7 +33,7 @@
   ]);
 
   const DEFAULT_OPTIONS = Object.freeze({
-    model: "Hermes 2.0",
+    model: "GPT Image 2.0",
     aspectRatio: "16:9",
     style: "\u8d5b\u535a\u670b\u514b",
   });

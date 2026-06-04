@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Hermes Console Phase 10A</title>
+    <title>Hermes Console 10C UI Baseline V1</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
@@ -76,6 +76,7 @@
     <form id="composerForm" class="composer-bar" aria-label="Composer">
       <div id="composerModeHint" class="composer-hint" hidden></div>
       <div id="referencePreviewList" class="reference-preview-list" aria-live="polite"></div>
+      <div class="drop-hint">+ 上传参考图，也可拖拽图片到输入框</div>
       <div id="dropZone" class="composer-input-row">
         <button id="uploadReferenceBtn" class="icon-button" type="button" title="上传参考图" aria-label="上传参考图">+</button>
         <input id="referenceFileInput" type="file" accept="image/*" multiple hidden />
@@ -86,9 +87,12 @@
         <label>
           模型
           <select id="modelSelector">
-            <option value="Hermes 2.0">Hermes 2.0</option>
+            <option value="GPT Image 2.0">GPT Image 2.0</option>
             <option value="Banana">Banana</option>
-            <option value="GPT Image">GPT Image</option>
+            <option value="即梦">即梦</option>
+            <option value="Runway">Runway</option>
+            <option value="Veo">Veo</option>
+            <option value="Kling">Kling</option>
           </select>
         </label>
         <label>

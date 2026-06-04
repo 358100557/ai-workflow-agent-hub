@@ -150,6 +150,12 @@ function dataSourceName(source) {
   return source || "Unknown";
 }
 
+function displayModel(value) {
+  const model = String(value || "").trim();
+  if (!model || /^Hermes\b/i.test(model)) return "GPT Image 2.0";
+  return model;
+}
+
 function formatLoadedAt(value) {
   if (!value) return "-";
   const date = new Date(value);
@@ -159,6 +165,27 @@ function formatLoadedAt(value) {
     minute: "2-digit",
     second: "2-digit",
   });
+}
+
+function isSafeThumbnailUrl(value) {
+  const text = String(value || "").trim();
+  if (!text) return false;
+  if (/^[a-zA-Z]:[\\/]/.test(text)) return false;
+  if (text.startsWith("\\\\")) return false;
+  if (text.includes("..")) return false;
+  return /^data:image\//.test(text) || /^https?:\/\//.test(text) || /^[./\w-].*\.(png|jpe?g|webp|gif)$/i.test(text);
+}
+
+function recentTaskThumbnailHtml(task) {
+  const thumbnailUrl = task && task.thumbnailUrl;
+  if (isSafeThumbnailUrl(thumbnailUrl)) {
+    return `
+      <div class="recent-thumb">
+        <img src="${escapeText(thumbnailUrl)}" alt="" />
+      </div>
+    `;
+  }
+  return `<div class="recent-thumb placeholder" aria-hidden="true">${task && task.mode === "video" ? "V" : "I"}</div>`;
 }
 
 function sourceMetaHtml(model) {
@@ -253,10 +280,16 @@ function renderRecentTasks() {
   const activeTaskId = viewModel && viewModel.taskId ? viewModel.taskId : "";
   elements.recentTaskList.innerHTML = recentTasks.map((task, index) => `
     <article class="recent-card ${task.id === activeTaskId || (!activeTaskId && index === 0) ? "active" : ""}" data-task-id="${escapeText(task.id)}" tabindex="0">
-      <div class="recent-title">${escapeText(task.title)}</div>
-      <div class="recent-meta-row">
-        <span class="mini-status ${statusClass(task.status)}">${escapeText(task.statusLabel || task.status)}</span>
-        <span>${escapeText(dataSourceName(task.dataSource))}${task.cacheHit ? " cached" : task.isFallback ? " fallback" : ""}</span>
+      <div class="recent-card-layout">
+        ${recentTaskThumbnailHtml(task)}
+        <div class="recent-copy">
+          <div class="recent-title">${escapeText(task.title)}</div>
+          <div class="recent-meta-row">
+            <span class="mini-status ${statusClass(task.status)}">${escapeText(task.statusLabel || task.status)}</span>
+            <span>${escapeText(formatLoadedAt(task.updatedAt || task.loadedAt))}</span>
+          </div>
+          <div class="recent-source">${escapeText(dataSourceName(task.dataSource))}${task.cacheHit ? " cached" : task.isFallback ? " fallback" : ""}</div>
+        </div>
       </div>
     </article>
   `).join("");
@@ -272,7 +305,10 @@ function renderHeader() {
 
 function renderComposer() {
   elements.composerPrompt.value = viewModel.composer.draftPrompt;
-  elements.modelSelector.value = viewModel.options.model;
+  elements.modelSelector.value = displayModel(viewModel.options.model);
+  if (!elements.modelSelector.value) {
+    elements.modelSelector.value = "GPT Image 2.0";
+  }
   elements.aspectRatioSelector.value = viewModel.options.aspectRatio;
   elements.styleSelector.value = viewModel.options.style;
 
@@ -351,14 +387,22 @@ function safeSummaryHtml() {
 }
 
 function renderDataStatusStep() {
+  const summary = `${dataSourceName(viewModel.dataSource)} / ${viewModel.cacheHit ? "Cached" : "Fresh"} / ${viewModel.isFallback ? "Fallback" : "Primary"}`;
   return stepHtml({
     number: "D",
     title: "Read-only data",
     kicker: "Source / cache / fallback",
     state: viewModel.isFallback ? "running" : "done",
     body: `
-      ${sourceMetaHtml(viewModel)}
-      ${safeSummaryHtml()}
+      <div class="readonly-strip">
+        <span class="readonly-pill">${escapeText(summary)}</span>
+        <span class="readonly-pill">Loaded ${escapeText(formatLoadedAt(viewModel.loadedAt))}</span>
+      </div>
+      <details class="details-panel">
+        <summary>Read-only details</summary>
+        ${sourceMetaHtml(viewModel)}
+        ${safeSummaryHtml() || `<p class="empty-note compact">No fallback details</p>`}
+      </details>
     `,
   });
 }
@@ -375,7 +419,7 @@ function renderTaskInputStep() {
     body: `
       <p class="task-prompt">${escapeText(viewModel.prompt || "尚未提交任务。")}</p>
       <div class="tag-list" aria-label="Task options">
-        <span class="tag">${escapeText(viewModel.options.model)}</span>
+        <span class="tag">${escapeText(displayModel(viewModel.options.model))}</span>
         <span class="tag">${escapeText(viewModel.options.aspectRatio)}</span>
         <span class="tag">${escapeText(viewModel.options.style)}</span>
         <span class="tag">${escapeText(referenceText)}</span>
@@ -396,7 +440,6 @@ function renderAnalysisStep() {
           <strong>${escapeText(viewModel.analysis.errorMessage || "Hermes 分析失败")}</strong>
           <div>可能原因：参考图解析失败 / 提示词不完整 / 图片格式异常</div>
           <div class="failure-actions">
-            <button class="secondary-button" type="button" data-action="retry-analysis">重新解析</button>
             <button class="secondary-button" type="button" data-action="modify-task">修改任务</button>
           </div>
         </div>
@@ -472,7 +515,6 @@ function renderApplyPreviewStep() {
           <strong>${escapeText(viewModel.preview.errorMessage || "执行预览生成失败")}</strong>
           <div>可能原因：模型暂不可用 / 参数不匹配 / 参考图过多</div>
           <div class="failure-actions">
-            <button class="secondary-button" type="button" data-action="retry-preview">重新生成预览</button>
             <button class="secondary-button" type="button" data-action="modify-task">修改任务</button>
           </div>
         </div>
@@ -517,11 +559,11 @@ function renderApplyPreviewStep() {
         <div class="approval-row">
           <div>
             <div class="step-title">修改任务 / 确认执行</div>
-            <div class="approval-note">确认后将消耗 1 次生成额度</div>
+            <div class="approval-note">当前为 read-only preview，占位按钮不会触发真实执行。</div>
           </div>
           <div class="approval-actions">
             <button class="secondary-button" type="button" data-action="modify-task">修改任务</button>
-            <button class="primary-button" type="button" data-action="confirm-execution">确认执行</button>
+            <button class="primary-button" type="button" disabled aria-disabled="true" title="Read-only preview phase">确认执行（只读预览）</button>
           </div>
         </div>
       ` : ""}
@@ -544,7 +586,7 @@ function renderExecutionStep() {
     return stepHtml({
       number: "4",
       title: "执行中",
-      kicker: "Mock progress",
+      kicker: "Read-only status",
       state: "running",
       body: `
         <div class="progress-shell">
@@ -555,10 +597,8 @@ function renderExecutionStep() {
             <span>${escapeText(viewModel.execution.message || "Hermes 正在生成高质量结果")}</span>
             <strong>${viewModel.execution.progress}%</strong>
           </div>
-          <div>
-            <div class="running-actions">
-              <button class="danger-button" type="button" data-action="cancel-task">取消任务</button>
-            </div>
+          <div class="running-actions">
+            <span class="readonly-pill">只读展示，不提供取消或执行操作</span>
           </div>
         </div>
       `,
@@ -568,7 +608,7 @@ function renderExecutionStep() {
   if (viewModel.execution.status === "canceled") {
     return stepHtml({
       number: "4",
-      title: "本次执行已停止，可修改任务后重新生成预览。",
+      title: "本次执行已停止，可修改任务后重新查看预览。",
       kicker: "Canceled",
       state: "failed",
       body: `
@@ -593,7 +633,7 @@ function renderExecutionStep() {
             <div class="progress-fill" style="width: 100%"></div>
           </div>
           <div class="progress-meta">
-            <span>Hermes 已完成 mock 生成结果</span>
+            <span>已展示安全归一化结果</span>
             <strong>100%</strong>
           </div>
         </div>
@@ -604,11 +644,11 @@ function renderExecutionStep() {
   return stepHtml({
     number: "4",
     title: hasRecoverableFailure ? "等待恢复" : viewModel.status === "waiting_approval" ? "等待确认" : "执行中",
-    kicker: "Manual Gate required",
+    kicker: "Read-only gate",
     state: "",
     body: hasRecoverableFailure
-      ? `<p class="empty-note">请先重新解析 / 重新生成预览，或修改任务后重新开始。</p>`
-      : `<p class="empty-note">只有点击确认执行后，mock 状态才会进入 running。</p>`,
+      ? `<p class="empty-note">请修改任务后重新查看安全预览。</p>`
+      : `<p class="empty-note">当前阶段仅展示执行状态，不触发真实执行。</p>`,
   });
 }
 
