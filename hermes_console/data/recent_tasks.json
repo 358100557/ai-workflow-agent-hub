@@ -1,10 +1,11 @@
 [
   {
     "id": "mock_task_001",
-    "title": "Phase 10B-2 Static JSON Task",
-    "prompt": "Create a futuristic city concept poster with flying cars, dusk lighting, and a cyberpunk commercial look.",
+    "title": "小米 SU7 未来城市广告图生成任务",
+    "prompt": "生成一张小米 SU7 未来城市广告海报，16:9 横版。画面中一辆小米 SU7 行驶在未来城市高架道路上，黄昏时分，城市霓虹灯与玻璃建筑反射车身，整体风格为高端科技感、速度感、赛博但克制的商业广告视觉。",
     "mode": "image",
-    "status": "preview_created",
+    "status": "waiting_approval",
+    "statusLabel": "等待确认",
     "createdAt": "2026-06-03T09:00:00.000Z",
     "updatedAt": "2026-06-03T09:30:00.000Z"
   }

@@ -35,7 +35,7 @@
   const DEFAULT_OPTIONS = Object.freeze({
     model: "GPT Image 2.0",
     aspectRatio: "16:9",
-    style: "\u8d5b\u535a\u670b\u514b",
+    style: "\u9ad8\u7aef\u79d1\u6280\u5546\u4e1a\u5e7f\u544a",
   });
 
   function clone(value) {
@@ -248,27 +248,27 @@
       ["#312E81", "#2563eb", "#fb7185", "#111827"],
     ];
     const descriptions = [
-      "\u57ce\u5e02\u5168\u666f\u6784\u56fe",
-      "\u98de\u884c\u6c7d\u8f66\u4e3b\u4f53",
-      "\u9ec4\u660f\u9713\u8679\u8272\u8c03",
-      "\u8d5b\u535a\u670b\u514b\u5546\u4e1a\u6d77\u62a5",
+      "\u9ec4\u660f\u9ad8\u67b6\u901f\u5ea6\u611f\u6784\u56fe",
+      "\u672a\u6765\u57ce\u5e02\u9713\u8679\u5546\u4e1a\u98ce",
+      "\u4f4e\u673a\u4f4d\u8f66\u8eab\u53cd\u5c04\u7279\u5199",
+      "\u57ce\u5e02\u5929\u9645\u7ebf\u8fdc\u666f\u6d77\u62a5",
     ];
     return palettes.map((palette, index) => {
       const id = `preview-r${revision}-${index + 1}`;
       return {
         id,
         candidate_id: `candidate-r${revision}-${index + 1}`,
-        title: `Apply Preview ${index + 1}`,
+        title: `SU7 Demo Preview ${index + 1}`,
         description: descriptions[index],
         actions: [
-          "\u89e3\u6790\u610f\u56fe",
-          "\u4fdd\u7559\u9501\u5b9a\u8981\u7d20",
-          "\u751f\u6210\u56fe\u50cf\u5019\u9009",
-          "\u8f93\u51fa\u7ed3\u679c\u56fe",
+          "\u89e3\u6790\u5e7f\u544a\u56fe\u610f\u56fe\u4e0e\u753b\u5e45\u6bd4\u4f8b",
+          "\u9501\u5b9a\u5c0f\u7c73 SU7 \u4f5c\u4e3a\u753b\u9762\u4e3b\u4f53",
+          "\u89c4\u5212\u672a\u6765\u57ce\u5e02\u9ad8\u67b6\u9053\u8def\u6784\u56fe",
+          "\u751f\u6210\u6267\u884c\u9884\u89c8\u4f9b\u4eba\u5de5\u786e\u8ba4",
         ],
         dry_run_compatible: true,
         url: svgImage({
-          title: `Preview ${index + 1}`,
+          title: `SU7 Preview ${index + 1}`,
           subtitle: `candidate_id: candidate-r${revision}-${index + 1}`,
           palette,
           variant: index,
@@ -280,9 +280,9 @@
   function createMockResultItem(item) {
     return {
       id: `result-${item ? item.id : "mock"}`,
-      title: "\u672a\u6765\u90fd\u5e02\u6982\u5ff5\u6d77\u62a5 - \u751f\u6210\u7ed3\u679c",
+      title: "\u5c0f\u7c73 SU7 \u672a\u6765\u57ce\u5e02\u5e7f\u544a\u56fe - \u8131\u654f\u6f14\u793a\u7ed3\u679c",
       url: svgImage({
-        title: "Final Result",
+        title: "SU7 Demo Result",
         subtitle: item ? `${item.candidate_id} - succeeded` : "mock result - succeeded",
         palette: ["#0f172a", "#2563eb", "#f97316", "#020617"],
         variant: 1,
@@ -695,13 +695,15 @@
     }
     return {
       status: status === "parsing" ? "parsing" : "done",
-      intentSummary: "\u751f\u6210\u4e00\u5f20\u672a\u6765\u90fd\u5e02\u4e3b\u9898\u7684\u6a2a\u7248\u6982\u5ff5\u6d77\u62a5\u3002",
-      referenceSummary: "\u5f53\u524d\u4f7f\u7528 prompt \u4e2d\u7684\u6784\u56fe\u3001\u4e3b\u4f53\u548c\u98ce\u683c\u8981\u7d20\u751f\u6210\u6267\u884c\u9884\u89c8\u3002",
+      intentSummary: "\u7528\u6237\u5e0c\u671b\u751f\u6210\u4e00\u5f20\u5c0f\u7c73 SU7 \u672a\u6765\u57ce\u5e02\u4e3b\u9898\u5e7f\u544a\u6d77\u62a5\uff0c\u5f3a\u8c03\u901f\u5ea6\u611f\u3001\u79d1\u6280\u611f\u3001\u57ce\u5e02\u9713\u8679\u548c\u9ad8\u7aef\u5546\u4e1a\u89c6\u89c9\u3002",
+      referenceSummary: "\u5f53\u524d\u6837\u672c\u4efb\u52a1\u672a\u63d0\u4f9b\u771f\u5b9e\u53c2\u8003\u56fe\uff0c\u7cfb\u7edf\u6839\u636e\u81ea\u7136\u8bed\u8a00 prompt \u751f\u6210\u6267\u884c\u9884\u89c8\u3002",
       lockedElements: [
-        "\u6784\u56fe\uff1a\u57ce\u5e02\u5168\u666f",
-        "\u4e3b\u4f53\uff1a\u98de\u884c\u6c7d\u8f66",
-        "\u8272\u8c03\uff1a\u9ec4\u660f",
-        "\u98ce\u683c\uff1a\u8d5b\u535a\u670b\u514b",
+        "\u4e3b\u4f53\uff1a\u5c0f\u7c73 SU7",
+        "\u573a\u666f\uff1a\u672a\u6765\u57ce\u5e02\u9ad8\u67b6\u9053\u8def",
+        "\u65f6\u95f4\uff1a\u9ec4\u660f",
+        "\u5149\u6548\uff1a\u9713\u8679\u706f\u3001\u73bb\u7483\u5efa\u7b51\u53cd\u5c04",
+        "\u98ce\u683c\uff1a\u9ad8\u7aef\u79d1\u6280\u611f\u3001\u901f\u5ea6\u611f\u3001\u8d5b\u535a\u4f46\u514b\u5236",
+        "\u6bd4\u4f8b\uff1a16:9 \u6a2a\u7248",
       ],
     };
   }
@@ -748,7 +750,7 @@
 
     return {
       taskId: firstText(raw.taskId, raw.task_id, raw.id, "mock_task_001"),
-      title: firstText(raw.title, raw.name, "\u672a\u6765\u90fd\u5e02\u6982\u5ff5\u6d77\u62a5"),
+      title: firstText(raw.title, raw.name, "\u5c0f\u7c73 SU7 \u672a\u6765\u57ce\u5e02\u5e7f\u544a\u56fe\u751f\u6210\u4efb\u52a1"),
       mode: raw.mode === "video" ? "video" : "image",
       status,
       prompt: firstText(raw.prompt, raw.raw_input, raw.rawInput),
@@ -815,17 +817,17 @@
       return [
         {
           id: "mock_task_001",
-          title: "\u672a\u6765\u90fd\u5e02\u6982\u5ff5\u6d77\u62a5",
-          prompt: "\u8d5b\u535a\u670b\u514b\u9ec4\u660f\u57ce\u5e02\uff0c\u98de\u884c\u6c7d\u8f66\u7a7f\u8fc7\u57ce\u5e02\u5168\u666f\uff0c\u5546\u4e1a\u6d77\u62a5\u8d28\u611f\u3002",
-          status: "draft",
-          statusLabel: "Draft",
+          title: "\u5c0f\u7c73 SU7 \u672a\u6765\u57ce\u5e02\u5e7f\u544a\u56fe\u751f\u6210\u4efb\u52a1",
+          prompt: "\u751f\u6210\u4e00\u5f20\u5c0f\u7c73 SU7 \u672a\u6765\u57ce\u5e02\u5e7f\u544a\u6d77\u62a5\uff0c16:9 \u6a2a\u7248\uff0c\u9ec4\u660f\u9ad8\u67b6\u9053\u8def\uff0c\u9ad8\u7aef\u79d1\u6280\u611f\u3002",
+          status: "waiting_approval",
+          statusLabel: "\u7b49\u5f85\u786e\u8ba4",
           mode: "image",
           createdAt: "2026-06-03T09:00:00.000Z",
           updatedAt: "2026-06-03T09:30:00.000Z",
         },
         {
           id: "mock_task_002",
-          title: "\u9ad8\u5c14\u592b\u5e7f\u544a\u56fe\u751f\u6210\u4efb\u52a1",
+          title: "\u8fd0\u52a8\u54c1\u724c\u6237\u5916\u5e7f\u544a\u56fe",
           status: "running",
           statusLabel: "\u8fdb\u884c\u4e2d",
           mode: "image",
@@ -866,10 +868,10 @@
       const previews = createMockPreviewItems(1);
       return {
         taskId: taskId || "mock_task_001",
-        title: "\u672a\u6765\u90fd\u5e02\u6982\u5ff5\u6d77\u62a5",
+        title: "\u5c0f\u7c73 SU7 \u672a\u6765\u57ce\u5e02\u5e7f\u544a\u56fe\u751f\u6210\u4efb\u52a1",
         mode: "image",
         status: "waiting_approval",
-        prompt: "\u8d5b\u535a\u670b\u514b\u9ec4\u660f\u57ce\u5e02\uff0c\u98de\u884c\u6c7d\u8f66\u7a7f\u8fc7\u57ce\u5e02\u5168\u666f\uff0c\u5546\u4e1a\u6d77\u62a5\u8d28\u611f\u3002",
+        prompt: "\u751f\u6210\u4e00\u5f20\u5c0f\u7c73 SU7 \u672a\u6765\u57ce\u5e02\u5e7f\u544a\u6d77\u62a5\uff0c16:9 \u6a2a\u7248\u3002\u753b\u9762\u4e2d\u4e00\u8f86\u5c0f\u7c73 SU7 \u884c\u9a76\u5728\u672a\u6765\u57ce\u5e02\u9ad8\u67b6\u9053\u8def\u4e0a\uff0c\u9ec4\u660f\u65f6\u5206\uff0c\u57ce\u5e02\u9713\u8679\u706f\u4e0e\u73bb\u7483\u5efa\u7b51\u53cd\u5c04\u8f66\u8eab\uff0c\u6574\u4f53\u98ce\u683c\u4e3a\u9ad8\u7aef\u79d1\u6280\u611f\u3001\u901f\u5ea6\u611f\u3001\u8d5b\u535a\u4f46\u514b\u5236\u7684\u5546\u4e1a\u5e7f\u544a\u89c6\u89c9\u3002",
         referenceImages: [],
         options: clone(DEFAULT_OPTIONS),
         createdAt: nowIso(),
@@ -886,13 +888,15 @@
         },
         analysis: {
           status: "done",
-          intentSummary: "\u751f\u6210\u4e00\u5f20\u672a\u6765\u90fd\u5e02\u4e3b\u9898\u7684\u6a2a\u7248\u6982\u5ff5\u6d77\u62a5\uff0c\u5f3a\u8c03\u57ce\u5e02\u7eb5\u6df1\u4e0e\u5546\u4e1a\u89c6\u89c9\u51b2\u51fb\u3002",
-          referenceSummary: "\u5f53\u524d\u4efb\u52a1\u672a\u4e0a\u4f20\u771f\u5b9e\u53c2\u8003\u56fe\uff0cHermes \u4f7f\u7528 prompt \u4e2d\u7684\u6784\u56fe\u3001\u4e3b\u4f53\u548c\u98ce\u683c\u8981\u7d20\u751f\u6210\u6267\u884c\u9884\u89c8\u3002",
+          intentSummary: "\u7528\u6237\u5e0c\u671b\u751f\u6210\u4e00\u5f20\u5c0f\u7c73 SU7 \u672a\u6765\u57ce\u5e02\u4e3b\u9898\u5e7f\u544a\u6d77\u62a5\uff0c\u5f3a\u8c03\u901f\u5ea6\u611f\u3001\u79d1\u6280\u611f\u3001\u57ce\u5e02\u9713\u8679\u548c\u9ad8\u7aef\u5546\u4e1a\u89c6\u89c9\u3002",
+          referenceSummary: "\u5f53\u524d\u6837\u672c\u4efb\u52a1\u672a\u63d0\u4f9b\u771f\u5b9e\u53c2\u8003\u56fe\uff0c\u7cfb\u7edf\u6839\u636e\u81ea\u7136\u8bed\u8a00 prompt \u751f\u6210\u6267\u884c\u9884\u89c8\u3002\u8be5\u6837\u672c\u4e3a\u8131\u654f\u6f14\u793a\u6570\u636e\uff0c\u4e0d\u5305\u542b\u771f\u5b9e\u5546\u4e1a\u7d20\u6750\u3002",
           lockedElements: [
-            "\u6784\u56fe\uff1a\u57ce\u5e02\u5168\u666f",
-            "\u4e3b\u4f53\uff1a\u98de\u884c\u6c7d\u8f66",
-            "\u8272\u8c03\uff1a\u9ec4\u660f",
-            "\u98ce\u683c\uff1a\u8d5b\u535a\u670b\u514b",
+            "\u4e3b\u4f53\uff1a\u5c0f\u7c73 SU7",
+            "\u573a\u666f\uff1a\u672a\u6765\u57ce\u5e02\u9ad8\u67b6\u9053\u8def",
+            "\u65f6\u95f4\uff1a\u9ec4\u660f",
+            "\u5149\u6548\uff1a\u9713\u8679\u706f\u3001\u73bb\u7483\u5efa\u7b51\u53cd\u5c04",
+            "\u98ce\u683c\uff1a\u9ad8\u7aef\u79d1\u6280\u611f\u3001\u901f\u5ea6\u611f\u3001\u8d5b\u535a\u4f46\u514b\u5236",
+            "\u6bd4\u4f8b\uff1a16:9 \u6a2a\u7248",
           ],
         },
         preview: {

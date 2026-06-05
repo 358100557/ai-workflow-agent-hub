@@ -831,11 +831,18 @@ function startParsing({ failureMode = "" } = {}) {
 
     viewModel.analysis = {
       status: "done",
-      intentSummary: "生成一张高质量商业海报，保留城市全景、飞行汽车、黄昏色调与赛博朋克风格。",
+      intentSummary: "生成一张小米 SU7 未来城市主题广告海报，强调速度感、科技感、城市霓虹和高端商业视觉。",
       referenceSummary: viewModel.referenceImages.length
-        ? `已读取 ${viewModel.referenceImages.length} 张本地参考缩略图，仅用于前端 mock 展示。`
-        : "没有参考图，使用 prompt 中的视觉要素生成执行预览。",
-      lockedElements: ["构图：城市全景", "主体：飞行汽车", "色调：黄昏", "风格：赛博朋克"],
+        ? `已读取 ${viewModel.referenceImages.length} 张本地参考缩略图，仅用于前端 mock 展示，不包含真实商业素材。`
+        : "当前样本任务未提供真实参考图，系统根据自然语言 prompt 生成执行预览。",
+      lockedElements: [
+        "主体：小米 SU7",
+        "场景：未来城市高架道路",
+        "时间：黄昏",
+        "光效：霓虹灯、玻璃建筑反射",
+        "风格：高端科技感、速度感、赛博但克制",
+        "比例：16:9 横版",
+      ],
     };
 
     if (failureMode === "preview_failed") {

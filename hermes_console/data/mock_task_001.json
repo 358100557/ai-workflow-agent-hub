@@ -1,25 +1,90 @@
 {
   "id": "mock_task_001",
-  "title": "Phase 10B-2 Static JSON Task",
+  "title": "小米 SU7 未来城市广告图生成任务",
   "mode": "image",
-  "status": "preview_created",
-  "prompt": "Create a futuristic city concept poster with flying cars, dusk lighting, and a cyberpunk commercial look.",
-  "message": "Loaded from static JSON through workflowDataAdapter.",
-  "summary": "This task simulates a real workflow result but contains no secrets.",
+  "status": "waiting_approval",
+  "prompt": "生成一张小米 SU7 未来城市广告海报，16:9 横版。画面中一辆小米 SU7 行驶在未来城市高架道路上，黄昏时分，城市霓虹灯与玻璃建筑反射车身，整体风格为高端科技感、速度感、赛博但克制的商业广告视觉。",
+  "message": "已生成小米 SU7 未来城市广告图任务的执行预览，等待确认。",
+  "summary": "该任务用于演示 Hermes Console 如何将自然语言广告需求拆解为可预览、可确认、可追踪的 AIGC 任务流程。当前内容为脱敏演示样本，非真实商业项目。",
+  "options": {
+    "model": "GPT Image 2.0",
+    "aspectRatio": "16:9",
+    "style": "高端科技商业广告"
+  },
+  "analysis": {
+    "status": "done",
+    "intentSummary": "用户希望生成一张小米 SU7 未来城市主题广告海报，强调速度感、科技感、城市霓虹和高端商业视觉。",
+    "referenceSummary": "当前样本任务未提供真实参考图，系统根据自然语言 prompt 生成执行预览。该样本为脱敏演示数据，不包含真实商业素材。",
+    "lockedElements": [
+      "主体：小米 SU7",
+      "场景：未来城市高架道路",
+      "时间：黄昏",
+      "光效：霓虹灯、玻璃建筑反射",
+      "风格：高端科技感、速度感、赛博但克制",
+      "比例：16:9 横版"
+    ]
+  },
   "apply_preview": {
     "status": "preview_created",
     "requires_manual_confirm": true,
     "items": [
       {
         "id": "preview_001",
-        "candidate_id": "candidate_static_001",
+        "candidate_id": "candidate_su7_001",
         "type": "image",
-        "title": "Static JSON Preview",
-        "description": "Preview loaded from static JSON. Thumbnail intentionally uses adapter fallback.",
+        "title": "候选 1：黄昏高架速度感构图",
+        "description": "突出小米 SU7 在未来城市高架道路上的行驶动势，黄昏光线拉出速度感。",
+        "preview_image": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%209'%3E%3Crect%20width='16'%20height='9'%20fill='%230f172a'/%3E%3Cpath%20d='M2%207h10l2-2H5z'%20fill='%23e5e7eb'/%3E%3Ccircle%20cx='5'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3Ccircle%20cx='11'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3C/svg%3E",
         "actions": [
-          "parse intent",
-          "preserve locked elements",
-          "prepare preview candidate"
+          "解析广告图意图与画幅比例",
+          "锁定小米 SU7 作为画面主体",
+          "规划黄昏高架道路构图",
+          "生成执行预览供人工确认"
+        ],
+        "dry_run_compatible": true
+      },
+      {
+        "id": "preview_002",
+        "candidate_id": "candidate_su7_002",
+        "type": "image",
+        "title": "候选 2：未来城市霓虹商业风",
+        "description": "强化城市霓虹、玻璃建筑反射和高端科技广告质感。",
+        "preview_image": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%209'%3E%3Crect%20width='16'%20height='9'%20fill='%230f172a'/%3E%3Cpath%20d='M2%207h10l2-2H5z'%20fill='%23e5e7eb'/%3E%3Ccircle%20cx='5'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3Ccircle%20cx='11'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3C/svg%3E",
+        "actions": [
+          "提取霓虹城市与玻璃反射元素",
+          "保持商业广告的克制赛博风格",
+          "准备高端科技感视觉方向",
+          "生成执行预览供人工确认"
+        ],
+        "dry_run_compatible": true
+      },
+      {
+        "id": "preview_003",
+        "candidate_id": "candidate_su7_003",
+        "type": "image",
+        "title": "候选 3：低机位车身反射特写",
+        "description": "用低机位强调车身线条、速度感和建筑反射，适合产品主体展示。",
+        "preview_image": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%209'%3E%3Crect%20width='16'%20height='9'%20fill='%230f172a'/%3E%3Cpath%20d='M2%207h10l2-2H5z'%20fill='%23e5e7eb'/%3E%3Ccircle%20cx='5'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3Ccircle%20cx='11'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3C/svg%3E",
+        "actions": [
+          "锁定低机位产品特写方向",
+          "规划车身反射与速度线索",
+          "保留未来城市环境信息",
+          "生成执行预览供人工确认"
+        ],
+        "dry_run_compatible": true
+      },
+      {
+        "id": "preview_004",
+        "candidate_id": "candidate_su7_004",
+        "type": "image",
+        "title": "候选 4：城市天际线远景海报",
+        "description": "把车辆置于未来城市天际线前，适合录屏中讲解商业海报整体氛围。",
+        "preview_image": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%209'%3E%3Crect%20width='16'%20height='9'%20fill='%230f172a'/%3E%3Cpath%20d='M2%207h10l2-2H5z'%20fill='%23e5e7eb'/%3E%3Ccircle%20cx='5'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3Ccircle%20cx='11'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3C/svg%3E",
+        "actions": [
+          "规划城市天际线远景构图",
+          "保持小米 SU7 与城市环境的主次关系",
+          "控制赛博风格不过度夸张",
+          "生成执行预览供人工确认"
         ],
         "dry_run_compatible": true
       }
@@ -27,11 +92,12 @@
   },
   "result": {
     "status": "preview_created",
-    "message": "Waiting for approval.",
-    "summary": "Static JSON result summary.",
+    "message": "当前结果为脱敏演示数据，用于 Console 录屏和功能说明。",
+    "summary": "该样本展示了 Hermes 如何组织广告图生成任务的预览和结果信息，非真实商业项目。",
     "outputs": {
-      "images": [],
-      "video_path": ""
+      "images": [
+        "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%209'%3E%3Crect%20width='16'%20height='9'%20fill='%230f172a'/%3E%3Cpath%20d='M2%207h10l2-2H5z'%20fill='%23e5e7eb'/%3E%3Ccircle%20cx='5'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3Ccircle%20cx='11'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3C/svg%3E"
+      ]
     },
     "logsAvailable": false,
     "executionPlanAvailable": true,
