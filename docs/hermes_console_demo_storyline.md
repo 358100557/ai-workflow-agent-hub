@@ -187,7 +187,15 @@ Phase 10C-5 对 Preview Release 做收口验证：小米 SU7 Demo 样本、最�
 - UI 不展示 raw error、stack、token、payload、stdout、stderr、内部路径或 provider 调用信息。
 - 当前 Demo 样本仍为脱敏的小米 SU7 未来城市广告图生成任务，非真实商业项目。
 
-## 11. 未来扩展方向
+## 11. 真实业务字段适配
+
+Phase 10D-2 在不改变 UI Baseline 和执行链路的前提下，为小米 SU7 Demo 样本补充可展示的业务字段。当前可读字段包括：业务目标、投放场景、类目、输出画幅比例、参考图数量、模型选择、候选方案和执行摘要。
+
+这些字段只用于 Console 展示和录屏讲解，进入 UI 前仍由 workflowDataAdapter 归一化为 normalized safe view model。UI 不直接读取 raw payload、provider 信息、token、stdout、stderr、cli、command、内部路径或绝对路径。
+
+本阶段不会新增执行按钮，不 retry，不 replan，不 real-run，也不改变 workflow / provider / task schema。真实 outputs 展示增强会在后续 10D-3 中继续按脱敏规则处理。
+
+## 12. 未来扩展方向
 
 Phase 10C-3｜Demo Sample Task / 样本任务优化
 
@@ -209,7 +217,7 @@ Packaging｜作品集 / Demo 封装
 
 整理录屏、截图、文档和说明文字，让 Hermes Console 可以作为作品集或面试 Demo 被快速理解。
 
-## 12. 录屏注意事项
+## 13. 录屏注意事项
 
 - 不要说“已经全自动生产广告素材”，应表述为“支持未来接入真实业务链路”。
 - 不要把 Apply Preview 说成真实生成结果，它是执行预览和确认前的计划展示。

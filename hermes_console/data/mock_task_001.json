@@ -6,6 +6,16 @@
   "prompt": "生成一张小米 SU7 未来城市广告海报，16:9 横版。画面中一辆小米 SU7 行驶在未来城市高架道路上，黄昏时分，城市霓虹灯与玻璃建筑反射车身，整体风格为高端科技感、速度感、赛博但克制的商业广告视觉。",
   "message": "已生成小米 SU7 未来城市广告图任务的执行预览，等待确认。",
   "summary": "该任务用于演示 Hermes Console 如何将自然语言广告需求拆解为可预览、可确认、可追踪的 AIGC 任务流程。当前内容为脱敏演示样本，非真实商业项目。",
+  "business_fields": {
+    "business_goal": "演示 Hermes Console 如何把汽车广告图需求拆解为可预览、可确认、可追踪的 AIGC 任务流程。",
+    "placement_scenario": "作品集录屏 / Console 演示 / 横版广告概念展示",
+    "category": "汽车广告 / AIGC 图像生成",
+    "output_aspect_ratio": "16:9 横版",
+    "reference_image_count": 0,
+    "model_selection": "GPT Image 2.0",
+    "candidate_summary": "4 个 Apply Preview 候选方案，覆盖高架速度感、霓虹商业风、低机位车身反射和城市天际线远景。",
+    "execution_summary": "已生成只读执行预览，等待人工确认；当前不触发真实执行。"
+  },
   "options": {
     "model": "GPT Image 2.0",
     "aspectRatio": "16:9",

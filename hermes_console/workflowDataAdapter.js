@@ -763,6 +763,133 @@
     };
   }
 
+  const BLOCKED_BUSINESS_FIELD_KEYS = Object.freeze(BLOCKED_FAILURE_REVIEW_KEYS.concat([
+    "apikey",
+    "access_token",
+    "accesstoken",
+    "rawpayload",
+    "rawresponse",
+    "providersecret",
+    "internalpath",
+    "absolutepath",
+  ]));
+
+  const BUSINESS_FIELD_VALUE_BLOCKLIST = /\b(api[_-]?key|token|authorization|provider|stdout|stderr|cli|command|raw[_-]?payload|payload|request|response|internal[_-]?path|absolute[_-]?path|env|credential|process\.env)\b/i;
+
+  function normalizeBlockedKey(key) {
+    return String(key || "").replace(/[_-]/g, "").toLowerCase();
+  }
+
+  function isBlockedBusinessFieldKey(key) {
+    const normalizedKey = normalizeBlockedKey(key);
+    return BLOCKED_BUSINESS_FIELD_KEYS.some((blockedKey) => normalizeBlockedKey(blockedKey) === normalizedKey);
+  }
+
+  function safeBusinessField(raw, ...keys) {
+    if (!isObject(raw)) return undefined;
+    for (const key of keys) {
+      if (isBlockedBusinessFieldKey(key)) continue;
+      if (raw[key] !== undefined) return raw[key];
+    }
+    return undefined;
+  }
+
+  function safeBusinessText(value) {
+    const text = safeFailureText(value);
+    if (!text) return "";
+    if (BUSINESS_FIELD_VALUE_BLOCKLIST.test(text)) return "";
+    return text;
+  }
+
+  function safeBusinessCount(value, fallback = 0) {
+    const count = Number(value);
+    if (!Number.isFinite(count) || count < 0) return fallback;
+    return Math.floor(count);
+  }
+
+  function normalizeBusinessTaskFields(rawTask, context = {}) {
+    const raw = isObject(rawTask) ? rawTask : {};
+    const source = isObject(raw.business_fields)
+      ? raw.business_fields
+      : isObject(raw.businessFields)
+        ? raw.businessFields
+        : {};
+    const preview = context.preview || {};
+    const result = context.result || {};
+    const options = Object.assign({}, DEFAULT_OPTIONS, raw.options || {});
+    const referenceImages = coerceArray(raw.referenceImages || raw.reference_images);
+    const rawReferenceCount = safeBusinessField(source, "reference_image_count", "referenceImageCount");
+    const candidateCount = preview && Array.isArray(preview.items) ? preview.items.length : 0;
+
+    return {
+      businessGoal: safeBusinessText(firstText(
+        safeBusinessField(source, "business_goal", "businessGoal"),
+        raw.summary,
+        raw.prompt,
+      )),
+      placementScenario: safeBusinessText(firstText(
+        safeBusinessField(source, "placement_scenario", "placementScenario"),
+      )),
+      category: safeBusinessText(firstText(
+        safeBusinessField(source, "category", "business_category", "businessCategory"),
+      )),
+      outputAspectRatio: safeBusinessText(firstText(
+        safeBusinessField(source, "output_aspect_ratio", "outputAspectRatio"),
+        options.aspectRatio,
+      )),
+      referenceImageCount: safeBusinessCount(rawReferenceCount, referenceImages.length),
+      modelSelection: safeBusinessText(firstText(
+        safeBusinessField(source, "model_selection", "modelSelection"),
+        options.model,
+      )),
+      candidateSummary: safeBusinessText(firstText(
+        safeBusinessField(source, "candidate_summary", "candidateSummary"),
+        candidateCount ? `${candidateCount} \u4e2a Apply Preview \u5019\u9009\u65b9\u6848` : "",
+      )),
+      executionSummary: safeBusinessText(firstText(
+        safeBusinessField(source, "execution_summary", "executionSummary"),
+        raw.message,
+        result.summary,
+      )),
+    };
+  }
+
+  function businessTaskFieldsToLockedElements(fields) {
+    const items = [];
+    if (fields.businessGoal) items.push(`\u4e1a\u52a1\u76ee\u6807\uff1a${fields.businessGoal}`);
+    if (fields.placementScenario) items.push(`\u6295\u653e\u573a\u666f\uff1a${fields.placementScenario}`);
+    if (fields.category) items.push(`\u7c7b\u76ee\uff1a${fields.category}`);
+    if (fields.outputAspectRatio) items.push(`\u8f93\u51fa\u753b\u5e45\uff1a${fields.outputAspectRatio}`);
+    if (Number.isFinite(fields.referenceImageCount)) items.push(`\u53c2\u8003\u56fe\u6570\u91cf\uff1a${fields.referenceImageCount}`);
+    if (fields.modelSelection) items.push(`\u6a21\u578b\u9009\u62e9\uff1a${fields.modelSelection}`);
+    if (fields.candidateSummary) items.push(`\u5019\u9009\u65b9\u6848\uff1a${fields.candidateSummary}`);
+    if (fields.executionSummary) items.push(`\u6267\u884c\u6458\u8981\uff1a${fields.executionSummary}`);
+    return items;
+  }
+
+  function mergeBusinessTaskFieldsIntoAnalysis(analysis, businessTaskFields) {
+    const normalizedAnalysis = analysis || {};
+    if (normalizedAnalysis.status === "failed" || normalizedAnalysis.status === "parsing") {
+      return normalizedAnalysis;
+    }
+
+    const existingItems = coerceArray(normalizedAnalysis.lockedElements)
+      .map(safeFailureText)
+      .filter(Boolean);
+    const seenItems = new Set(existingItems);
+    const businessItems = businessTaskFieldsToLockedElements(businessTaskFields)
+      .map(safeBusinessText)
+      .filter((item) => {
+        if (!item || seenItems.has(item)) return false;
+        seenItems.add(item);
+        return true;
+      });
+
+    return Object.assign({}, normalizedAnalysis, {
+      lockedElements: existingItems.concat(businessItems),
+    });
+  }
+
   function normalizeAnalysis(raw, status) {
     if (raw && raw.status === "failed") {
       return {
@@ -845,6 +972,8 @@
     const result = resultViewFromSafeResult(normalizeResult(raw.result));
     const selectedPreviewId = firstText(raw.selectedPreviewId, raw.selected_preview_id, preview.selectedPreviewId);
     const fallbackChain = clone(coerceArray(meta.fallbackChain || raw.fallbackChain));
+    const businessTaskFields = normalizeBusinessTaskFields(raw, { preview, result });
+    const analysis = mergeBusinessTaskFieldsIntoAnalysis(normalizeAnalysis(raw.analysis, status), businessTaskFields);
 
     return {
       taskId: firstText(raw.taskId, raw.task_id, raw.id, "mock_task_001"),
@@ -866,7 +995,8 @@
       cancellation: Object.assign({
         canCancel: status === "running",
       }, raw.cancellation || {}),
-      analysis: normalizeAnalysis(raw.analysis, status),
+      analysis,
+      businessTaskFields,
       preview: {
         status: preview.status,
         selectedPreviewId,
@@ -1312,6 +1442,7 @@
     normalizeApplyPreview,
     normalizeResult,
     sanitizeOutputs,
+    normalizeBusinessTaskFields,
     normalizeToWorkflowViewModel,
     fallbackToMock,
     createMockPreviewItems,
