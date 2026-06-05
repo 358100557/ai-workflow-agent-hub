@@ -158,6 +158,32 @@ function fallbackStateLabel(isFallback) {
   return isFallback ? "已回退" : "未回退";
 }
 
+function outputStatusLabel(status) {
+  const normalized = String(status || "").toLowerCase();
+  const labels = {
+    ready: "已加载",
+    succeeded: "已加载",
+    preview_created: "预览已创建",
+    waiting_approval: "等待确认",
+    empty: "暂无输出",
+    failed: "需要检查",
+  };
+  return labels[normalized] || displayStatusLabel(normalized, "已加载");
+}
+
+function errorSummaryLabel(summary) {
+  if (!summary || typeof summary !== "object") return "无错误摘要";
+  const errorName = summary.errorName || summary.error_name || "";
+  const errorMessage = summary.errorMessage || summary.error_message || "";
+  const source = summary.source ? `来源：${summary.source}` : "";
+  const fallbackTo = summary.fallbackTo || summary.fallback_to ? `回退到：${summary.fallbackTo || summary.fallback_to}` : "";
+  return [
+    errorName && errorMessage ? `${errorName}：${errorMessage}` : errorName || errorMessage,
+    source,
+    fallbackTo,
+  ].filter(Boolean).join(" / ") || "无错误摘要";
+}
+
 function outputLabel(label) {
   const normalized = String(label || "").toLowerCase();
   const labels = {
@@ -486,8 +512,8 @@ function createFailureReview(overrides = {}) {
     },
     nextSteps: [
       "检查任务描述是否完整。",
-      "确认执行预览后，再进入后续真实执行阶段。",
-      "自动重试、重新规划或生产执行能力需要在后续独立 Phase 设计。",
+      "阅读 Apply Preview 后，由后续独立链路处理人工确认。",
+      "自动修复或生产操作能力需要在后续独立 Phase 设计。",
     ],
   }, overrides);
 }
@@ -531,6 +557,108 @@ function fallbackChainHtml(chain) {
     return `<span class="review-chain-empty">暂无回退链路</span>`;
   }
   return items.map((item) => `<span class="review-chain-item">${escapeText(item)}</span>`).join("");
+}
+
+function previewOutputMeta(item) {
+  const fallbackChain = Array.isArray(item.fallbackChain) && item.fallbackChain.length
+    ? item.fallbackChain
+    : viewModel.fallbackChain || [];
+  return {
+    status: item.outputStatus || "ready",
+    summary: item.safeSummary || item.description || "该候选仅展示脱敏预览摘要。",
+    safeOutputs: item.safeOutputs || {},
+    loadedAt: item.loadedAt || viewModel.loadedAt,
+    cacheHit: Boolean(item.cacheHit || viewModel.cacheHit),
+    isFallback: Boolean(item.isFallback || viewModel.isFallback),
+    fallbackChain,
+    errorSummary: item.errorSummary || viewModel.errorSummary,
+  };
+}
+
+function resultOutputMeta() {
+  const outputSummary = viewModel.result && viewModel.result.outputSummary ? viewModel.result.outputSummary : {};
+  const fallbackChain = Array.isArray(outputSummary.fallbackChain) && outputSummary.fallbackChain.length
+    ? outputSummary.fallbackChain
+    : viewModel.fallbackChain || [];
+  return {
+    status: outputSummary.status || viewModel.result.status,
+    summary: outputSummary.summary || viewModel.result.summary || viewModel.result.message || "当前仅展示安全归一化输出。",
+    safeOutputs: outputSummary.safeOutputs || viewModel.result.outputs || {},
+    loadedAt: outputSummary.loadedAt || viewModel.loadedAt,
+    cacheHit: Boolean(outputSummary.cacheHit || viewModel.cacheHit),
+    isFallback: Boolean(outputSummary.isFallback || viewModel.isFallback),
+    fallbackChain,
+    errorSummary: outputSummary.errorSummary || viewModel.errorSummary,
+  };
+}
+
+function renderOutputStateBadges(meta, options = {}) {
+  const badges = [];
+  if (options.selected) badges.push({ className: "selected", label: "已选择" });
+  badges.push(meta.cacheHit
+    ? { className: "cached", label: "缓存命中" }
+    : { className: "fresh", label: "最新读取" });
+  badges.push(meta.isFallback
+    ? { className: "fallback", label: "fallback 使用" }
+    : { className: "stable", label: "未使用 fallback" });
+  badges.push({ className: "readonly", label: "只读模式" });
+
+  return `
+    <div class="output-state-badges" aria-label="输出状态">
+      ${badges.map((badge) => `<span class="output-state-badge ${badge.className}">${escapeText(badge.label)}</span>`).join("")}
+    </div>
+  `;
+}
+
+function renderOutputMetaPanel(meta, options = {}) {
+  const fallbackChain = Array.isArray(meta.fallbackChain) && meta.fallbackChain.length ? meta.fallbackChain : [];
+  return `
+    <div class="output-meta-panel ${options.compact ? "compact" : ""}">
+      <span><strong>加载状态</strong>${escapeText(outputStatusLabel(meta.status))}</span>
+      <span><strong>cacheHit</strong>${escapeText(cacheStateLabel(meta.cacheHit))}</span>
+      <span><strong>loadedAt</strong>${escapeText(formatLoadedAt(meta.loadedAt))}</span>
+      <span><strong>fallback</strong>${escapeText(fallbackStateLabel(meta.isFallback))}</span>
+      <span class="output-meta-wide"><strong>fallbackChain</strong>${escapeText(fallbackChain.length ? fallbackChain.join(" > ") : "-")}</span>
+      <span class="output-meta-wide"><strong>errorSummary</strong>${escapeText(errorSummaryLabel(meta.errorSummary))}</span>
+    </div>
+  `;
+}
+
+function renderPreviewCandidateCard(item, index) {
+  const selected = item.id === viewModel.selectedPreviewId;
+  const meta = previewOutputMeta(item);
+  const actions = Array.isArray(item.actions) ? item.actions.slice(0, 4) : [];
+
+  return `
+    <article class="preview-candidate-card ${selected ? "selected" : ""}">
+      <button
+        class="preview-thumb ${selected ? "selected" : ""}"
+        type="button"
+        data-action="open-preview"
+        data-preview-id="${escapeText(item.id)}"
+        data-index="${index}"
+        aria-label="展开候选 ${index + 1} 大图"
+      >
+        <img src="${escapeText(item.url)}" alt="${escapeText(item.description)}" />
+        <span class="zoom-icon" aria-hidden="true">⌕</span>
+      </button>
+      <div class="preview-card-copy">
+        <div class="preview-card-kicker">候选方案 ${index + 1}</div>
+        <h3>${escapeText(item.title)}</h3>
+        ${renderOutputStateBadges(meta, { selected })}
+        <p>${escapeText(item.description || "该候选暂无描述。")}</p>
+        <div class="preview-safe-summary">
+          <strong>安全摘要 / safe summary</strong>
+          <span>${escapeText(meta.summary)}</span>
+        </div>
+        ${renderSafeOutputs(meta.safeOutputs, { compact: true, emptyText: "暂无候选 safe outputs" })}
+        <div class="preview-action-list" aria-label="候选关键动作">
+          ${actions.map((action) => `<span>${escapeText(action)}</span>`).join("")}
+        </div>
+        ${renderOutputMetaPanel(meta, { compact: true })}
+      </div>
+    </article>
+  `;
 }
 
 function renderAnalysisStep() {
@@ -639,37 +767,27 @@ function renderApplyPreviewStep() {
   }
 
   const canApprove = viewModel.status === "waiting_approval" && viewModel.approval.status === "waiting";
+  const selected = selectedPreview();
   const previewBody = `
     <div class="preview-section">
-      <div class="preview-grid">
-        ${viewModel.preview.items.map((item, index) => `
-          <button
-            class="preview-thumb ${item.id === viewModel.selectedPreviewId ? "selected" : ""}"
-            type="button"
-            data-action="open-preview"
-            data-preview-id="${item.id}"
-            data-index="${index}"
-            aria-label="打开 ${escapeText(item.title)}"
-          >
-            <img src="${item.url}" alt="${escapeText(item.description)}" />
-            <span class="zoom-icon" aria-hidden="true">⌕</span>
-          </button>
-        `).join("")}
+      <div class="tag-list preview-overview">
+        <span class="tag">候选数量：${escapeText(String(viewModel.preview.items.length))}</span>
+        <span class="tag">当前 candidate_id：${escapeText(selected?.candidate_id || "-")}</span>
+        <span class="tag">关键动作：${escapeText(String(selected?.actions.length || 0))}</span>
+        <span class="tag">dry-run 兼容：${escapeText(selected && selected.dry_run_compatible ? "是" : "否")}</span>
       </div>
-      <div class="tag-list">
-        <span class="tag">候选 ID（candidate_id）：${escapeText(selectedPreview()?.candidate_id || "-")}</span>
-        <span class="tag">操作数：${escapeText(String(selectedPreview()?.actions.length || 0))}</span>
-        <span class="tag">dry-run 兼容：是</span>
+      <div class="preview-card-grid">
+        ${viewModel.preview.items.map((item, index) => renderPreviewCandidateCard(item, index)).join("")}
       </div>
       ${canApprove ? `
-        <div class="approval-row">
+        <div class="approval-row readonly-approval-row">
           <div>
-            <div class="approval-title">修改任务 / 确认执行</div>
-            <div class="approval-note">当前为只读预览（Read-only preview），占位按钮不会触发真实执行。</div>
+            <div class="approval-title">只读预览门（Read-only gate）</div>
+            <div class="approval-note">当前仅展示候选方案、安全输出和状态摘要，不提供生产操作入口。</div>
           </div>
           <div class="approval-actions">
             <button class="secondary-button" type="button" data-action="modify-task">修改任务</button>
-            <button class="primary-button" type="button" disabled aria-disabled="true" title="只读预览阶段">确认执行（只读预览）</button>
+            <span class="readonly-pill">人工确认链路未在本 Console 开放</span>
           </div>
         </div>
       ` : ""}
@@ -835,17 +953,29 @@ function collectOutputEntries(value, label = "output", entries = []) {
   return entries;
 }
 
-function renderSafeOutputs(outputs) {
+function displayOutputValue(value) {
+  const text = String(value || "").trim();
+  if (isImageOutput(text)) {
+    return text.startsWith("data:image/")
+      ? "安全图片输出（safe image output）"
+      : text;
+  }
+  return text.length > 140 ? `${text.slice(0, 137)}...` : text;
+}
+
+function renderSafeOutputs(outputs, options = {}) {
   const entries = collectOutputEntries(outputs || {});
   if (!entries.length) {
-    return `<p class="empty-note compact">暂无生成结果</p>`;
+    return `<p class="empty-note compact">${escapeText(options.emptyText || "暂无生成结果")}</p>`;
   }
+  const visibleEntries = entries.slice(0, options.limit || entries.length);
 
   return `
-    <div class="output-list">
-      ${entries.map((entry) => {
+    <div class="output-list ${options.compact ? "compact" : ""}">
+      ${visibleEntries.map((entry) => {
         const value = escapeText(entry.value);
         const label = escapeText(outputLabel(entry.label));
+        const displayValue = escapeText(displayOutputValue(entry.value));
         const image = isImageOutput(entry.value)
           ? `<img src="${value}" alt="${label}" />`
           : "";
@@ -854,7 +984,7 @@ function renderSafeOutputs(outputs) {
             ${image}
             <div>
               <strong>${label}</strong>
-              <span>${value}</span>
+              <span>${displayValue}</span>
             </div>
           </div>
         `;
@@ -864,6 +994,20 @@ function renderSafeOutputs(outputs) {
 }
 
 function renderResultStep() {
+  const outputMeta = resultOutputMeta();
+  const outputSummary = `
+    <div class="result-output-panel">
+      <div class="result-output-head">
+        <div>
+          <div class="section-subtitle">输出状态</div>
+          <p>${escapeText(outputMeta.summary)}</p>
+        </div>
+        ${renderOutputStateBadges(outputMeta)}
+      </div>
+      ${renderOutputMetaPanel(outputMeta)}
+    </div>
+  `;
+
   if (viewModel.result.status === "ready") {
     return stepHtml({
       number: "5",
@@ -871,6 +1015,7 @@ function renderResultStep() {
       kicker: "结果",
       state: "done",
       body: `
+        ${outputSummary}
         <div class="result-grid">
           ${viewModel.result.items.map((item, index) => `
             <button class="result-thumb" type="button" data-action="open-result" data-index="${index}" aria-label="打开结果图">
@@ -879,7 +1024,7 @@ function renderResultStep() {
             </button>
           `).join("")}
         </div>
-        ${renderSafeOutputs(viewModel.result.outputs)}
+        ${renderSafeOutputs(outputMeta.safeOutputs)}
       `,
     });
   }
@@ -889,7 +1034,10 @@ function renderResultStep() {
     title: "生成结果",
     kicker: "结果",
     state: "",
-    body: renderSafeOutputs(viewModel.result.outputs),
+    body: `
+      ${outputSummary}
+      ${renderSafeOutputs(outputMeta.safeOutputs)}
+    `,
   });
 }
 
@@ -1054,7 +1202,7 @@ function showAnalysisFailed() {
     nextSteps: [
       "检查任务描述是否完整。",
       "检查参考图是否上传并可读。",
-      "自动重试、重新规划或生产执行能力需要在后续独立 Phase 设计。",
+      "自动修复或生产操作能力需要在后续独立 Phase 设计。",
     ],
     safeLogStatus: {
       logsAvailable: false,
@@ -1096,7 +1244,7 @@ function showPreviewFailed() {
     nextSteps: [
       "检查任务描述、参考图和画幅比例。",
       "修改任务后重新查看执行预览。",
-      "自动重试、重新规划或生产执行能力需要在后续独立 Phase 设计。",
+      "自动修复或生产操作能力需要在后续独立 Phase 设计。",
     ],
     safeLogStatus: {
       logsAvailable: false,

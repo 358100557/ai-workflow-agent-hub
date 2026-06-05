@@ -412,10 +412,11 @@
     return "";
   }
 
-  function normalizePreviewItem(item, index, fallbackItem) {
+  function normalizePreviewItem(item, index, fallbackItem, context = {}) {
     const actions = coerceArray(item.actions || item.planned_changes || item.plannedChanges)
       .map((action) => typeof action === "string" ? action : JSON.stringify(action));
-    const imagePath = extractImagePath(item);
+    const rawImagePath = extractImagePath(item);
+    const imagePath = isSafeDisplayAsset(rawImagePath) ? rawImagePath : "";
     const missingImage = !imagePath;
     if (missingImage) {
       warn("apply preview item missing image path; using mock thumbnail", {
@@ -423,6 +424,15 @@
         candidate_id: item.candidate_id || item.candidateId,
       });
     }
+    const taskOutputs = normalizeTaskOutputs(item, {
+      loadedAt: firstText(item.loadedAt, item.loaded_at, context.loadedAt),
+      cacheHit: Boolean(context.cacheHit || item.cacheHit || item.cache_hit),
+      isFallback: Boolean(context.isFallback || item.isFallback || item.is_fallback || missingImage),
+      fallbackChain: coerceArray(context.fallbackChain).length
+        ? coerceArray(context.fallbackChain)
+        : coerceArray(item.fallbackChain || item.fallback_chain),
+      errorSummary: item.errorSummary || item.error_summary || context.errorSummary,
+    });
     return {
       id: firstText(item.id, item.preview_id, item.previewId, fallbackItem.id, `preview-${index + 1}`),
       candidate_id: firstText(item.candidate_id, item.candidateId, fallbackItem.candidate_id, `candidate-${index + 1}`),
@@ -434,10 +444,18 @@
         : item.execution_allowed === undefined || item.execution_allowed === false,
       url: imagePath || fallbackItem.url,
       source: missingImage ? "mock-thumbnail-fallback" : "normalized",
+      safeSummary: taskOutputs.summary,
+      safeOutputs: taskOutputs.safeOutputs,
+      outputStatus: taskOutputs.status,
+      loadedAt: taskOutputs.loadedAt,
+      cacheHit: taskOutputs.cacheHit,
+      isFallback: taskOutputs.isFallback,
+      fallbackChain: taskOutputs.fallbackChain,
+      errorSummary: taskOutputs.errorSummary,
     };
   }
 
-  function normalizeApplyPreview(raw) {
+  function normalizeApplyPreview(raw, context = {}) {
     const fallbackItems = createMockPreviewItems(1);
     const previewList = extractPreviewList(raw);
     const rawStatus = firstText(raw && raw.status, raw && raw.preview_status, raw && raw.previewStatus).toLowerCase();
@@ -474,7 +492,7 @@
       };
     }
 
-    const items = previewList.map((item, index) => normalizePreviewItem(item, index, fallbackItems[index % fallbackItems.length]));
+    const items = previewList.map((item, index) => normalizePreviewItem(item, index, fallbackItems[index % fallbackItems.length], context));
     const selectedPreviewId = firstText(
       raw && raw.selectedPreviewId,
       raw && raw.selected_preview_id,
@@ -688,6 +706,113 @@
       logsAvailable: Boolean(raw.logsAvailable || raw.logs_available || raw.logs_path || raw.logsPath),
       executionPlanAvailable: Boolean(raw.executionPlanAvailable || raw.execution_plan_path || raw.executionPlanPath),
       debugArtifactAvailable: Boolean(raw.debugArtifactAvailable || raw.debug_artifact_available || raw["adapter" + "_result_path"] || raw.adapterResultPath),
+    };
+  }
+
+  function hasDisplayableValue(value) {
+    if (!value) return false;
+    if (typeof value === "string") return Boolean(value.trim());
+    if (Array.isArray(value)) return value.length > 0;
+    if (isObject(value)) return Object.keys(value).length > 0;
+    return false;
+  }
+
+  function firstSafeObject(...values) {
+    return values.find((value) => isObject(value)) || undefined;
+  }
+
+  function safeOutputText(value) {
+    if (typeof value !== "string") return "";
+    const text = value.replace(/\s+/g, " ").trim();
+    if (!text) return "";
+    if (/^[a-zA-Z]:[\\/]/.test(text)) return "";
+    if (text.startsWith("\\\\")) return "";
+    if (text.includes("..")) return "";
+    if (/(api[_-]?key|authorization|credential|secret|token|stdout|stderr|raw[_ -]?payload|process\.env|internal[_ -]?path|absolute[_ -]?path|provider|command|cli)/i.test(text)) return "";
+    return text.length > 220 ? `${text.slice(0, 217)}...` : text;
+  }
+
+  function firstSafeOutputText(...values) {
+    for (const value of values) {
+      const safe = safeOutputText(value);
+      if (safe) return safe;
+    }
+    return "";
+  }
+
+  function sanitizeOutputErrorSummary(rawSummary) {
+    if (!isObject(rawSummary)) return undefined;
+    const errorName = safeOutputText(rawSummary.errorName || rawSummary.error_name);
+    const errorMessage = safeOutputText(rawSummary.errorMessage || rawSummary.error_message);
+    const source = safeOutputText(rawSummary.source);
+    const fallbackTo = safeOutputText(rawSummary.fallbackTo || rawSummary.fallback_to);
+    const safe = {};
+    if (errorName) safe.errorName = errorName;
+    if (errorMessage) safe.errorMessage = errorMessage;
+    if (source) safe.source = source;
+    if (fallbackTo) safe.fallbackTo = fallbackTo;
+    return Object.keys(safe).length ? safe : undefined;
+  }
+
+  function firstSanitizedOutputs(...values) {
+    for (const value of values) {
+      const safeOutputs = sanitizeOutputs(value);
+      if (hasDisplayableValue(safeOutputs)) return safeOutputs;
+    }
+    return {};
+  }
+
+  function normalizeTaskOutputs(rawTask, context = {}) {
+    const raw = isObject(rawTask) ? rawTask : {};
+    const rawResult = isObject(raw.result) ? raw.result : {};
+    const fallbackChain = (coerceArray(context.fallbackChain).length
+      ? coerceArray(context.fallbackChain)
+      : coerceArray(raw.fallbackChain || raw.fallback_chain))
+      .map(safeFailureText)
+      .filter(Boolean);
+    const safeOutputs = firstSanitizedOutputs(
+      rawResult.safe_outputs,
+      rawResult.safeOutputs,
+      rawResult.outputs,
+      raw.safe_outputs,
+      raw.safeOutputs,
+      raw.outputs,
+      raw.expected_outputs,
+      raw.expectedOutputs,
+    );
+    const statusSource = Object.keys(rawResult).length ? rawResult : raw;
+    const errorSummary = sanitizeOutputErrorSummary(firstSafeObject(
+      context.errorSummary,
+      raw.errorSummary,
+      raw.error_summary,
+      rawResult.errorSummary,
+      rawResult.error_summary,
+    ));
+
+    return {
+      status: resultStatus(statusSource, safeOutputs),
+      summary: firstSafeOutputText(
+        rawResult.safe_summary,
+        rawResult.safeSummary,
+        rawResult.summary,
+        raw.safe_summary,
+        raw.safeSummary,
+        raw.summary,
+        raw.description,
+      ),
+      safeOutputs,
+      loadedAt: firstText(context.loadedAt, raw.loadedAt, raw.loaded_at, rawResult.loadedAt, rawResult.loaded_at),
+      cacheHit: Boolean(context.cacheHit || raw.cacheHit || raw.cache_hit || rawResult.cacheHit || rawResult.cache_hit),
+      isFallback: Boolean(
+        context.isFallback ||
+        raw.isFallback ||
+        raw.is_fallback ||
+        rawResult.isFallback ||
+        rawResult.is_fallback ||
+        fallbackChain.some((item) => item.includes("_failed") || item.includes("mock_success"))
+      ),
+      fallbackChain,
+      errorSummary,
     };
   }
 
@@ -962,16 +1087,26 @@
 
   function normalizeToWorkflowViewModel(raw, meta = {}) {
     if (!raw) return fallbackToMock("empty task workflow input");
-    const preview = normalizeApplyPreview(raw.preview || raw.apply_preview || raw.applyPreview || raw.candidate_apply_previews || raw.candidateApplyPreviews);
+    const fallbackChain = clone(coerceArray(meta.fallbackChain || raw.fallbackChain));
+    const outputContext = {
+      loadedAt: firstText(meta.loadedAt, raw.loadedAt),
+      cacheHit: Boolean(meta.cacheHit || raw.cacheHit),
+      isFallback: Boolean(meta.isFallback || raw.isFallback),
+      fallbackChain,
+      errorSummary: meta.errorSummary || raw.errorSummary,
+    };
+    const preview = normalizeApplyPreview(raw.preview || raw.apply_preview || raw.applyPreview || raw.candidate_apply_previews || raw.candidateApplyPreviews, outputContext);
     const status = normalizeTaskStatus(raw.status, {
       hasApplyPreview: preview.items.length > 0,
       requiresManualConfirm: preview.requiresManualConfirm,
       previewStatus: preview.status,
       executionStatus: raw.execution && raw.execution.status,
     });
-    const result = resultViewFromSafeResult(normalizeResult(raw.result));
+    const normalizedResult = normalizeResult(raw.result);
+    const result = Object.assign(resultViewFromSafeResult(normalizedResult), {
+      outputSummary: normalizeTaskOutputs(raw, outputContext),
+    });
     const selectedPreviewId = firstText(raw.selectedPreviewId, raw.selected_preview_id, preview.selectedPreviewId);
-    const fallbackChain = clone(coerceArray(meta.fallbackChain || raw.fallbackChain));
     const businessTaskFields = normalizeBusinessTaskFields(raw, { preview, result });
     const analysis = mergeBusinessTaskFieldsIntoAnalysis(normalizeAnalysis(raw.analysis, status), businessTaskFields);
 
@@ -1442,6 +1577,7 @@
     normalizeApplyPreview,
     normalizeResult,
     sanitizeOutputs,
+    normalizeTaskOutputs,
     normalizeBusinessTaskFields,
     normalizeToWorkflowViewModel,
     fallbackToMock,

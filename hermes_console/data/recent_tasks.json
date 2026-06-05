@@ -6,7 +6,13 @@
     "mode": "image",
     "status": "waiting_approval",
     "statusLabel": "等待确认",
+    "thumbnailUrl": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%209'%3E%3Crect%20width='16'%20height='9'%20fill='%230f172a'/%3E%3Cpath%20d='M2%207h10l2-2H5z'%20fill='%23e5e7eb'/%3E%3Ccircle%20cx='5'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3Ccircle%20cx='11'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3C/svg%3E",
     "createdAt": "2026-06-03T09:00:00.000Z",
-    "updatedAt": "2026-06-03T09:30:00.000Z"
+    "updatedAt": "2026-06-03T09:30:00.000Z",
+    "loadedAt": "2026-06-03T09:31:00.000Z",
+    "cacheHit": false,
+    "fallbackChain": [
+      "api_readonly_success"
+    ]
   }
 ]

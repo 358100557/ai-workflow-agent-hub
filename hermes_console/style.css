@@ -922,6 +922,88 @@ p {
   gap: 10px;
 }
 
+.preview-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.preview-candidate-card {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.9fr) minmax(0, 1.1fr);
+  gap: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #fff;
+  padding: 10px;
+  box-shadow: 0 8px 22px rgba(20, 26, 40, 0.04);
+}
+
+.preview-candidate-card.selected {
+  border-color: rgba(49, 87, 213, 0.48);
+  background: #fbfdff;
+}
+
+.preview-card-copy {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 7px;
+}
+
+.preview-card-kicker {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.preview-card-copy h3 {
+  color: #111827;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.preview-card-copy p,
+.preview-safe-summary span,
+.preview-action-list span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+}
+
+.preview-safe-summary {
+  display: grid;
+  gap: 3px;
+  border-left: 3px solid #bfdbfe;
+  background: #f8fbff;
+  padding: 7px 8px;
+}
+
+.preview-safe-summary strong {
+  color: #1f2937;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.preview-action-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.preview-action-list span {
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: var(--surface-soft);
+  padding: 3px 7px;
+  font-weight: 700;
+}
+
+.preview-overview {
+  margin-bottom: 4px;
+}
+
 .preview-thumb,
 .result-thumb {
   position: relative;
@@ -950,6 +1032,11 @@ p {
   margin-top: 10px;
 }
 
+.output-list.compact {
+  gap: 6px;
+  margin-top: 0;
+}
+
 .output-card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -959,6 +1046,10 @@ p {
   border-radius: 8px;
   background: var(--surface-soft);
   padding: 9px;
+}
+
+.output-list.compact .output-card {
+  padding: 7px;
 }
 
 .output-card img {
@@ -985,6 +1076,115 @@ p {
   overflow-wrap: anywhere;
   font-size: 12px;
   line-height: 1.45;
+}
+
+.output-state-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.output-state-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #475569;
+  padding: 2px 7px;
+  font-size: 11.5px;
+  font-weight: 850;
+}
+
+.output-state-badge::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  content: "";
+}
+
+.output-state-badge.selected {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.output-state-badge.cached {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.output-state-badge.fallback {
+  border-color: #fed7aa;
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.output-state-badge.readonly {
+  border-color: #ddd6fe;
+  background: #f5f3ff;
+  color: #6d28d9;
+}
+
+.output-meta-panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  padding: 8px;
+}
+
+.output-meta-panel.compact {
+  grid-template-columns: 1fr;
+  padding: 7px;
+}
+
+.output-meta-panel span {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.output-meta-panel strong {
+  color: #1f2937;
+  font-size: 11px;
+  font-weight: 850;
+}
+
+.output-meta-wide {
+  grid-column: 1 / -1;
+}
+
+.result-output-panel {
+  display: grid;
+  gap: 9px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #fff;
+  padding: 11px;
+}
+
+.result-output-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.result-output-head p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
 }
 
 .preview-thumb img,
@@ -1478,6 +1678,7 @@ p {
   }
 
   .preview-grid,
+  .preview-card-grid,
   .skeleton-grid {
     grid-template-columns: repeat(2, minmax(150px, 1fr));
   }
@@ -1510,9 +1711,20 @@ p {
   .analysis-grid,
   .review-grid,
   .preview-grid,
+  .preview-card-grid,
   .skeleton-grid,
   .composer-options,
   .composer-input-row {
+    grid-template-columns: 1fr;
+  }
+
+  .preview-candidate-card,
+  .result-output-head {
+    grid-template-columns: 1fr;
+    flex-direction: column;
+  }
+
+  .output-meta-panel {
     grid-template-columns: 1fr;
   }
 }

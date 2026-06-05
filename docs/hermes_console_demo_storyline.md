@@ -193,9 +193,23 @@ Phase 10D-2 在不改变 UI Baseline 和执行链路的前提下，为小米 SU7
 
 这些字段只用于 Console 展示和录屏讲解，进入 UI 前仍由 workflowDataAdapter 归一化为 normalized safe view model。UI 不直接读取 raw payload、provider 信息、token、stdout、stderr、cli、command、内部路径或绝对路径。
 
-本阶段不会新增执行按钮，不 retry，不 replan，不 real-run，也不改变 workflow / provider / task schema。真实 outputs 展示增强会在后续 10D-3 中继续按脱敏规则处理。
+本阶段不会新增执行按钮，不 retry，不 replan，不 real-run，也不改变 workflow / provider / task schema。Phase 10D-3 已在此基础上增强真实 outputs 的只读展示，继续按脱敏规则处理。
 
-## 12. 未来扩展方向
+## 12. Phase 10D-3｜真实 outputs 展示增强
+
+Phase 10D-3 的目标是让观众不仅看到 Apply Preview 有多个候选方案，也能看到每个候选的安全输出状态。小米 SU7 Demo Sample 中，每个候选卡片都包含：
+
+- 缩略图：来自安全可展示图片字段，只允许 data image、相对图片路径或 http(s) 图片链接；绝对路径、内部路径和上级目录路径会被过滤。
+- 安全摘要 / safe summary：说明该候选的业务方向，例如黄昏高架速度感、未来城市霓虹、低机位车身反射或城市天际线远景。
+- safe outputs：仅展示经过 `sanitizeOutputs` 和 `normalizeTaskOutputs` 处理后的安全图片输出，不展示 raw result 或内部产物。
+- 状态 badge：已选择、缓存命中或最新读取、fallback 使用或未使用 fallback、只读模式。
+- 加载元信息：loadedAt、cacheHit、fallback、fallbackChain、errorSummary，均为摘要字段。
+
+输出结果区也使用同一套 normalized safe view model。`result.outputSummary.safeOutputs` 用于结果卡片展示，`loadedAt / cacheHit / fallbackChain / errorSummary` 用于说明数据来自哪条只读链路。若 read-only API 不可用，Console 会展示 fallback 摘要；若没有错误，则 errorSummary 显示为“无错误摘要”。
+
+本阶段仍保持 read-only：Apply Preview 候选卡片只能展开大图查看，不触发真实 API，不调用 provider，不进入 real-run，不提供生产操作入口。UI 不展示 raw payload、token、api_key、stdout、stderr、cli、command、internal_path、absolute_path、env 或 credential。所有输出必须先进入 workflowDataAdapter 的 safe filter / normalizeResult / sanitizeOutputs / normalizeTaskOutputs，再进入界面。
+
+## 13. 未来扩展方向
 
 Phase 10C-3｜Demo Sample Task / 样本任务优化
 
@@ -217,7 +231,7 @@ Packaging｜作品集 / Demo 封装
 
 整理录屏、截图、文档和说明文字，让 Hermes Console 可以作为作品集或面试 Demo 被快速理解。
 
-## 13. 录屏注意事项
+## 14. 录屏注意事项
 
 - 不要说“已经全自动生产广告素材”，应表述为“支持未来接入真实业务链路”。
 - 不要把 Apply Preview 说成真实生成结果，它是执行预览和确认前的计划展示。
