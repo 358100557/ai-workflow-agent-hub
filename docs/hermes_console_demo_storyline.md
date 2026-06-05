@@ -209,7 +209,29 @@ Phase 10D-3 的目标是让观众不仅看到 Apply Preview 有多个候选方�
 
 本阶段仍保持 read-only：Apply Preview 候选卡片只能展开大图查看，不触发真实 API，不调用 provider，不进入 real-run，不提供生产操作入口。UI 不展示 raw payload、token、api_key、stdout、stderr、cli、command、internal_path、absolute_path、env 或 credential。所有输出必须先进入 workflowDataAdapter 的 safe filter / normalizeResult / sanitizeOutputs / normalizeTaskOutputs，再进入界面。
 
-## 13. 未来扩展方向
+## 13. 真实业务链路叙事
+
+Phase 10D-4 增强的是“这条业务链路如何被看懂”，不是新增执行能力。Console 页面新增轻量业务链路摘要，用来解释小米 SU7 Demo Sample 如何从自然语言需求进入 Hermes 的可控工作流。
+
+1. 输入需求：
+用户用自然语言描述一张小米 SU7 未来城市广告图需求，包括主体、场景、画幅、光效和视觉风格。该需求是脱敏演示样本，不代表真实商业项目，也不使用小米官方素材。
+
+2. Hermes 理解：
+系统将自然语言整理为业务目标、主体、场景、画幅、光效、风格方向和约束信息。UI 只展示 normalized safe view model，不展示 raw task、raw payload 或内部路径。
+
+3. Apply Preview：
+系统把任务转成多个候选方案，让用户先确认方向。候选卡片展示摘要、缩略图、关键动作和 safe outputs；当前只读 Console 不触发真实生成，不调用 provider，也不进入 real-run。
+
+4. Outputs：
+生成结果区域仅展示脱敏 safe outputs，用于演示结果追踪能力。它不会展示 provider 调用信息、payload、token、stdout、stderr 或内部路径。
+
+5. Failure Review：
+失败复盘展示安全摘要、fallbackChain 和下一步人工建议；不自动修复、不 retry、不 replan、不真实执行。它的作用是让异常和回退可复盘，而不是绕过人工确认。
+
+6. 价值：
+这条链路展示 Hermes 如何将 AIGC 创作任务从散乱需求整理成可分析、可预览、可追踪、可复盘的工作流。当前能力边界仍是 read-only 展示，真实执行需要后续独立 Phase 设计 Manual Gate 与 real-run 边界。
+
+## 14. 未来扩展方向
 
 Phase 10C-3｜Demo Sample Task / 样本任务优化
 
@@ -231,7 +253,7 @@ Packaging｜作品集 / Demo 封装
 
 整理录屏、截图、文档和说明文字，让 Hermes Console 可以作为作品集或面试 Demo 被快速理解。
 
-## 14. 录屏注意事项
+## 15. 录屏注意事项
 
 - 不要说“已经全自动生产广告素材”，应表述为“支持未来接入真实业务链路”。
 - 不要把 Apply Preview 说成真实生成结果，它是执行预览和确认前的计划展示。

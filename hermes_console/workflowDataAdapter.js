@@ -874,8 +874,8 @@
     const nextSteps = safeFailureTextList(safeFailureField(raw, "next_steps", "nextSteps"), [
       "\u68c0\u67e5\u4efb\u52a1\u63cf\u8ff0\u662f\u5426\u5b8c\u6574\u3002",
       "\u68c0\u67e5 API \u6570\u636e\u6e90\u6216\u672c\u5730\u6837\u672c\u662f\u5426\u53ef\u7528\u3002",
-      "\u786e\u8ba4\u6267\u884c\u9884\u89c8\u540e\uff0c\u518d\u8fdb\u5165\u540e\u7eed\u771f\u5b9e\u6267\u884c\u9636\u6bb5\u3002",
-      "\u81ea\u52a8\u91cd\u8bd5\u3001\u91cd\u65b0\u89c4\u5212\u6216\u751f\u4ea7\u6267\u884c\u80fd\u529b\u9700\u5728\u540e\u7eed\u72ec\u7acb Phase \u8bbe\u8ba1\u3002",
+      "\u9605\u8bfb Apply Preview \u540e\uff0c\u7531\u540e\u7eed\u72ec\u7acb\u94fe\u8def\u5904\u7406\u4eba\u5de5\u786e\u8ba4\u3002",
+      "\u81ea\u52a8\u4fee\u590d\u6216\u751f\u4ea7\u64cd\u4f5c\u80fd\u529b\u9700\u5728\u540e\u7eed\u72ec\u7acb Phase \u8bbe\u8ba1\u3002",
     ]);
 
     return {
@@ -975,6 +975,65 @@
         safeBusinessField(source, "execution_summary", "executionSummary"),
         raw.message,
         result.summary,
+      )),
+    };
+  }
+
+  function normalizeWorkflowStory(rawWorkflowStory, context = {}) {
+    const raw = isObject(rawWorkflowStory) ? rawWorkflowStory : {};
+    const fallbackGoal = context.businessTaskFields && context.businessTaskFields.businessGoal
+      ? context.businessTaskFields.businessGoal
+      : "\u8be5 Demo \u5c55\u793a Hermes \u5982\u4f55\u628a AIGC \u5e7f\u544a\u56fe\u4efb\u52a1\u6574\u7406\u6210\u53ef\u9884\u89c8\u3001\u53ef\u8ffd\u8e2a\u3001\u53ef\u590d\u76d8\u7684\u5de5\u4f5c\u6d41\u3002";
+    const fallbackSteps = [
+      {
+        label: "\u4efb\u52a1\u8f93\u5165",
+        summary: "\u7528\u6237\u7528\u81ea\u7136\u8bed\u8a00\u63cf\u8ff0\u5e7f\u544a\u56fe\u9700\u6c42\uff0c\u5e76\u9009\u62e9\u6a21\u578b\u4e0e\u753b\u5e45\u3002",
+      },
+      {
+        label: "Hermes \u7406\u89e3",
+        summary: "\u7cfb\u7edf\u63d0\u53d6\u4e3b\u4f53\u3001\u573a\u666f\u3001\u65f6\u95f4\u3001\u5149\u6548\u3001\u98ce\u683c\u548c\u8f93\u51fa\u6bd4\u4f8b\u3002",
+      },
+      {
+        label: "\u6267\u884c\u9884\u89c8",
+        summary: "\u5728\u771f\u5b9e\u6267\u884c\u524d\u751f\u6210\u5019\u9009\u65b9\u6848\uff0c\u8ba9\u7528\u6237\u5148\u786e\u8ba4\u65b9\u5411\u3002",
+      },
+      {
+        label: "\u5b89\u5168\u8f93\u51fa",
+        summary: "\u7ed3\u679c\u533a\u57df\u53ea\u5c55\u793a\u8131\u654f\u540e\u7684 safe outputs\uff0c\u4e0d\u66b4\u9732\u654f\u611f\u5b57\u6bb5\u6216\u5185\u90e8\u8def\u5f84\u3002",
+      },
+      {
+        label: "\u5931\u8d25\u590d\u76d8",
+        summary: "\u5982\u53d1\u751f\u5931\u8d25\u6216\u56de\u9000\uff0c\u4ec5\u5c55\u793a\u5b89\u5168\u6458\u8981\u548c\u4eba\u5de5\u5efa\u8bae\uff0c\u4e0d\u81ea\u52a8\u4fee\u590d\u6216\u6267\u884c\u3002",
+      },
+    ];
+    const rawSteps = coerceArray(raw.workflow_steps || raw.workflowSteps);
+    const workflowSteps = (rawSteps.length ? rawSteps : fallbackSteps)
+      .map((step) => {
+        const source = isObject(step) ? step : {};
+        return {
+          label: safeBusinessText(firstText(source.label)),
+          summary: safeBusinessText(firstText(source.summary)),
+        };
+      })
+      .filter((step) => step.label && step.summary)
+      .slice(0, 6);
+
+    return {
+      headline: safeBusinessText(firstText(
+        raw.headline,
+        "\u4ece\u81ea\u7136\u8bed\u8a00\u5e7f\u544a\u9700\u6c42\u5230\u53ef\u786e\u8ba4\u7684\u751f\u6210\u9884\u89c8",
+      )),
+      businessGoal: safeBusinessText(firstText(raw.business_goal, raw.businessGoal, fallbackGoal)),
+      workflowSteps,
+      manualGateNote: safeBusinessText(firstText(
+        raw.manual_gate_note,
+        raw.manualGateNote,
+        "\u5f53\u524d Console \u5904\u4e8e\u53ea\u8bfb\u9884\u89c8\u6a21\u5f0f\uff0c\u771f\u5b9e\u6267\u884c\u9700\u5728\u540e\u7eed\u72ec\u7acb Phase \u4e2d\u7ecf\u8fc7\u4eba\u5de5\u786e\u8ba4\u3002",
+      )),
+      demoValue: safeBusinessText(firstText(
+        raw.demo_value,
+        raw.demoValue,
+        "\u8be5\u94fe\u8def\u5c55\u793a Hermes \u5982\u4f55\u628a AIGC \u521b\u4f5c\u4efb\u52a1\u4ece\u96f6\u6563\u9700\u6c42\u6574\u7406\u6210\u53ef\u63a7\u3001\u53ef\u8ffd\u8e2a\u3001\u53ef\u590d\u76d8\u7684\u5de5\u4f5c\u6d41\u3002",
       )),
     };
   }
@@ -1109,6 +1168,7 @@
     const selectedPreviewId = firstText(raw.selectedPreviewId, raw.selected_preview_id, preview.selectedPreviewId);
     const businessTaskFields = normalizeBusinessTaskFields(raw, { preview, result });
     const analysis = mergeBusinessTaskFieldsIntoAnalysis(normalizeAnalysis(raw.analysis, status), businessTaskFields);
+    const workflowStory = normalizeWorkflowStory(raw.workflow_story || raw.workflowStory, { businessTaskFields, preview, result });
 
     return {
       taskId: firstText(raw.taskId, raw.task_id, raw.id, "mock_task_001"),
@@ -1132,6 +1192,7 @@
       }, raw.cancellation || {}),
       analysis,
       businessTaskFields,
+      workflowStory,
       preview: {
         status: preview.status,
         selectedPreviewId,
@@ -1578,6 +1639,7 @@
     normalizeResult,
     sanitizeOutputs,
     normalizeTaskOutputs,
+    normalizeWorkflowStory,
     normalizeBusinessTaskFields,
     normalizeToWorkflowViewModel,
     fallbackToMock,

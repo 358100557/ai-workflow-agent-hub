@@ -695,6 +695,13 @@ p {
   line-height: 1.65;
 }
 
+.step-narrative {
+  margin-bottom: 9px;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 .task-prompt {
   color: #1f2937;
   font-size: 14.5px;
@@ -727,6 +734,94 @@ p {
   border-radius: 8px;
   background: var(--surface-soft);
   padding: 11px 12px;
+}
+
+.workflow-story-card {
+  display: grid;
+  gap: 11px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 12px;
+  box-shadow: 0 8px 24px rgba(20, 26, 40, 0.04);
+}
+
+.workflow-story-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.story-eyebrow {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 850;
+}
+
+.workflow-story-card h2 {
+  color: #111827;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.workflow-story-card p {
+  color: #334155;
+  font-size: 13.5px;
+  line-height: 1.62;
+}
+
+.story-phase-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.story-phase-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  border: 1px solid #dbeafe;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1e40af;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.story-phase-chip strong {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.story-note-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.story-note-grid span,
+.manual-gate-note,
+.output-safe-note {
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  color: #475569;
+  padding: 8px 9px;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.manual-gate-note {
+  border-color: #fed7aa;
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+.output-safe-note {
+  background: #f8fbff;
 }
 
 .analysis-card strong {
@@ -1719,12 +1814,14 @@ p {
   }
 
   .preview-candidate-card,
-  .result-output-head {
+  .result-output-head,
+  .workflow-story-head {
     grid-template-columns: 1fr;
     flex-direction: column;
   }
 
-  .output-meta-panel {
+  .output-meta-panel,
+  .story-note-grid {
     grid-template-columns: 1fr;
   }
 }

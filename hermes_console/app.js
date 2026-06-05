@@ -410,6 +410,7 @@ function stepHtml({ number, title, kicker, state, body }) {
 function renderTimeline() {
   const steps = [
     renderTaskInputStep(),
+    renderWorkflowStoryStep(),
     renderDataStatusStep(),
     renderAnalysisStep(),
     renderApplyPreviewStep(),
@@ -418,6 +419,71 @@ function renderTimeline() {
     renderResultStep(),
   ].filter(Boolean);
   elements.workflowTimeline.innerHTML = steps.join("");
+}
+
+function workflowStory() {
+  const story = viewModel && viewModel.workflowStory ? viewModel.workflowStory : {};
+  const defaultSteps = [
+    { label: "任务输入", summary: "用户输入广告图需求，包含主体、场景、画幅和视觉方向。" },
+    { label: "Hermes 理解", summary: "系统提取业务目标、主体、场景、光效、风格和约束。" },
+    { label: "执行预览", summary: "候选方案用于人工确认生成方向，当前不触发真实执行。" },
+    { label: "安全输出", summary: "只展示脱敏 safe outputs，用于演示结果追踪能力。" },
+    { label: "失败复盘", summary: "展示安全复盘摘要和下一步人工建议，不自动修复或重试。" },
+  ];
+  return {
+    headline: story.headline || "从需求到预览",
+    businessGoal: story.businessGoal || "该 Demo 展示 Hermes 如何将一条 AIGC 创作需求，从自然语言输入整理为可分析、可预览、可追踪、可复盘的任务流程。",
+    workflowSteps: Array.isArray(story.workflowSteps) && story.workflowSteps.length ? story.workflowSteps : defaultSteps,
+    manualGateNote: story.manualGateNote || "当前为只读预览模式。候选方案仅用于确认方向，不会触发真实生成。",
+    demoValue: story.demoValue || "这条链路用于展示 AIGC 任务管理流程，而非真实商业交付。",
+  };
+}
+
+function workflowStepSummary(label, fallback) {
+  const normalized = String(label || "").trim();
+  const step = workflowStory().workflowSteps.find((item) => item.label === normalized);
+  return step && step.summary ? step.summary : fallback;
+}
+
+function storyPhaseRailHtml(steps) {
+  const safeSteps = Array.isArray(steps) ? steps.slice(0, 6) : [];
+  return `
+    <div class="story-phase-rail" aria-label="业务链路阶段">
+      ${safeSteps.map((step, index) => `
+        <span class="story-phase-chip">
+          <strong>${escapeText(String(index + 1).padStart(2, "0"))}</strong>
+          ${escapeText(step.label)}
+        </span>
+      `).join("")}
+    </div>
+  `;
+}
+
+function renderWorkflowStoryStep() {
+  const story = workflowStory();
+  return stepHtml({
+    number: "B",
+    title: "业务链路",
+    kicker: "从需求到预览",
+    state: "done",
+    body: `
+      <section class="workflow-story-card" aria-label="真实业务链路叙事">
+        <div class="workflow-story-head">
+          <div>
+            <div class="story-eyebrow">Real business workflow story</div>
+            <h2>${escapeText(story.headline)}</h2>
+          </div>
+          <span class="readonly-pill">Read-only preview</span>
+        </div>
+        <p>${escapeText(story.businessGoal)}</p>
+        ${storyPhaseRailHtml(story.workflowSteps)}
+        <div class="story-note-grid">
+          <span>${escapeText(story.manualGateNote)}</span>
+          <span>${escapeText(story.demoValue)}</span>
+        </div>
+      </section>
+    `,
+  });
 }
 
 function safeSummaryHtml() {
@@ -462,6 +528,7 @@ function renderDataStatusStep() {
         <span class="readonly-pill">回退：${escapeText(fallbackStateLabel(viewModel.isFallback))}</span>
         <span class="readonly-pill">加载时间：${escapeText(formatLoadedAt(viewModel.loadedAt))}</span>
       </div>
+      <p class="step-narrative">数据只通过 read-only API、静态 JSON 或 mock fallback 读取，进入 UI 前先归一化为安全 view model。</p>
       <details class="details-panel">
         <summary>只读详情</summary>
         ${sourceMetaHtml(viewModel)}
@@ -481,6 +548,7 @@ function renderTaskInputStep() {
     kicker: viewModel.mode === "video" ? "视频占位" : "图像任务",
     state: "done",
     body: `
+      <p class="step-narrative">${escapeText(workflowStepSummary("任务输入", "用户输入广告图需求，包含主体、场景、画幅和视觉方向。"))}</p>
       <p class="task-prompt">${escapeText(viewModel.prompt || "尚未提交任务。")}</p>
       <div class="tag-list" aria-label="任务参数">
         <span class="tag">模型：${escapeText(displayModel(viewModel.options.model))}</span>
@@ -699,6 +767,7 @@ function renderAnalysisStep() {
     kicker: "意图 / 参考图 / 锁定元素",
     state: "done",
     body: `
+      <p class="step-narrative">${escapeText(workflowStepSummary("Hermes 理解", "系统提取业务目标、主体、场景、光效、风格和约束。"))}</p>
       <div class="analysis-grid">
         <div class="analysis-card">
           <strong>意图摘要</strong>
@@ -770,6 +839,8 @@ function renderApplyPreviewStep() {
   const selected = selectedPreview();
   const previewBody = `
     <div class="preview-section">
+      <p class="step-narrative">${escapeText(workflowStepSummary("执行预览", "候选方案用于人工确认生成方向，当前不触发真实执行。"))}</p>
+      <div class="manual-gate-note">${escapeText(workflowStory().manualGateNote)}</div>
       <div class="tag-list preview-overview">
         <span class="tag">候选数量：${escapeText(String(viewModel.preview.items.length))}</span>
         <span class="tag">当前 candidate_id：${escapeText(selected?.candidate_id || "-")}</span>
@@ -886,6 +957,7 @@ function renderFailureReviewStep() {
     kicker: "安全摘要 / 回退链路 / 人工建议",
     state: failureReviewState(review),
     body: `
+      <p class="step-narrative">${escapeText(workflowStepSummary("失败复盘", "展示安全复盘摘要和下一步人工建议，不自动修复或重试。"))}</p>
       <details class="failure-review-panel">
         <summary>
           <span class="review-summary-line">
@@ -1004,6 +1076,7 @@ function renderResultStep() {
         </div>
         ${renderOutputStateBadges(outputMeta)}
       </div>
+      <p class="output-safe-note">${escapeText(workflowStepSummary("安全输出", "生成结果区域仅展示脱敏后的安全输出，不包含敏感字段或内部路径。"))}</p>
       ${renderOutputMetaPanel(outputMeta)}
     </div>
   `;

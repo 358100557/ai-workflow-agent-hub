@@ -21,6 +21,34 @@
     "candidate_summary": "4 个 Apply Preview 候选方案，覆盖高架速度感、霓虹商业风、低机位车身反射和城市天际线远景。",
     "execution_summary": "已生成只读执行预览，等待人工确认；当前不触发真实执行。"
   },
+  "workflow_story": {
+    "headline": "从自然语言广告需求到可确认的生成预览",
+    "business_goal": "为小米 SU7 构建一张未来城市主题的横版广告视觉，用于演示 AIGC 广告图任务的拆解、预览和结果追踪。",
+    "workflow_steps": [
+      {
+        "label": "任务输入",
+        "summary": "用户用自然语言描述广告图需求，并选择模型与画幅。"
+      },
+      {
+        "label": "Hermes 理解",
+        "summary": "系统提取主体、场景、时间、光效、风格和输出比例。"
+      },
+      {
+        "label": "执行预览",
+        "summary": "在真实执行前生成候选方案，让用户先确认方向。"
+      },
+      {
+        "label": "安全输出",
+        "summary": "结果区域只展示脱敏后的 safe outputs，不暴露敏感字段或内部路径。"
+      },
+      {
+        "label": "失败复盘",
+        "summary": "如发生失败或回退，仅展示安全摘要和人工建议，不自动修复或执行。"
+      }
+    ],
+    "manual_gate_note": "当前 Console 处于只读预览模式，真实执行需在后续独立 Phase 中经过人工确认。",
+    "demo_value": "该链路展示了 Hermes 如何把 AIGC 广告图任务从零散需求整理成可预览、可追踪、可复盘的工作流。"
+  },
   "options": {
     "model": "GPT Image 2.0",
     "aspectRatio": "16:9",
