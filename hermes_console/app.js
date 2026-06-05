@@ -573,11 +573,29 @@ function createFailureReview(overrides = {}) {
       "当前样本为脱敏 Demo，不代表真实商业项目。",
     ],
     fallbackChain,
+    stage: "preview_review",
+    failureType: "none",
+    severity: viewModel && viewModel.isFallback ? "warning" : "info",
+    businessImpact: viewModel && viewModel.isFallback
+      ? "当前数据源发生回退，但演示链路仍可安全展示。"
+      : "当前样本任务暂无失败，业务链路可完整展示。",
     safeLogStatus: {
       logsAvailable: Boolean(result.logsAvailable),
       executionPlanAvailable: Boolean(result.executionPlanAvailable),
       debugArtifactAvailable: Boolean(result.debugArtifactAvailable),
     },
+    manualActions: [
+      "检查任务描述是否完整。",
+      "确认 Apply Preview 候选方案是否符合业务方向。",
+      "检查 safe outputs 是否已正常展示。",
+      "真实修复或生产操作能力需要在后续独立 Phase 设计。",
+    ],
+    blockedActions: [
+      "不会自动 retry。",
+      "不会自动 replan。",
+      "不会触发 real-run。",
+      "不会调用生成服务。",
+    ],
     nextSteps: [
       "检查任务描述是否完整。",
       "阅读 Apply Preview 后，由后续独立链路处理人工确认。",
@@ -592,20 +610,55 @@ function failureReviewStatusLabel(status) {
     has_fallback: "有回退记录",
     failed: "需要人工检查",
     needs_review: "需要人工检查",
+    review_required: "需要人工检查",
+    output_pending: "输出待检查",
   };
   return labels[String(status || "").toLowerCase()] || "安全摘要";
 }
 
+function failureReviewStageLabel(stage) {
+  const labels = {
+    preview_review: "执行预览确认阶段",
+    input_analysis: "任务理解阶段",
+    apply_preview: "执行预览阶段",
+    output_validation: "输出校验阶段",
+    data_loading: "只读数据加载阶段",
+    failure_review: "失败复盘阶段",
+  };
+  return labels[String(stage || "").toLowerCase()] || stage || "未标记阶段";
+}
+
+function failureTypeLabel(type) {
+  const labels = {
+    none: "暂无失败",
+    missing_preview: "预览缺失",
+    missing_safe_output: "安全输出缺失",
+    fallback_used: "数据源回退",
+    review_required: "需要人工复盘",
+    invalid_sample: "样本字段待检查",
+  };
+  return labels[String(type || "").toLowerCase()] || type || "未标记类型";
+}
+
+function severityLabel(severity) {
+  const labels = {
+    info: "Info",
+    warning: "Warning",
+    error: "Error",
+  };
+  return labels[String(severity || "").toLowerCase()] || "Info";
+}
+
 function failureReviewState(review) {
   const status = String(review && review.status ? review.status : "").toLowerCase();
-  if (status === "failed" || status === "needs_review") return "failed";
+  if (status === "failed" || status === "needs_review" || status === "review_required") return "failed";
   if (status === "has_fallback") return "running";
   return "done";
 }
 
 function failureReviewBadgeClass(status) {
   const normalized = String(status || "").toLowerCase();
-  if (["no_failure", "has_fallback", "failed", "needs_review"].includes(normalized)) return normalized;
+  if (["no_failure", "has_fallback", "failed", "needs_review", "review_required", "output_pending"].includes(normalized)) return normalized;
   return "no_failure";
 }
 
@@ -625,6 +678,20 @@ function fallbackChainHtml(chain) {
     return `<span class="review-chain-empty">暂无回退链路</span>`;
   }
   return items.map((item) => `<span class="review-chain-item">${escapeText(item)}</span>`).join("");
+}
+
+function severityBadgeHtml(severity) {
+  const normalized = String(severity || "info").toLowerCase();
+  const safeClass = ["info", "warning", "error"].includes(normalized) ? normalized : "info";
+  return `<span class="severity-badge ${safeClass}">${escapeText(severityLabel(safeClass))}</span>`;
+}
+
+function blockedActionsHtml(items) {
+  const list = Array.isArray(items) ? items.filter(Boolean) : [];
+  if (!list.length) {
+    return `<span class="blocked-action-chip">暂无阻止动作</span>`;
+  }
+  return list.map((item) => `<span class="blocked-action-chip">${escapeText(item)}</span>`).join("");
 }
 
 function previewOutputMeta(item) {
@@ -950,6 +1017,7 @@ function renderExecutionStep() {
 function renderFailureReviewStep() {
   const review = viewModel.failureReview || createFailureReview();
   const status = String(review.status || "no_failure").toLowerCase();
+  const manualActions = Array.isArray(review.manualActions) && review.manualActions.length ? review.manualActions : review.nextSteps;
   const logStatus = review.safeLogStatus || {};
   return stepHtml({
     number: "R",
@@ -972,6 +1040,22 @@ function renderFailureReviewStep() {
               <span>${escapeText(failureReviewStatusLabel(status))}</span>
             </div>
             <div class="review-card">
+              <strong>发生阶段</strong>
+              <span>${escapeText(failureReviewStageLabel(review.stage))}</span>
+            </div>
+            <div class="review-card">
+              <strong>失败类型</strong>
+              <span>${escapeText(failureTypeLabel(review.failureType))}</span>
+            </div>
+            <div class="review-card">
+              <strong>严重程度</strong>
+              <span>${severityBadgeHtml(review.severity)}</span>
+            </div>
+            <div class="review-card review-card-wide">
+              <strong>业务影响</strong>
+              <span>${escapeText(review.businessImpact || "当前暂无业务影响信息。")}</span>
+            </div>
+            <div class="review-card">
               <strong>安全日志状态</strong>
               <div class="review-log-grid">
                 <span>日志可用：${escapeText(yesNo(logStatus.logsAvailable))}</span>
@@ -981,6 +1065,8 @@ function renderFailureReviewStep() {
               </div>
             </div>
           </div>
+          <div class="section-subtitle">复盘摘要</div>
+          <p class="review-impact-note">${escapeText(review.summary || "当前任务暂无失败信息。")}</p>
           <div class="section-subtitle">可能原因</div>
           <ul class="review-list">
             ${listItemsHtml(review.possibleCauses, "当前暂无失败信息。")}
@@ -989,10 +1075,14 @@ function renderFailureReviewStep() {
           <div class="review-chain">
             ${fallbackChainHtml(review.fallbackChain)}
           </div>
-          <div class="section-subtitle">下一步人工建议</div>
+          <div class="section-subtitle">人工处理建议（Manual actions）</div>
           <ol class="review-list ordered">
-            ${listItemsHtml(review.nextSteps, "当前无需进一步处理。")}
+            ${listItemsHtml(manualActions, "当前无需进一步处理。")}
           </ol>
+          <div class="section-subtitle">已阻止动作（Blocked actions）</div>
+          <div class="blocked-action-list">
+            ${blockedActionsHtml(review.blockedActions)}
+          </div>
           <p class="review-safe-note">此区域只展示安全复盘摘要，不包含原始错误、堆栈、敏感字段或外部调用信息。</p>
         </div>
       </details>
@@ -1266,6 +1356,10 @@ function showAnalysisFailed() {
   };
   viewModel.failureReview = createFailureReview({
     status: "failed",
+    stage: "input_analysis",
+    failureType: "review_required",
+    severity: "error",
+    businessImpact: "任务理解阶段未形成可用分析摘要，需要人工检查输入内容和参考图状态。",
     summary: "Hermes 分析失败，已生成安全复盘摘要。",
     possibleCauses: [
       "任务描述可能不完整。",
@@ -1276,6 +1370,16 @@ function showAnalysisFailed() {
       "检查任务描述是否完整。",
       "检查参考图是否上传并可读。",
       "自动修复或生产操作能力需要在后续独立 Phase 设计。",
+    ],
+    manualActions: [
+      "检查任务描述是否完整。",
+      "检查参考图是否上传并可读。",
+      "确认样本数据仍为脱敏演示内容。",
+    ],
+    blockedActions: [
+      "不会自动 retry。",
+      "不会自动 replan。",
+      "不会触发 real-run。",
     ],
     safeLogStatus: {
       logsAvailable: false,
@@ -1308,6 +1412,10 @@ function showPreviewFailed() {
   };
   viewModel.failureReview = createFailureReview({
     status: "failed",
+    stage: "apply_preview",
+    failureType: "missing_preview",
+    severity: "warning",
+    businessImpact: "执行预览缺失会阻断候选方案确认，需要人工检查任务描述或样本 preview 字段。",
     summary: "执行预览生成失败，已展示安全复盘摘要。",
     possibleCauses: [
       "预览数据为空或参数不匹配。",
@@ -1318,6 +1426,16 @@ function showPreviewFailed() {
       "检查任务描述、参考图和画幅比例。",
       "修改任务后重新查看执行预览。",
       "自动修复或生产操作能力需要在后续独立 Phase 设计。",
+    ],
+    manualActions: [
+      "检查任务描述、参考图和画幅比例。",
+      "确认 Apply Preview 是否包含 candidate_id、actions 和缩略图。",
+      "必要时修改任务后重新查看只读预览。",
+    ],
+    blockedActions: [
+      "不会自动重新生成。",
+      "不会自动 replan。",
+      "不会触发 real-run。",
     ],
     safeLogStatus: {
       logsAvailable: false,

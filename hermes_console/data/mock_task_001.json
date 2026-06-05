@@ -203,6 +203,10 @@
   },
   "failure_review": {
     "status": "no_failure",
+    "stage": "preview_review",
+    "failure_type": "none",
+    "severity": "info",
+    "business_impact": "当前样本任务暂无失败，业务链路可完整展示。",
     "summary": "当前小米 SU7 Demo 样本暂无任务失败信息。Console 仅展示只读预览和安全复盘摘要，不会触发真实执行。",
     "possible_causes": [
       "当前为只读预览模式，不会触发真实执行。",
@@ -217,6 +221,18 @@
       "executionPlanAvailable": true,
       "debugArtifactAvailable": false
     },
+    "manual_actions": [
+      "检查任务描述是否完整。",
+      "确认 Apply Preview 候选方案是否符合业务方向。",
+      "检查 safe outputs 是否已正常展示。",
+      "真实修复或生产操作能力需在后续独立 Phase 设计。"
+    ],
+    "blocked_actions": [
+      "不会自动 retry。",
+      "不会自动 replan。",
+      "不会触发 real-run。",
+      "不会调用生成服务。"
+    ],
     "next_steps": [
       "检查任务描述是否完整。",
       "阅读 Apply Preview 后，由后续独立链路处理人工确认。",

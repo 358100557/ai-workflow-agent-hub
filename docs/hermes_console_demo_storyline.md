@@ -231,7 +231,26 @@ Phase 10D-4 增强的是“这条业务链路如何被看懂”，不是新增�
 6. 价值：
 这条链路展示 Hermes 如何将 AIGC 创作任务从散乱需求整理成可分析、可预览、可追踪、可复盘的工作流。当前能力边界仍是 read-only 展示，真实执行需要后续独立 Phase 设计 Manual Gate 与 real-run 边界。
 
-## 14. 未来扩展方向
+## 14. 真实业务失败复盘展示
+
+Phase 10D-5 增强的是 Failure Review 的业务复盘表达。它不只是显示错误，而是展示业务链路中的安全复盘摘要，让用户理解当前是否失败、失败发生在哪个阶段、失败类型是什么、对业务链路有什么影响，以及下一步应该由人工检查什么。
+
+当前 Failure Review 可展示：
+
+- 复盘状态：例如暂无失败、有回退记录或需要人工检查。
+- 发生阶段：例如任务理解、执行预览、输出校验或只读数据加载。
+- 失败类型：例如暂无失败、预览缺失、安全输出缺失或数据源回退。
+- 严重程度：info / warning / error，仅作为展示 badge，不触发行为。
+- 业务影响：说明当前任务能否完整展示，或是否需要人工检查 outputs 映射。
+- 可能原因：仅展示安全摘要，不展示 raw error、stack、payload 或内部路径。
+- 人工处理建议：检查任务描述、候选方案、safe outputs、数据源状态或样本字段。
+- 已阻止动作：明确说明不会自动 retry、不会自动 replan、不会触发 real-run，也不会调用生成服务。
+
+当前阶段只展示，不自动修复；不 retry；不 replan；不 real-run。真实修复能力、重新规划能力或生产执行能力必须留到后续独立 Phase 中设计，并继续遵守 Apply Preview、Manual Gate 和 real-run 边界。
+
+此区域仍只展示 normalized safe view model，不展示 raw task、raw result、raw API response、raw failure payload、token、credential、stdout、stderr、cli、command、provider 调用信息或内部路径。小米 SU7 样本仍为脱敏演示样本，非真实商业项目，也不使用小米官方素材。
+
+## 15. 未来扩展方向
 
 Phase 10C-3｜Demo Sample Task / 样本任务优化
 
@@ -253,7 +272,7 @@ Packaging｜作品集 / Demo 封装
 
 整理录屏、截图、文档和说明文字，让 Hermes Console 可以作为作品集或面试 Demo 被快速理解。
 
-## 15. 录屏注意事项
+## 16. 录屏注意事项
 
 - 不要说“已经全自动生产广告素材”，应表述为“支持未来接入真实业务链路”。
 - 不要把 Apply Preview 说成真实生成结果，它是执行预览和确认前的计划展示。

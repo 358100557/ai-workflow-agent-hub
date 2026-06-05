@@ -823,6 +823,7 @@
     if (/^[a-zA-Z]:[\\/]/.test(text)) return "";
     if (text.startsWith("\\\\")) return "";
     if (text.includes("..")) return "";
+    if (/\b(api[_-]?key|token|authorization|credential|secret|provider|provider[_ -]?payload|raw[_ -]?error|rawresponse|raw[_ -]?payload|payload|request|response|stdout|stderr|stack|cli|command|env|process\.env|internal[_ -]?path|absolute[_ -]?path)\b/i.test(text)) return "";
     return text.length > 280 ? `${text.slice(0, 277)}...` : text;
   }
 
@@ -849,9 +850,10 @@
       ? coerceArray(context.fallbackChain).map(safeFailureText).filter(Boolean)
       : safeFailureTextList(safeFailureField(raw, "fallback_chain", "fallbackChain"));
     const result = context.result || {};
-    const isFailure = context.status === "failed" || result.status === "failed";
-    const hasFallback = Boolean(context.isFallback || fallbackChain.some((item) => item.includes("_failed") || item.includes("mock_success")));
     const rawStatus = safeFailureText(safeFailureField(raw, "status"));
+    const statusIndicatesFailure = ["failed", "needs_review", "review_required", "output_pending"].includes(rawStatus);
+    const isFailure = context.status === "failed" || result.status === "failed" || statusIndicatesFailure;
+    const hasFallback = Boolean(context.isFallback || fallbackChain.some((item) => item.includes("_failed") || item.includes("mock_success")));
     const derivedStatus = isFailure ? "failed" : hasFallback ? "has_fallback" : "no_failure";
     const status = !rawStatus || (rawStatus === "no_failure" && derivedStatus !== "no_failure") ? derivedStatus : rawStatus;
     const rawSummary = safeFailureText(safeFailureField(raw, "summary"));
@@ -863,6 +865,19 @@
           : "\u5f53\u524d\u4efb\u52a1\u6682\u65e0\u5931\u8d25\u4fe1\u606f\u3002Console \u4ec5\u5c55\u793a\u53ea\u8bfb\u9884\u89c8\u548c\u5b89\u5168\u590d\u76d8\u6458\u8981\uff0c\u4e0d\u4f1a\u89e6\u53d1\u771f\u5b9e\u6267\u884c\u3002"
     );
     const summary = hasFallback && (!rawStatus || rawStatus === "no_failure") ? derivedSummary : rawSummary || derivedSummary;
+    const stage = safeFailureText(safeFailureField(raw, "stage")) || (isFailure ? "output_validation" : "preview_review");
+    const failureType = safeFailureText(safeFailureField(raw, "failure_type", "failureType")) || (isFailure ? "review_required" : "none");
+    const rawSeverity = safeFailureText(safeFailureField(raw, "severity")).toLowerCase();
+    const severity = ["info", "warning", "error"].includes(rawSeverity)
+      ? rawSeverity
+      : isFailure ? "error" : hasFallback ? "warning" : "info";
+    const businessImpact = safeFailureText(safeFailureField(raw, "business_impact", "businessImpact")) || (
+      isFailure
+        ? "\u5f53\u524d\u4efb\u52a1\u9700\u8981\u4eba\u5de5\u68c0\u67e5\uff0c\u6682\u4e0d\u5c55\u793a\u751f\u4ea7\u7ed3\u679c\u3002"
+        : hasFallback
+          ? "\u5f53\u524d\u6570\u636e\u6e90\u53d1\u751f\u56de\u9000\uff0c\u4f46\u6f14\u793a\u94fe\u8def\u4ecd\u53ef\u5b89\u5168\u5c55\u793a\u3002"
+          : "\u5f53\u524d\u6837\u672c\u4efb\u52a1\u6682\u65e0\u5931\u8d25\uff0c\u4e1a\u52a1\u94fe\u8def\u53ef\u5b8c\u6574\u5c55\u793a\u3002"
+    );
     const fallbackCauses = hasFallback
       ? ["API \u6570\u636e\u6e90\u6682\u4e0d\u53ef\u7528\uff0cConsole \u5df2\u56de\u9000\u5230\u5b89\u5168\u6837\u672c\u6570\u636e\u3002"]
       : [];
@@ -877,13 +892,26 @@
       "\u9605\u8bfb Apply Preview \u540e\uff0c\u7531\u540e\u7eed\u72ec\u7acb\u94fe\u8def\u5904\u7406\u4eba\u5de5\u786e\u8ba4\u3002",
       "\u81ea\u52a8\u4fee\u590d\u6216\u751f\u4ea7\u64cd\u4f5c\u80fd\u529b\u9700\u5728\u540e\u7eed\u72ec\u7acb Phase \u8bbe\u8ba1\u3002",
     ]);
+    const manualActions = safeFailureTextList(safeFailureField(raw, "manual_actions", "manualActions"), nextSteps);
+    const blockedActions = safeFailureTextList(safeFailureField(raw, "blocked_actions", "blockedActions"), [
+      "\u4e0d\u4f1a\u81ea\u52a8 retry\u3002",
+      "\u4e0d\u4f1a\u81ea\u52a8 replan\u3002",
+      "\u4e0d\u4f1a\u89e6\u53d1 real-run\u3002",
+      "\u4e0d\u4f1a\u8c03\u7528\u751f\u6210\u670d\u52a1\u3002",
+    ]);
 
     return {
       status,
+      stage,
+      failureType,
+      severity,
+      businessImpact,
       summary,
       possibleCauses,
       fallbackChain,
       safeLogStatus: normalizeSafeLogStatus(safeFailureField(raw, "safe_log_status", "safeLogStatus"), result),
+      manualActions,
+      blockedActions,
       nextSteps,
     };
   }
