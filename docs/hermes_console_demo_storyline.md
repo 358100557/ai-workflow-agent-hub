@@ -167,7 +167,15 @@ Hermes Console 是 Hermes Agent 的前端控制台，通过 read-only API、work
 
 这些边界不是功能缺失，而是为了让 Agent 在真实业务中更可控。尤其在 AIGC 批量生产场景里，用户需要先看到 Agent 的理解和计划，再决定是否进入真实执行。
 
-## 9. 未来扩展方向
+## 9. Failure Review 展示入口
+
+Failure Review 用于展示失败摘要、回退链路、安全日志状态和下一步人工建议。它帮助观众理解：当任务失败、预览为空、输出异常或数据源发生 fallback 时，Console 会展示一份可读的安全复盘摘要。
+
+当前阶段只展示，不自动修复；不自动 retry；不自动 replan；不进入 real-run。真实修复、重新规划或生产执行能力需要在后续独立 Phase 中设计，并继续遵守 Apply Preview、Manual Gate 和 real-run 边界。
+
+这个区域只展示 safe summary，不展示 raw error、stack、token、payload 或 provider 调用信息。它的价值不是让 Agent 自行绕过失败，而是让失败在真实业务里更可控、更可复盘。
+
+## 10. 未来扩展方向
 
 Phase 10C-3｜Demo Sample Task / 样本任务优化
 
@@ -189,7 +197,7 @@ Packaging｜作品集 / Demo 封装
 
 整理录屏、截图、文档和说明文字，让 Hermes Console 可以作为作品集或面试 Demo 被快速理解。
 
-## 10. 录屏注意事项
+## 11. 录屏注意事项
 
 - 不要说“已经全自动生产广告素材”，应表述为“支持未来接入真实业务链路”。
 - 不要把 Apply Preview 说成真实生成结果，它是执行预览和确认前的计划展示。

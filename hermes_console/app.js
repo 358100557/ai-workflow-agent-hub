@@ -349,7 +349,7 @@ function renderComposer() {
 
   if (viewModel.composer.mode === "revise") {
     elements.composerModeHint.hidden = false;
-    elements.composerModeHint.textContent = "正在修改当前任务，提交后将重新生成执行预览。";
+    elements.composerModeHint.textContent = "正在修改当前任务，提交后将更新执行预览。";
   } else {
     elements.composerModeHint.hidden = true;
     elements.composerModeHint.textContent = "";
@@ -388,6 +388,7 @@ function renderTimeline() {
     renderAnalysisStep(),
     renderApplyPreviewStep(),
     renderExecutionStep(),
+    renderFailureReviewStep(),
     renderResultStep(),
   ].filter(Boolean);
   elements.workflowTimeline.innerHTML = steps.join("");
@@ -462,6 +463,74 @@ function renderTaskInputStep() {
       </div>
     `,
   });
+}
+
+function createFailureReview(overrides = {}) {
+  const result = viewModel && viewModel.result ? viewModel.result : {};
+  const fallbackChain = viewModel && Array.isArray(viewModel.fallbackChain) ? viewModel.fallbackChain : [];
+  return Object.assign({
+    status: viewModel && viewModel.isFallback ? "has_fallback" : "no_failure",
+    summary: viewModel && viewModel.isFallback
+      ? "当前数据源发生回退，Console 已展示可用的安全样本数据。"
+      : "当前任务暂无失败信息。Console 仅展示只读预览和安全摘要，不会触发真实执行。",
+    possibleCauses: [
+      "当前为只读预览模式，不会触发真实执行。",
+      "如 API 不可用，Console 会回退到静态样本或 mock 数据。",
+      "当前样本为脱敏 Demo，不代表真实商业项目。",
+    ],
+    fallbackChain,
+    safeLogStatus: {
+      logsAvailable: Boolean(result.logsAvailable),
+      executionPlanAvailable: Boolean(result.executionPlanAvailable),
+      debugArtifactAvailable: Boolean(result.debugArtifactAvailable),
+    },
+    nextSteps: [
+      "检查任务描述是否完整。",
+      "确认执行预览后，再进入后续真实执行阶段。",
+      "自动重试、重新规划或生产执行能力需要在后续独立 Phase 设计。",
+    ],
+  }, overrides);
+}
+
+function failureReviewStatusLabel(status) {
+  const labels = {
+    no_failure: "暂无失败",
+    has_fallback: "有回退记录",
+    failed: "需要人工检查",
+    needs_review: "需要人工检查",
+  };
+  return labels[String(status || "").toLowerCase()] || "安全摘要";
+}
+
+function failureReviewState(review) {
+  const status = String(review && review.status ? review.status : "").toLowerCase();
+  if (status === "failed" || status === "needs_review") return "failed";
+  if (status === "has_fallback") return "running";
+  return "done";
+}
+
+function failureReviewBadgeClass(status) {
+  const normalized = String(status || "").toLowerCase();
+  if (["no_failure", "has_fallback", "failed", "needs_review"].includes(normalized)) return normalized;
+  return "no_failure";
+}
+
+function yesNo(value) {
+  return value ? "是" : "否";
+}
+
+function listItemsHtml(items, emptyText) {
+  const list = Array.isArray(items) ? items.filter(Boolean) : [];
+  if (!list.length) return `<li>${escapeText(emptyText)}</li>`;
+  return list.map((item) => `<li>${escapeText(item)}</li>`).join("");
+}
+
+function fallbackChainHtml(chain) {
+  const items = Array.isArray(chain) ? chain.filter(Boolean) : [];
+  if (!items.length) {
+    return `<span class="review-chain-empty">暂无回退链路</span>`;
+  }
+  return items.map((item) => `<span class="review-chain-item">${escapeText(item)}</span>`).join("");
 }
 
 function renderAnalysisStep() {
@@ -689,6 +758,58 @@ function renderExecutionStep() {
   });
 }
 
+function renderFailureReviewStep() {
+  const review = viewModel.failureReview || createFailureReview();
+  const status = String(review.status || "no_failure").toLowerCase();
+  const logStatus = review.safeLogStatus || {};
+  return stepHtml({
+    number: "R",
+    title: "失败复盘（Failure Review）",
+    kicker: "安全摘要 / 回退链路 / 人工建议",
+    state: failureReviewState(review),
+    body: `
+      <details class="failure-review-panel">
+        <summary>
+          <span class="review-summary-line">
+            <span class="review-badge ${failureReviewBadgeClass(status)}">${escapeText(failureReviewStatusLabel(status))}</span>
+            <span>${escapeText(review.summary || "当前任务暂无失败信息。")}</span>
+          </span>
+        </summary>
+        <div class="failure-review-body">
+          <div class="review-grid">
+            <div class="review-card">
+              <strong>当前复盘状态</strong>
+              <span>${escapeText(failureReviewStatusLabel(status))}</span>
+            </div>
+            <div class="review-card">
+              <strong>安全日志状态</strong>
+              <div class="review-log-grid">
+                <span>日志可用：${escapeText(yesNo(logStatus.logsAvailable))}</span>
+                <span>执行计划可用：${escapeText(yesNo(logStatus.executionPlanAvailable))}</span>
+                <span>debug artifact 可用：${escapeText(yesNo(logStatus.debugArtifactAvailable))}</span>
+                <span>当前仅显示安全摘要</span>
+              </div>
+            </div>
+          </div>
+          <div class="section-subtitle">可能原因</div>
+          <ul class="review-list">
+            ${listItemsHtml(review.possibleCauses, "当前暂无失败信息。")}
+          </ul>
+          <div class="section-subtitle">回退链路（fallbackChain）</div>
+          <div class="review-chain">
+            ${fallbackChainHtml(review.fallbackChain)}
+          </div>
+          <div class="section-subtitle">下一步人工建议</div>
+          <ol class="review-list ordered">
+            ${listItemsHtml(review.nextSteps, "当前无需进一步处理。")}
+          </ol>
+          <p class="review-safe-note">此区域只展示安全复盘摘要，不包含原始错误、堆栈、敏感字段或外部调用信息。</p>
+        </div>
+      </details>
+    `,
+  });
+}
+
 function isImageOutput(value) {
   return /^data:image\//.test(value) || /\.(png|jpe?g|webp|gif)$/i.test(value);
 }
@@ -819,6 +940,15 @@ function startParsing({ failureMode = "" } = {}) {
   viewModel.cancellation = {
     canCancel: false,
   };
+  viewModel.failureReview = createFailureReview({
+    status: "no_failure",
+    summary: "当前任务正在解析，暂无失败信息。Console 仅展示只读预览和安全摘要。",
+    safeLogStatus: {
+      logsAvailable: false,
+      executionPlanAvailable: false,
+      debugArtifactAvailable: false,
+    },
+  });
   setStatus("parsing");
   render();
 
@@ -875,6 +1005,15 @@ function setPreviewReady() {
     status: "empty",
     items: [],
   };
+  viewModel.failureReview = createFailureReview({
+    status: "no_failure",
+    summary: "当前任务暂无失败信息。执行预览已生成，等待人工确认。",
+    safeLogStatus: {
+      logsAvailable: false,
+      executionPlanAvailable: true,
+      debugArtifactAvailable: false,
+    },
+  });
   setStatus("waiting_approval");
   render();
 }
@@ -904,6 +1043,25 @@ function showAnalysisFailed() {
     status: "empty",
     items: [],
   };
+  viewModel.failureReview = createFailureReview({
+    status: "failed",
+    summary: "Hermes 分析失败，已生成安全复盘摘要。",
+    possibleCauses: [
+      "任务描述可能不完整。",
+      "参考图解析可能失败。",
+      "当前为只读预览模式，不会触发自动处理。",
+    ],
+    nextSteps: [
+      "检查任务描述是否完整。",
+      "检查参考图是否上传并可读。",
+      "自动重试、重新规划或生产执行能力需要在后续独立 Phase 设计。",
+    ],
+    safeLogStatus: {
+      logsAvailable: false,
+      executionPlanAvailable: false,
+      debugArtifactAvailable: false,
+    },
+  });
   setStatus("failed");
   render();
 }
@@ -927,6 +1085,25 @@ function showPreviewFailed() {
     status: "empty",
     items: [],
   };
+  viewModel.failureReview = createFailureReview({
+    status: "failed",
+    summary: "执行预览生成失败，已展示安全复盘摘要。",
+    possibleCauses: [
+      "预览数据为空或参数不匹配。",
+      "参考图数量或格式可能不适合当前预览。",
+      "当前为只读预览模式，不会触发自动处理。",
+    ],
+    nextSteps: [
+      "检查任务描述、参考图和画幅比例。",
+      "修改任务后重新查看执行预览。",
+      "自动重试、重新规划或生产执行能力需要在后续独立 Phase 设计。",
+    ],
+    safeLogStatus: {
+      logsAvailable: false,
+      executionPlanAvailable: false,
+      debugArtifactAvailable: false,
+    },
+  });
   setStatus("failed");
   render();
 }
@@ -975,6 +1152,15 @@ function completeExecution() {
     status: "ready",
     items: [resultItemFromPreview(selectedPreview())],
   };
+  viewModel.failureReview = createFailureReview({
+    status: "no_failure",
+    summary: "本地演示结果已展示，当前暂无失败信息。",
+    safeLogStatus: {
+      logsAvailable: false,
+      executionPlanAvailable: true,
+      debugArtifactAvailable: false,
+    },
+  });
   viewModel.cancellation = {
     canCancel: false,
   };
@@ -997,6 +1183,18 @@ function cancelTask() {
     status: "empty",
     items: [],
   };
+  viewModel.failureReview = createFailureReview({
+    status: "needs_review",
+    summary: "本次演示执行已停止，建议人工检查任务描述后再继续。",
+    possibleCauses: [
+      "任务被人工停止。",
+      "当前为只读预览模式，不会触发自动恢复。",
+    ],
+    nextSteps: [
+      "检查任务描述是否完整。",
+      "修改任务后重新查看执行预览。",
+    ],
+  });
   setStatus("canceled");
   render();
 }
@@ -1249,6 +1447,16 @@ elements.newTaskNav.addEventListener("click", () => {
     status: "empty",
     items: [],
   };
+  viewModel.failureReview = createFailureReview({
+    status: "no_failure",
+    summary: "新任务尚未提交，暂无失败信息。",
+    fallbackChain: [],
+    safeLogStatus: {
+      logsAvailable: false,
+      executionPlanAvailable: false,
+      debugArtifactAvailable: false,
+    },
+  });
   render();
   elements.composerPrompt.focus();
 });

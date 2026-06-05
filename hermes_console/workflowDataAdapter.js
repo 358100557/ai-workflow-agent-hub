@@ -537,6 +537,31 @@
     return BLOCKED_RESULT_KEYS.includes(String(key || "").toLowerCase());
   }
 
+  const BLOCKED_FAILURE_REVIEW_KEYS = Object.freeze(BLOCKED_RESULT_KEYS.concat([
+    "stack",
+    "error_stack",
+    "raw_error",
+    "rawerror",
+    "raw_response",
+    "rawresponse",
+    "provider_payload",
+    "providerpayload",
+    "authorization",
+  ]));
+
+  function isBlockedFailureReviewKey(key) {
+    return BLOCKED_FAILURE_REVIEW_KEYS.includes(String(key || "").toLowerCase());
+  }
+
+  function safeFailureField(raw, ...keys) {
+    if (!isObject(raw)) return undefined;
+    for (const key of keys) {
+      if (isBlockedFailureReviewKey(key)) continue;
+      if (raw[key] !== undefined) return raw[key];
+    }
+    return undefined;
+  }
+
   function sanitizeDisplayValue(value) {
     if (typeof value === "string") {
       return isSafeDisplayAsset(value) ? value : "";
@@ -666,6 +691,78 @@
     };
   }
 
+  function safeFailureText(value) {
+    if (typeof value !== "string") return "";
+    const text = value.replace(/\s+/g, " ").trim();
+    if (!text) return "";
+    if (/^[a-zA-Z]:[\\/]/.test(text)) return "";
+    if (text.startsWith("\\\\")) return "";
+    if (text.includes("..")) return "";
+    return text.length > 280 ? `${text.slice(0, 277)}...` : text;
+  }
+
+  function safeFailureTextList(value, fallback = []) {
+    const values = coerceArray(value).length ? coerceArray(value) : fallback;
+    return values
+      .map(safeFailureText)
+      .filter(Boolean)
+      .slice(0, 6);
+  }
+
+  function normalizeSafeLogStatus(rawSafeLogStatus, result) {
+    const rawStatus = isObject(rawSafeLogStatus) ? rawSafeLogStatus : {};
+    return {
+      logsAvailable: Boolean(rawStatus.logsAvailable || rawStatus.logs_available || result.logsAvailable),
+      executionPlanAvailable: Boolean(rawStatus.executionPlanAvailable || rawStatus.execution_plan_available || result.executionPlanAvailable),
+      debugArtifactAvailable: Boolean(rawStatus.debugArtifactAvailable || rawStatus.debug_artifact_available || result.debugArtifactAvailable),
+    };
+  }
+
+  function normalizeFailureReview(rawFailureReview, context = {}) {
+    const raw = isObject(rawFailureReview) ? rawFailureReview : {};
+    const fallbackChain = coerceArray(context.fallbackChain).length
+      ? coerceArray(context.fallbackChain).map(safeFailureText).filter(Boolean)
+      : safeFailureTextList(safeFailureField(raw, "fallback_chain", "fallbackChain"));
+    const result = context.result || {};
+    const isFailure = context.status === "failed" || result.status === "failed";
+    const hasFallback = Boolean(context.isFallback || fallbackChain.some((item) => item.includes("_failed") || item.includes("mock_success")));
+    const rawStatus = safeFailureText(safeFailureField(raw, "status"));
+    const derivedStatus = isFailure ? "failed" : hasFallback ? "has_fallback" : "no_failure";
+    const status = !rawStatus || (rawStatus === "no_failure" && derivedStatus !== "no_failure") ? derivedStatus : rawStatus;
+    const rawSummary = safeFailureText(safeFailureField(raw, "summary"));
+    const derivedSummary = (
+      isFailure
+        ? "\u5f53\u524d\u4efb\u52a1\u5931\u8d25\uff0c\u5df2\u751f\u6210\u5b89\u5168\u590d\u76d8\u6458\u8981\u3002"
+        : hasFallback
+          ? "\u5f53\u524d\u6570\u636e\u6e90\u53d1\u751f\u56de\u9000\uff0cConsole \u5df2\u5c55\u793a\u53ef\u7528\u7684\u5b89\u5168\u6837\u672c\u6570\u636e\u3002"
+          : "\u5f53\u524d\u4efb\u52a1\u6682\u65e0\u5931\u8d25\u4fe1\u606f\u3002Console \u4ec5\u5c55\u793a\u53ea\u8bfb\u9884\u89c8\u548c\u5b89\u5168\u590d\u76d8\u6458\u8981\uff0c\u4e0d\u4f1a\u89e6\u53d1\u771f\u5b9e\u6267\u884c\u3002"
+    );
+    const summary = hasFallback && (!rawStatus || rawStatus === "no_failure") ? derivedSummary : rawSummary || derivedSummary;
+    const fallbackCauses = hasFallback
+      ? ["API \u6570\u636e\u6e90\u6682\u4e0d\u53ef\u7528\uff0cConsole \u5df2\u56de\u9000\u5230\u5b89\u5168\u6837\u672c\u6570\u636e\u3002"]
+      : [];
+    const possibleCauses = safeFailureTextList(safeFailureField(raw, "possible_causes", "possibleCauses"), fallbackCauses.concat([
+      "\u5f53\u524d\u4e3a\u53ea\u8bfb\u9884\u89c8\u6a21\u5f0f\uff0c\u4e0d\u4f1a\u89e6\u53d1\u771f\u5b9e\u6267\u884c\u3002",
+      "\u9884\u89c8\u6570\u636e\u4e3a\u7a7a\u65f6\uff0c\u8bf7\u4eba\u5de5\u68c0\u67e5\u4efb\u52a1\u63cf\u8ff0\u6216\u6837\u672c\u6570\u636e\u3002",
+      "\u5f53\u524d\u6837\u672c\u4e3a\u8131\u654f Demo\uff0c\u4e0d\u4ee3\u8868\u771f\u5b9e\u5546\u4e1a\u9879\u76ee\u3002",
+    ]));
+    const nextSteps = safeFailureTextList(safeFailureField(raw, "next_steps", "nextSteps"), [
+      "\u68c0\u67e5\u4efb\u52a1\u63cf\u8ff0\u662f\u5426\u5b8c\u6574\u3002",
+      "\u68c0\u67e5 API \u6570\u636e\u6e90\u6216\u672c\u5730\u6837\u672c\u662f\u5426\u53ef\u7528\u3002",
+      "\u786e\u8ba4\u6267\u884c\u9884\u89c8\u540e\uff0c\u518d\u8fdb\u5165\u540e\u7eed\u771f\u5b9e\u6267\u884c\u9636\u6bb5\u3002",
+      "\u81ea\u52a8\u91cd\u8bd5\u3001\u91cd\u65b0\u89c4\u5212\u6216\u751f\u4ea7\u6267\u884c\u80fd\u529b\u9700\u5728\u540e\u7eed\u72ec\u7acb Phase \u8bbe\u8ba1\u3002",
+    ]);
+
+    return {
+      status,
+      summary,
+      possibleCauses,
+      fallbackChain,
+      safeLogStatus: normalizeSafeLogStatus(safeFailureField(raw, "safe_log_status", "safeLogStatus"), result),
+      nextSteps,
+    };
+  }
+
   function normalizeAnalysis(raw, status) {
     if (raw && raw.status === "failed") {
       return {
@@ -747,6 +844,7 @@
     });
     const result = resultViewFromSafeResult(normalizeResult(raw.result));
     const selectedPreviewId = firstText(raw.selectedPreviewId, raw.selected_preview_id, preview.selectedPreviewId);
+    const fallbackChain = clone(coerceArray(meta.fallbackChain || raw.fallbackChain));
 
     return {
       taskId: firstText(raw.taskId, raw.task_id, raw.id, "mock_task_001"),
@@ -778,9 +876,17 @@
       approval: normalizeApproval(raw, status, preview),
       execution: normalizeExecution(raw, status),
       result,
+      failureReview: normalizeFailureReview(raw.failure_review || raw.failureReview, {
+        status,
+        result,
+        preview,
+        fallbackChain,
+        isFallback: Boolean(meta.isFallback || raw.isFallback),
+        errorSummary: meta.errorSummary,
+      }),
       dataSource: meta.dataSource || raw.dataSource || "unknown",
       isFallback: Boolean(meta.isFallback || raw.isFallback),
-      fallbackChain: clone(coerceArray(meta.fallbackChain || raw.fallbackChain)),
+      fallbackChain,
       loadedAt: firstText(meta.loadedAt, raw.loadedAt, nowIso()),
       cacheHit: Boolean(meta.cacheHit || raw.cacheHit),
       errorSummary: meta.errorSummary ? clone(meta.errorSummary) : undefined,

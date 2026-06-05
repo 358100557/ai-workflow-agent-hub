@@ -102,5 +102,27 @@
     "logsAvailable": false,
     "executionPlanAvailable": true,
     "debugArtifactAvailable": false
+  },
+  "failure_review": {
+    "status": "no_failure",
+    "summary": "当前小米 SU7 Demo 样本暂无任务失败信息。Console 仅展示只读预览和安全复盘摘要，不会触发真实执行。",
+    "possible_causes": [
+      "当前为只读预览模式，不会触发真实执行。",
+      "如 API 不可用，Console 会回退到静态样本或 mock 数据。",
+      "当前样本为脱敏 Demo，不代表真实商业项目。"
+    ],
+    "fallback_chain": [
+      "api_readonly_success"
+    ],
+    "safe_log_status": {
+      "logsAvailable": false,
+      "executionPlanAvailable": true,
+      "debugArtifactAvailable": false
+    },
+    "next_steps": [
+      "检查任务描述是否完整。",
+      "确认执行预览后，再进入后续真实执行阶段。",
+      "真实重试、重新规划或生产执行能力需在后续独立 Phase 设计。"
+    ]
   }
 }

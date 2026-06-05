@@ -794,6 +794,128 @@ p {
   overflow-wrap: anywhere;
 }
 
+.failure-review-panel {
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 10px 11px;
+}
+
+.failure-review-panel summary {
+  cursor: pointer;
+  list-style-position: outside;
+}
+
+.review-summary-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.review-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: #166534;
+  padding: 3px 8px;
+  font-size: 11.5px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+
+.review-badge.has_fallback {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.review-badge.failed,
+.review-badge.needs_review {
+  background: var(--red-soft);
+  color: #991b1b;
+}
+
+.failure-review-body {
+  display: grid;
+  gap: 9px;
+  margin-top: 10px;
+}
+
+.review-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.86fr) minmax(220px, 1fr);
+  gap: 10px;
+}
+
+.review-card {
+  display: grid;
+  gap: 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 10px 11px;
+}
+
+.review-card strong {
+  color: #111827;
+  font-size: 12.5px;
+  font-weight: 850;
+}
+
+.review-card span,
+.review-log-grid span,
+.review-list,
+.review-safe-note,
+.review-chain-empty {
+  color: #475569;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.review-log-grid {
+  display: grid;
+  gap: 3px;
+}
+
+.review-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.review-list li + li {
+  margin-top: 3px;
+}
+
+.review-chain {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.review-chain-item {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #3730a3;
+  padding: 3px 8px;
+  font-size: 11.5px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.review-safe-note {
+  border-top: 1px solid var(--line-soft);
+  margin: 2px 0 0;
+  padding-top: 8px;
+}
+
 .preview-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(150px, 1fr));
@@ -1386,6 +1508,7 @@ p {
   }
 
   .analysis-grid,
+  .review-grid,
   .preview-grid,
   .skeleton-grid,
   .composer-options,
