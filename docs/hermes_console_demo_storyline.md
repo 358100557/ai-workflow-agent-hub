@@ -175,7 +175,19 @@ Failure Review 用于展示失败摘要、回退链路、安全日志状态和�
 
 这个区域只展示 safe summary，不展示 raw error、stack、token、payload 或 provider 调用信息。它的价值不是让 Agent 自行绕过失败，而是让失败在真实业务里更可控、更可复盘。
 
-## 10. 未来扩展方向
+## 10. Preview Release 回归验证
+
+Phase 10C-5 对 Preview Release 做收口验证：小米 SU7 Demo 样本、最近任务、任务流、Hermes 分析、Apply Preview、生成结果、Failure Review、数据源状态、fallbackChain 和 safe outputs 均保持一致。
+
+验证结论：
+
+- Console 仍为 read-only preview，不触发真实执行。
+- API 不可用时仍可回退到 Static JSON 或 Mock，并只展示安全摘要。
+- Failure Review 只展示失败复盘信息和人工建议，不提供自动修复、自动重试、重新规划或生产执行入口。
+- UI 不展示 raw error、stack、token、payload、stdout、stderr、内部路径或 provider 调用信息。
+- 当前 Demo 样本仍为脱敏的小米 SU7 未来城市广告图生成任务，非真实商业项目。
+
+## 11. 未来扩展方向
 
 Phase 10C-3｜Demo Sample Task / 样本任务优化
 
@@ -197,7 +209,7 @@ Packaging｜作品集 / Demo 封装
 
 整理录屏、截图、文档和说明文字，让 Hermes Console 可以作为作品集或面试 Demo 被快速理解。
 
-## 11. 录屏注意事项
+## 12. 录屏注意事项
 
 - 不要说“已经全自动生产广告素材”，应表述为“支持未来接入真实业务链路”。
 - 不要把 Apply Preview 说成真实生成结果，它是执行预览和确认前的计划展示。
