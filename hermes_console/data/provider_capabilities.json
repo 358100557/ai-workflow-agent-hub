@@ -1,0 +1,40 @@
+{
+  "version": "13-1A",
+  "default_provider_id": "local_batch_image_tool_adapter",
+  "providers": [
+    {
+      "provider_id": "local_batch_image_tool_adapter",
+      "display_name": "Local Batch Image Tool Adapter",
+      "enabled": true,
+      "capabilities": {
+        "image_generation": true,
+        "video_generation": false,
+        "text_generation": false,
+        "reference_image": true,
+        "multi_prompt": false,
+        "batch": false,
+        "aspect_ratio": true,
+        "output_count": true,
+        "real_run": true,
+        "dry_run": true
+      },
+      "limits": {
+        "allowed_aspect_ratios": ["9:16", "16:9", "1:1", "4:5"],
+        "max_output_count": 1,
+        "max_prompt_length": 2000
+      },
+      "safety": {
+        "requires_manual_gate": true,
+        "ui_direct_call_allowed": false,
+        "expose_raw_result": false,
+        "allow_batch_real_run": false,
+        "allow_video_real_run": false
+      },
+      "notes": [
+        "Current Phase 12 safe single image real-run adapter.",
+        "Registry is read-only in Phase 13-1A.",
+        "Do not expose raw provider result to UI."
+      ]
+    }
+  ]
+}
