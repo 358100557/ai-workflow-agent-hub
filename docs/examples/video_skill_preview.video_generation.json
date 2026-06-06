@@ -1,0 +1,25 @@
+{
+  "contract_version": "13V-1A",
+  "task_id": "phase13v-demo-preview-001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "mode": "preview",
+  "preview_status": "waiting_manual_gate",
+  "summary": "Preview for one safe video generation task. No real execution is performed.",
+  "planned_steps": [
+    "validate video request",
+    "prepare safe video task",
+    "submit single video task after manual gate",
+    "poll status",
+    "collect safe video result link"
+  ],
+  "estimated_outputs": {
+    "video_count": 1,
+    "duration_seconds": 5,
+    "aspect_ratio": "9:16"
+  },
+  "manual_gate_required": true,
+  "blocked_reasons": [],
+  "warnings": []
+}
+

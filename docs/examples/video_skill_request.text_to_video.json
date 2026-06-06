@@ -1,0 +1,35 @@
+{
+  "contract_version": "13V-1A",
+  "task_id": "phase13v-demo-text-to-video-001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "mode": "preview",
+  "manual_gate": {
+    "required": true,
+    "confirmed": false
+  },
+  "input": {
+    "prompt": "An original neutral demo scene: a paper lantern rises above a geometric city at sunrise, with soft movement and no readable text.",
+    "reference_images": [],
+    "reference_videos": [],
+    "duration_seconds": 5,
+    "aspect_ratio": "9:16",
+    "motion_prompt": "slow upward drift with gentle ambient motion",
+    "camera_move": "subtle push-in",
+    "style_hint": "clean cinematic illustration"
+  },
+  "constraints": {
+    "allow_batch": false,
+    "allow_video_batch": false,
+    "max_video_count": 1
+  },
+  "provider_policy": {
+    "selection_mode": "executor_controlled",
+    "ui_direct_provider": false
+  },
+  "safety": {
+    "requires_safe_outputs": true,
+    "expose_raw_result": false
+  }
+}
+

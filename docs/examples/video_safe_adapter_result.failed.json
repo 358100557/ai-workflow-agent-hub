@@ -1,0 +1,32 @@
+{
+  "schema_version": "13V-1A",
+  "task_id": "phase13v-demo-video-failed-001",
+  "skill_type": "video_generation",
+  "ok": false,
+  "status": "failed",
+  "items": [],
+  "safe_outputs": {
+    "videos": []
+  },
+  "warnings": [],
+  "errors": [
+    {
+      "code": "VIDEO_TASK_FAILED",
+      "message": "The video task did not return a safe result link.",
+      "safe": true,
+      "retryable": true,
+      "source": "safe_adapter"
+    }
+  ],
+  "failure_review": {
+    "summary": "Video generation did not produce a safe output.",
+    "safe_reason": "No safe video result link was available.",
+    "next_action": "Review the prompt and retry after Manual Gate approval.",
+    "retryable": true,
+    "error_codes": [
+      "VIDEO_TASK_FAILED"
+    ]
+  },
+  "raw_blocked": true
+}
+
