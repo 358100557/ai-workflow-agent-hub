@@ -254,9 +254,17 @@ Phase 10D-5 增强的是 Failure Review 的业务复盘表达。它不只是显�
 
 Phase 10E-3 不新增执行策略大卡片，不新增右侧信息栏，也不改变 Console 的单主线任务流结构。
 
-执行模式、dry-run、risk、Manual Gate 等工程策略只通过极轻量状态文案体现，例如“预览中”“需确认”“低风险”“仅预览，确认前不会执行”。主界面仍优先服务真实任务流程：输入需求、Hermes 分析、Apply Preview、Outputs 和 Failure Review。
+执行模式、dry-run、Manual Gate 等工程策略只通过极轻量状态文案体现，例如“预览中”“需确认”“仅预览，确认前不会执行”。风险判断保留在系统策略和文档中，不作为当前主 UI 的可见字段。主界面仍优先服务真实任务流程：输入需求、Hermes 分析、Apply Preview、Outputs 和 Failure Review。
 
 详细执行规则保留在 `docs/phase_10e_execution_mode_policy.md` 和 `docs/phase_10e_task_risk_matrix.md` 中。当前 Console 仍不真实执行，不调用 provider，不触发 real-run，不提供真实 dry-run 开关。
+
+## Manual Gate 预览摘要
+
+Phase 10E-4 在 Apply Preview 之后新增 Manual Gate 的预览摘要。它不是可执行入口，只用于告诉用户真实执行前需要确认哪些关键信息。
+
+当前摘要只展示任务类型、模型、比例、预计输出、确认要求等轻量信息，并明确“仅预览，当前不会执行”。它不显示风险等级，风险判断留在系统策略和 `docs/phase_10e_task_risk_matrix.md` 中。
+
+本阶段不新增真实执行能力，不调用 provider，不触发 real-run，也不提供真实 Manual Gate 执行。未来 Phase 12 才会考虑把 Manual Gate 从预览态升级为真实执行前确认。
 
 ## 16. 未来扩展方向
 

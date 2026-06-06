@@ -174,7 +174,7 @@ function executionStatusCopy(model) {
   if (hasFailure) {
     badges.push({ className: "review", label: "仅复盘" });
   } else {
-    badges.push({ className: "risk-low", label: "低风险" });
+    badges.push({ className: "safe", label: "安全展示" });
   }
   badges.push({ className: "preview", label: "只读预览" });
 
@@ -455,9 +455,10 @@ function renderTimeline() {
     renderDataStatusStep(),
     renderAnalysisStep(),
     renderApplyPreviewStep(),
+    renderManualGatePreviewStep(),
     renderExecutionStep(),
-    renderFailureReviewStep(),
     renderResultStep(),
+    renderFailureReviewStep(),
   ].filter(Boolean);
   elements.workflowTimeline.innerHTML = steps.join("");
 }
@@ -979,6 +980,87 @@ function renderApplyPreviewStep() {
     kicker: "候选方案",
     state: viewModel.preview.status === "ready" ? "done" : "",
     body: previewBody,
+  });
+}
+
+function manualGatePreviewFields() {
+  const previewItems = viewModel && viewModel.preview && Array.isArray(viewModel.preview.items)
+    ? viewModel.preview.items
+    : [];
+  const resultItems = viewModel && viewModel.result && Array.isArray(viewModel.result.items)
+    ? viewModel.result.items
+    : [];
+  const safeOutputs = viewModel
+    && viewModel.result
+    && viewModel.result.outputSummary
+    && Array.isArray(viewModel.result.outputSummary.safeOutputs)
+    ? viewModel.result.outputSummary.safeOutputs
+    : [];
+  const taskTypeLabel = viewModel.mode === "video" ? "视频生成" : "单张生图";
+  const modelLabel = displayModel(viewModel.options && viewModel.options.model);
+  const ratioLabel = viewModel.options && viewModel.options.aspectRatio ? viewModel.options.aspectRatio : "16:9";
+  const outputCount = previewItems.length || resultItems.length || safeOutputs.length || 1;
+  const outputUnit = viewModel.mode === "video" ? "段" : "张";
+  const outputCountLabel = `预计 ${outputCount} ${outputUnit}`;
+
+  return {
+    summary: `${taskTypeLabel}  ${modelLabel}  ${ratioLabel}  ${outputCountLabel}  需人工确认`,
+    taskTypeLabel,
+    modelLabel,
+    ratioLabel,
+    outputCountLabel,
+    modeLabel: "预览态",
+    confirmationLabel: "执行前需人工确认",
+    hint: "仅预览，当前不会执行。",
+  };
+}
+
+function manualGateFieldHtml(label, value) {
+  return `
+    <div>
+      <dt>${escapeText(label)}</dt>
+      <dd>${escapeText(value)}</dd>
+    </div>
+  `;
+}
+
+function renderManualGatePreviewStep() {
+  const previewItems = viewModel && viewModel.preview && Array.isArray(viewModel.preview.items)
+    ? viewModel.preview.items
+    : [];
+
+  if (viewModel.preview.status !== "ready" || !previewItems.length) return null;
+
+  const fields = manualGatePreviewFields();
+  return stepHtml({
+    number: "G",
+    title: "确认前检查",
+    kicker: "Manual Gate 预览摘要",
+    state: "done",
+    body: `
+      <section class="manual-gate-preview" aria-label="Manual Gate 预览摘要">
+        <div class="manual-gate-row">
+          <details class="manual-gate-details">
+            <summary>
+              <span class="manual-gate-summary-title">确认前检查</span>
+              <span class="manual-gate-summary-text">${escapeText(fields.summary)}</span>
+            </summary>
+            <dl class="manual-gate-field-grid">
+              ${manualGateFieldHtml("任务类型", fields.taskTypeLabel)}
+              ${manualGateFieldHtml("模型", fields.modelLabel)}
+              ${manualGateFieldHtml("比例", fields.ratioLabel)}
+              ${manualGateFieldHtml("预计输出", fields.outputCountLabel)}
+              ${manualGateFieldHtml("执行方式", fields.modeLabel)}
+              ${manualGateFieldHtml("确认要求", fields.confirmationLabel)}
+            </dl>
+          </details>
+          <div class="manual-gate-preview-action">
+            <button class="manual-gate-preview-button" type="button" disabled>进入确认（预览态）</button>
+            <span>${escapeText(fields.hint)}</span>
+          </div>
+        </div>
+      </section>
+    `,
   });
 }
 
