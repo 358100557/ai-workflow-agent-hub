@@ -199,3 +199,9 @@ The Phase 13-3A examples live in `docs/examples/`:
 - Failed results must be safe.
 - `blocked_raw_fields` records field names only, never values.
 - Examples must not contain real brands, concrete provider service names, credentials, or internal paths.
+
+## 15. Relation to Preflight Validator
+
+Preflight Validator runs before Adapter Result Schema is involved.
+
+Preflight decides whether execution may start. Adapter Result Schema only standardizes the result after an adapter boundary returns.

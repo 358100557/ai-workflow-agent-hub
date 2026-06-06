@@ -86,3 +86,9 @@ Provider Capability Registry describes whether an adapter is capable of a task a
 Skill Contract describes how a skill request, preview, result, safe output, and failure review should be shaped.
 
 A later Preflight Validator can combine both inputs: it can read a `SkillRequest`, compare it with the registry limits and safety flags, and decide whether execution is allowed before any real-run path is reached.
+
+## 10. Relation to Preflight Validator
+
+Preflight Validator reads Provider Capability Registry before execution and checks whether the selected adapter supports the requested skill type, mode, output count, aspect ratio, and safety flags.
+
+The registry remains read-only. Preflight uses it as validation input, not as an execution switch.

@@ -206,3 +206,9 @@ Adapter Result Schema describes the standard return shape from lower-level adapt
 `SafeAdapterResult` can be mapped into `SkillResult.safe_outputs`, `SkillResult.items`, `SkillResult.errors`, and `SkillResult.failure_review`.
 
 `SkillResult` must not read or expose raw adapter result fields directly. Raw data remains behind the adapter boundary, and only safe display fields can move upward into the Skill Contract and Console view model.
+
+## 15. Relation to Preflight Validator
+
+Preflight Validator reads `SkillRequest` before execution and decides whether a real-run request is allowed.
+
+It checks Manual Gate, mode, output count, constraints, provider policy, safe output requirements, and sensitive-field boundaries before any adapter result can exist.
