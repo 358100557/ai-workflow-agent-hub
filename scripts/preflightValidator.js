@@ -7,6 +7,13 @@ const REASON_CODES = Object.freeze({
   OUTPUT_COUNT_EXCEEDED: "OUTPUT_COUNT_EXCEEDED",
   BATCH_REAL_RUN_BLOCKED: "BATCH_REAL_RUN_BLOCKED",
   VIDEO_REAL_RUN_BLOCKED: "VIDEO_REAL_RUN_BLOCKED",
+  VIDEO_DRY_RUN_ACCEPTED: "VIDEO_DRY_RUN_ACCEPTED",
+  VIDEO_MANUAL_GATE_REQUIRED: "VIDEO_MANUAL_GATE_REQUIRED",
+  VIDEO_DURATION_EXCEEDED: "VIDEO_DURATION_EXCEEDED",
+  BATCH_VIDEO_BLOCKED: "BATCH_VIDEO_BLOCKED",
+  VIDEO_TASK_TYPE_UNSUPPORTED: "VIDEO_TASK_TYPE_UNSUPPORTED",
+  VIDEO_PROVIDER_NOT_CAPABLE: "VIDEO_PROVIDER_NOT_CAPABLE",
+  VIDEO_SAFE_OUTPUT_REQUIRED: "VIDEO_SAFE_OUTPUT_REQUIRED",
   MULTI_PROMPT_BLOCKED: "MULTI_PROMPT_BLOCKED",
   MULTI_MODEL_BLOCKED: "MULTI_MODEL_BLOCKED",
   MULTI_PROVIDER_BLOCKED: "MULTI_PROVIDER_BLOCKED",
@@ -18,6 +25,7 @@ const REASON_CODES = Object.freeze({
 });
 
 const SENSITIVE_KEYS = new Set([
+  "access_key",
   "token",
   "api_key",
   "secret",
@@ -79,6 +87,15 @@ function getRequestSkillType(skillRequest, executionContext) {
   return executionContext?.requested_skill_type ?? skillRequest?.skill_type ?? null;
 }
 
+function getVideoTaskType(skillRequest, executionContext) {
+  return executionContext?.video_task_type ?? skillRequest?.video_task_type ?? null;
+}
+
+function getVideoDurationSeconds(skillRequest, executionContext) {
+  const value = executionContext?.requested_duration_seconds ?? skillRequest?.input?.duration_seconds ?? null;
+  return typeof value === "number" ? value : Number(value);
+}
+
 function hasMultiplePrompts(skillRequest, executionContext) {
   if (executionContext?.has_multiple_prompts === true) return true;
   const prompt = skillRequest?.input?.prompt;
@@ -95,6 +112,110 @@ function hasMultipleProviders(skillRequest, executionContext) {
   if (executionContext?.has_multiple_providers === true) return true;
   const providers = skillRequest?.provider_policy?.providers;
   return Array.isArray(providers) && providers.length > 1;
+}
+
+function validateVideoPreflight(context) {
+  const {
+    safeInput,
+    skillRequest,
+    providerCapability,
+    executionContext,
+    safetyPolicy,
+    mode,
+    skillType,
+    aspectRatio,
+    sensitiveHits,
+  } = context;
+  const reasons = [];
+  const capabilities = isObject(providerCapability.capabilities) ? providerCapability.capabilities : {};
+  const providerSafety = isObject(providerCapability.safety) ? providerCapability.safety : {};
+  const videoTaskType = getVideoTaskType(skillRequest, executionContext);
+  const durationSeconds = getVideoDurationSeconds(skillRequest, executionContext);
+  const allowedVideoTaskTypes = new Set(["text_to_video", "image_to_video"]);
+  const dryRunModes = new Set(["dry_run", "preview"]);
+
+  if (sensitiveHits.length > 0) addReason(reasons, REASON_CODES.SENSITIVE_FIELD_BLOCKED);
+
+  if (skillType !== "video_generation") addReason(reasons, REASON_CODES.SKILL_NOT_SUPPORTED);
+  if (!allowedVideoTaskTypes.has(videoTaskType)) addReason(reasons, REASON_CODES.VIDEO_TASK_TYPE_UNSUPPORTED);
+
+  if (mode === "real_run") {
+    addReason(reasons, REASON_CODES.VIDEO_REAL_RUN_BLOCKED);
+  } else if (!dryRunModes.has(mode)) {
+    addReason(reasons, REASON_CODES.REAL_RUN_NOT_ALLOWED);
+  }
+
+  if (skillRequest.manual_gate?.required !== true) {
+    addReason(reasons, REASON_CODES.VIDEO_MANUAL_GATE_REQUIRED);
+  }
+
+  if (!Number.isFinite(durationSeconds)) {
+    addReason(reasons, REASON_CODES.INVALID_TASK_SCHEMA);
+  } else if (durationSeconds > 7) {
+    addReason(reasons, REASON_CODES.VIDEO_DURATION_EXCEEDED);
+  }
+
+  if (!aspectRatio) addReason(reasons, REASON_CODES.INVALID_ASPECT_RATIO);
+
+  if (
+    executionContext.is_batch_request === true ||
+    skillRequest.constraints?.allow_batch === true ||
+    skillRequest.constraints?.allow_video_batch === true ||
+    safetyPolicy.allow_batch_video === true
+  ) {
+    addReason(reasons, REASON_CODES.BATCH_VIDEO_BLOCKED);
+  }
+
+  if (
+    skillRequest.provider_policy?.ui_direct_provider === true ||
+    safetyPolicy.allow_ui_direct_provider === true ||
+    providerSafety.ui_direct_call_allowed === true
+  ) {
+    addReason(reasons, REASON_CODES.UI_DIRECT_PROVIDER_BLOCKED);
+  }
+
+  if (
+    skillRequest.safety?.requires_safe_outputs !== true ||
+    skillRequest.safety?.expose_raw_result === true
+  ) {
+    addReason(reasons, REASON_CODES.VIDEO_SAFE_OUTPUT_REQUIRED);
+  }
+
+  if (
+    capabilities.video_generation !== true ||
+    (videoTaskType === "text_to_video" && capabilities.text_to_video !== true) ||
+    (videoTaskType === "image_to_video" && capabilities.image_to_video !== true)
+  ) {
+    addReason(reasons, REASON_CODES.VIDEO_PROVIDER_NOT_CAPABLE);
+  }
+
+  if (hasMultiplePrompts(skillRequest, executionContext)) addReason(reasons, REASON_CODES.MULTI_PROMPT_BLOCKED);
+  if (hasMultipleModels(skillRequest, executionContext)) addReason(reasons, REASON_CODES.MULTI_MODEL_BLOCKED);
+  if (hasMultipleProviders(skillRequest, executionContext)) addReason(reasons, REASON_CODES.MULTI_PROVIDER_BLOCKED);
+
+  const accepted = reasons.length === 0;
+  return {
+    schema_version: safeInput.schema_version || "13V-2A",
+    ok: accepted,
+    status: accepted ? "accepted" : "rejected",
+    safe_to_execute: false,
+    reason_codes: accepted ? [REASON_CODES.VIDEO_DRY_RUN_ACCEPTED] : reasons,
+    safe_message: accepted
+      ? "Video dry-run preflight accepted; real-run remains blocked."
+      : "Video preflight rejected by safety checks.",
+    warnings: [],
+    sanitized_summary: {
+      task_id: safeInput.task_id || skillRequest.task_id || null,
+      skill_type: skillType || null,
+      video_task_type: videoTaskType || null,
+      mode: mode || null,
+      duration_seconds: Number.isFinite(durationSeconds) ? durationSeconds : null,
+      aspect_ratio: aspectRatio || null,
+      manual_gate_required: skillRequest.manual_gate?.required === true,
+      manual_gate_confirmed: skillRequest.manual_gate?.confirmed === true,
+      sensitive_field_count: sensitiveHits.length,
+    },
+  };
 }
 
 function validatePreflight(input) {
@@ -118,6 +239,21 @@ function validatePreflight(input) {
   if (sensitiveHits.length > 0) addReason(reasons, REASON_CODES.SENSITIVE_FIELD_BLOCKED);
 
   if (!isObject(input)) addReason(reasons, REASON_CODES.INVALID_TASK_SCHEMA);
+
+  if (skillType === "video_generation" || executionContext.is_video_request === true || skillRequest.video_task_type) {
+    return validateVideoPreflight({
+      safeInput,
+      skillRequest,
+      providerCapability,
+      executionContext,
+      safetyPolicy,
+      mode,
+      skillType,
+      aspectRatio,
+      sensitiveHits,
+    });
+  }
+
   if (mode !== "real_run" && mode !== "dry_run") addReason(reasons, REASON_CODES.REAL_RUN_NOT_ALLOWED);
   if (mode !== "real_run") addReason(reasons, REASON_CODES.REAL_RUN_NOT_ALLOWED);
 

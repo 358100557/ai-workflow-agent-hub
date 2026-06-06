@@ -1,0 +1,37 @@
+{
+  "plan_version": "13V-2A",
+  "task_id": "phase13v2-dry-run-text-video-001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "mode": "dry_run",
+  "status": "waiting_manual_gate",
+  "planned_steps": [
+    "validate video request",
+    "build safe video task",
+    "require manual gate",
+    "run video preflight",
+    "prepare single video task placeholder",
+    "wait for future controlled real-run"
+  ],
+  "manual_gate_required": true,
+  "real_run_blocked": true,
+  "estimated_outputs": {
+    "video_count": 1,
+    "duration_seconds": 5,
+    "aspect_ratio": "9:16"
+  },
+  "safe_placeholders": {
+    "videos": [
+      {
+        "type": "planned_video_link",
+        "url": "https://safe.example.invalid/videos/pending-text-to-video",
+        "duration_seconds": 5,
+        "aspect_ratio": "9:16",
+        "web_task_url": "https://safe.example.invalid/tasks/pending-text-to-video"
+      }
+    ]
+  },
+  "blocked_reasons": [],
+  "warnings": []
+}
+

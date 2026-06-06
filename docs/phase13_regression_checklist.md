@@ -72,3 +72,9 @@ Before a new provider or skill is considered stable:
 - UI direct provider remains blocked.
 - Raw result does not enter UI.
 - Demo samples remain brand-safe and neutral.
+
+## 8. Phase 13V Video Preflight Note
+
+Phase 13V-2A adds separate video dry-run preflight verification for single-video `text_to_video` and `image_to_video`.
+
+The Phase 13 image-generation baseline remains unchanged. Video real-run and batch video remain blocked.

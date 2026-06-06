@@ -198,3 +198,11 @@ It decides whether execution may start. It does not process adapter output; Adap
 Phase 13 regression validates accepted and rejected preflight cases for Manual Gate, output count, batch, video, sensitive fields, and provider capability.
 
 Future execution entry points should pass these checks before reaching any real-run path.
+
+## 19. Phase 13V-2A Video Dry-run Boundary
+
+Phase 13V-2A adds a controlled `video_generation` dry-run and preview preflight branch for single-video `text_to_video` and `image_to_video` requests.
+
+Accepted video dry-run returns `VIDEO_DRY_RUN_ACCEPTED` with `safe_to_execute = false`. Video real-run remains rejected with `VIDEO_REAL_RUN_BLOCKED`, and batch video remains rejected with `BATCH_VIDEO_BLOCKED`.
+
+This branch is pure validation only. It does not read credentials, call external APIs, submit video tasks, or modify files.

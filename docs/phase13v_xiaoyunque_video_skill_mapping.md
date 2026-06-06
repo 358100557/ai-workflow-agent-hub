@@ -237,3 +237,8 @@ The Video Skill is expected to become one building block for a later StoryboardA
 
 Phase 13V only prepares single-video generation. Phase 17 can compose ImageSkill, VideoSkill, and FFmpegSkill into storyboard and final-video workflows after the single-video path is stable and safety-gated.
 
+## 13. Next Step: Single Video Dry-run / Preflight
+
+Phase 13V-2A adds the controlled single-video dry-run and preflight design for `text_to_video` and `image_to_video`.
+
+This next step still does not configure Access Key values, does not submit real video work, and does not enable video real-run or batch video.
