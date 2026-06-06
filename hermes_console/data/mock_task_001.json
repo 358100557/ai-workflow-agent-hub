@@ -1,70 +1,73 @@
 {
   "id": "mock_task_001",
-  "title": "小米 SU7 未来城市广告图生成任务",
+  "title": "原创新能源轿跑户外广告图生成任务",
   "mode": "image",
   "status": "succeeded",
-  "prompt": "生成一张小米 SU7 未来城市广告海报，16:9 横版。画面中一辆小米 SU7 行驶在未来城市高架道路上，黄昏时分，城市霓虹灯与玻璃建筑反射车身，整体风格为高端科技感、速度感、赛博但克制的商业广告视觉。",
+  "prompt": "生成一张高端原创新能源轿跑户外广告图，夕阳城市或自然景观场景，商业海报质感，9:16 竖版。",
   "message": "生成完成",
-  "summary": "该任务用于演示 Hermes Console 如何将自然语言广告需求拆解为可预览、可确认、可追踪的 AIGC 任务流程。当前内容为脱敏演示样本，非真实商业项目。",
-  "loadedAt": "2026-06-03T09:31:00.000Z",
+  "summary": "该任务用于演示 Hermes Console 如何把自然语言广告需求拆解为执行预览、Manual Gate、单张 real-run、安全结果回写与 Console 展示闭环。样本为中性原创内容，不包含真实品牌、LOGO 或客户合作暗示。",
+  "loadedAt": "2026-06-06T10:24:00.000Z",
   "cacheHit": false,
   "fallbackChain": [
     "api_readonly_success"
   ],
   "business_fields": {
-    "business_goal": "演示 Hermes Console 如何把汽车广告图需求拆解为可预览、可确认、可追踪的 AIGC 任务流程。",
-    "placement_scenario": "作品集录屏 / Console 演示 / 横版广告概念展示",
+    "business_goal": "演示 Hermes Console 如何把中性新能源车广告需求拆解为可预览、可确认、可执行、可追踪的 AIGC 任务流程。",
+    "placement_scenario": "作品集录屏 / Console 演示 / 9:16 户外广告概念展示",
     "category": "汽车广告 / AIGC 图像生成",
-    "output_aspect_ratio": "16:9 横版",
+    "output_aspect_ratio": "9:16 竖版",
     "reference_image_count": 0,
     "model_selection": "GPT Image 2.0",
-    "candidate_summary": "4 个 Apply Preview 候选方案，覆盖高架速度感、霓虹商业风、低机位车身反射和城市天际线远景。",
-    "execution_summary": "已生成只读执行预览，等待人工确认；当前不触发真实执行。"
+    "candidate_summary": "4 个 Apply Preview 候选方向，覆盖城市夕阳、自然景观、车身反射和竖版海报构图。",
+    "execution_summary": "Manual Gate 已确认，单张 real-run 已完成；Console 仅展示 safe result 与安全适配摘要。"
   },
   "workflow_story": {
-    "headline": "从自然语言广告需求到可确认的生成预览",
-    "business_goal": "为小米 SU7 构建一张未来城市主题的横版广告视觉，用于演示 AIGC 广告图任务的拆解、预览和结果追踪。",
+    "headline": "从自然语言广告需求到单张真实生图展示闭环",
+    "business_goal": "为一张中性原创新能源轿跑广告图建立可录屏的演示链路：自然语言任务、执行预览、Manual Gate、单张 real-run、安全结果回写和 Console 展示。",
     "workflow_steps": [
       {
-        "label": "任务输入",
-        "summary": "用户用自然语言描述广告图需求，并选择模型与画幅。"
+        "label": "自然语言任务",
+        "summary": "用户用一句话描述广告图需求，包含主体、场景、画幅和商业海报质感。"
       },
       {
         "label": "Hermes 理解",
-        "summary": "系统提取主体、场景、时间、光效、风格和输出比例。"
+        "summary": "系统提取主体、场景、光效、比例和输出约束，形成可确认的任务结构。"
       },
       {
         "label": "执行预览",
-        "summary": "在真实执行前生成候选方案，让用户先确认方向。"
+        "summary": "真实执行前展示候选方向，帮助用户确认生成策略。"
       },
       {
-        "label": "安全输出",
-        "summary": "结果区域只展示脱敏后的 safe outputs，不暴露敏感字段或内部路径。"
+        "label": "Manual Gate",
+        "summary": "真实执行必须经过人工确认，未确认任务不可进入 real-run。"
       },
       {
-        "label": "失败复盘",
-        "summary": "如发生失败或回退，仅展示安全摘要和人工建议，不自动修复或执行。"
+        "label": "单张 real-run",
+        "summary": "确认后只允许 1 张图片生成，不进入批量或视频路径。"
+      },
+      {
+        "label": "安全结果回写",
+        "summary": "Console 只读取 normalized safe view model，展示 safe image、safe result 和安全适配摘要。"
       }
     ],
-    "manual_gate_note": "当前 Console 处于只读预览模式，真实执行需在后续独立 Phase 中经过人工确认。",
-    "demo_value": "该链路展示了 Hermes 如何把 AIGC 广告图任务从零散需求整理成可预览、可追踪、可复盘的工作流。"
+    "manual_gate_note": "当前任务已通过 Manual Gate；真实执行只能在人工确认后触发。",
+    "demo_value": "这条录屏路径展示了从自然语言需求到安全结果展示的最小真实闭环，适合作品集讲解。"
   },
   "options": {
     "model": "GPT Image 2.0",
-    "aspectRatio": "16:9",
-    "style": "高端科技商业广告"
+    "aspectRatio": "9:16",
+    "style": "高端新能源轿跑户外广告"
   },
   "analysis": {
     "status": "done",
-    "intentSummary": "用户希望生成一张小米 SU7 未来城市主题广告海报，强调速度感、科技感、城市霓虹和高端商业视觉。",
-    "referenceSummary": "当前样本任务未提供真实参考图，系统根据自然语言 prompt 生成执行预览。该样本为脱敏演示数据，不包含真实商业素材。",
+    "intentSummary": "生成一张中性原创新能源轿跑广告图，强调夕阳环境、商业海报质感和高端户外展示效果。",
+    "referenceSummary": "当前样本任务未提供真实参考图，系统根据自然语言 prompt 生成执行预览。该样本为中性演示数据，不包含真实品牌或客户合作暗示。",
     "lockedElements": [
-      "主体：小米 SU7",
-      "场景：未来城市高架道路",
-      "时间：黄昏",
-      "光效：霓虹灯、玻璃建筑反射",
-      "风格：高端科技感、速度感、赛博但克制",
-      "比例：16:9 横版"
+      "主体：原创新能源轿跑",
+      "场景：夕阳城市或自然景观",
+      "画幅：9:16 竖版",
+      "光效：暖色天光、车身反射",
+      "风格：高端户外广告、商业海报质感"
     ]
   },
   "apply_preview": {
@@ -73,104 +76,104 @@
     "items": [
       {
         "id": "preview_001",
-        "candidate_id": "candidate_su7_001",
+        "candidate_id": "candidate_ev_001",
         "type": "image",
-        "title": "候选 1：黄昏高架速度感构图",
-        "description": "突出小米 SU7 在未来城市高架道路上的行驶动势，黄昏光线拉出速度感。",
-        "safe_summary": "候选方案以黄昏高架道路和车辆动势为核心，只展示脱敏缩略图、候选摘要和安全输出状态。",
+        "title": "候选 1：城市夕阳主视觉",
+        "description": "用夕阳城市天际线和道路透视强化高端户外广告氛围。",
+        "safe_summary": "候选 1：城市夕阳主视觉，仅展示脱敏缩略图和安全候选摘要。",
         "safe_outputs": {
           "images": [
-            "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%209'%3E%3Crect%20width='16'%20height='9'%20fill='%231e293b'/%3E%3Cpath%20d='M1%207h14'%20stroke='%23f59e0b'%20stroke-width='.4'/%3E%3Cpath%20d='M3%206.2h7.8l1.7-1.5H5z'%20fill='%23f8fafc'/%3E%3C/svg%3E"
+            "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%209%2016'%3E%3Crect%20width='9'%20height='16'%20fill='%230f172a'/%3E%3Ccircle%20cx='2'%20cy='2.5'%20r='1.2'%20fill='%23f97316'/%3E%3Cpath%20d='M0%207L9%204v12H0z'%20fill='%231f2937'/%3E%3Cpath%20d='M1.2%2011.4h5.8l.7-.9H2.2z'%20fill='%23f8fafc'/%3E%3Ccircle%20cx='2.7'%20cy='12'%20r='.35'%20fill='%23f97316'/%3E%3Ccircle%20cx='6.4'%20cy='12'%20r='.35'%20fill='%23f97316'/%3E%3Ctext%20x='1'%20y='1.4'%20fill='white'%20font-size='.55'%3EORIGINAL%20EV%3C/text%3E%3C/svg%3E"
           ]
         },
-        "loadedAt": "2026-06-03T09:24:00.000Z",
+        "loadedAt": "2026-06-06T10:24:00.000Z",
         "cacheHit": false,
         "fallbackChain": [
           "api_readonly_success"
         ],
-        "preview_image": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%209'%3E%3Crect%20width='16'%20height='9'%20fill='%230f172a'/%3E%3Cpath%20d='M2%207h10l2-2H5z'%20fill='%23e5e7eb'/%3E%3Ccircle%20cx='5'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3Ccircle%20cx='11'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3C/svg%3E",
+        "preview_image": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%209%2016'%3E%3Crect%20width='9'%20height='16'%20fill='%230f172a'/%3E%3Ccircle%20cx='2'%20cy='2.5'%20r='1.2'%20fill='%23f97316'/%3E%3Cpath%20d='M0%207L9%204v12H0z'%20fill='%231f2937'/%3E%3Cpath%20d='M1.2%2011.4h5.8l.7-.9H2.2z'%20fill='%23f8fafc'/%3E%3Ccircle%20cx='2.7'%20cy='12'%20r='.35'%20fill='%23f97316'/%3E%3Ccircle%20cx='6.4'%20cy='12'%20r='.35'%20fill='%23f97316'/%3E%3Ctext%20x='1'%20y='1.4'%20fill='white'%20font-size='.55'%3EORIGINAL%20EV%3C/text%3E%3C/svg%3E",
         "actions": [
           "解析广告图意图与画幅比例",
-          "锁定小米 SU7 作为画面主体",
-          "规划黄昏高架道路构图",
+          "锁定原创新能源轿跑作为画面主体",
+          "规划夕阳城市或自然景观构图",
           "生成执行预览供人工确认"
         ],
         "dry_run_compatible": true
       },
       {
         "id": "preview_002",
-        "candidate_id": "candidate_su7_002",
+        "candidate_id": "candidate_ev_002",
         "type": "image",
-        "title": "候选 2：未来城市霓虹商业风",
-        "description": "强化城市霓虹、玻璃建筑反射和高端科技广告质感。",
-        "safe_summary": "候选方案强调霓虹城市、玻璃反射和商业广告质感，safe outputs 仅包含可展示图片缩略图。",
+        "title": "候选 2：自然景观户外感",
+        "description": "把车辆置于开阔自然景观中，突出清洁能源与高级质感。",
+        "safe_summary": "候选 2：自然景观户外感，仅展示脱敏缩略图和安全候选摘要。",
         "safe_outputs": {
           "images": [
-            "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%209'%3E%3Crect%20width='16'%20height='9'%20fill='%230f172a'/%3E%3Cpath%20d='M2%202h1v5H2zM5%201.5h1v5.5H5zM8%202.3h1v4.7H8zM11%201.8h1v5.2h-1z'%20fill='%2338bdf8'/%3E%3Cpath%20d='M3%207h8l2-1.6H6z'%20fill='%23f8fafc'/%3E%3C/svg%3E"
+            "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%209%2016'%3E%3Crect%20width='9'%20height='16'%20fill='%2306453b'/%3E%3Ccircle%20cx='6.8'%20cy='2.8'%20r='1.2'%20fill='%23fbbf24'/%3E%3Cpath%20d='M0%206.5l2-1.8%202%202%202-2.4%203%202.8V16H0z'%20fill='%231f2937'/%3E%3Cpath%20d='M1.2%2011.6h5.7l.8-.9H2.1z'%20fill='%23f8fafc'/%3E%3Ccircle%20cx='2.7'%20cy='12.1'%20r='.35'%20fill='%23fbbf24'/%3E%3Ccircle%20cx='6.4'%20cy='12.1'%20r='.35'%20fill='%23fbbf24'/%3E%3Ctext%20x='1'%20y='1.4'%20fill='white'%20font-size='.55'%3EOUTDOOR%3C/text%3E%3C/svg%3E"
           ]
         },
-        "loadedAt": "2026-06-03T09:25:00.000Z",
+        "loadedAt": "2026-06-06T10:24:00.000Z",
         "cacheHit": false,
         "fallbackChain": [
           "api_readonly_success"
         ],
-        "preview_image": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%209'%3E%3Crect%20width='16'%20height='9'%20fill='%230f172a'/%3E%3Cpath%20d='M2%207h10l2-2H5z'%20fill='%23e5e7eb'/%3E%3Ccircle%20cx='5'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3Ccircle%20cx='11'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3C/svg%3E",
+        "preview_image": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%209%2016'%3E%3Crect%20width='9'%20height='16'%20fill='%2306453b'/%3E%3Ccircle%20cx='6.8'%20cy='2.8'%20r='1.2'%20fill='%23fbbf24'/%3E%3Cpath%20d='M0%206.5l2-1.8%202%202%202-2.4%203%202.8V16H0z'%20fill='%231f2937'/%3E%3Cpath%20d='M1.2%2011.6h5.7l.8-.9H2.1z'%20fill='%23f8fafc'/%3E%3Ccircle%20cx='2.7'%20cy='12.1'%20r='.35'%20fill='%23fbbf24'/%3E%3Ccircle%20cx='6.4'%20cy='12.1'%20r='.35'%20fill='%23fbbf24'/%3E%3Ctext%20x='1'%20y='1.4'%20fill='white'%20font-size='.55'%3EOUTDOOR%3C/text%3E%3C/svg%3E",
         "actions": [
-          "提取霓虹城市与玻璃反射元素",
-          "保持商业广告的克制赛博风格",
-          "准备高端科技感视觉方向",
+          "解析广告图意图与画幅比例",
+          "锁定原创新能源轿跑作为画面主体",
+          "规划夕阳城市或自然景观构图",
           "生成执行预览供人工确认"
         ],
         "dry_run_compatible": true
       },
       {
         "id": "preview_003",
-        "candidate_id": "candidate_su7_003",
+        "candidate_id": "candidate_ev_003",
         "type": "image",
-        "title": "候选 3：低机位车身反射特写",
-        "description": "用低机位强调车身线条、速度感和建筑反射，适合产品主体展示。",
-        "safe_summary": "候选方案聚焦低机位车身线条和反射关系，隐藏所有内部生成细节，仅展示安全缩略图。",
+        "title": "候选 3：低机位车身反射",
+        "description": "通过低机位、车身高光和路面反射强化产品主体。",
+        "safe_summary": "候选 3：低机位车身反射，仅展示脱敏缩略图和安全候选摘要。",
         "safe_outputs": {
           "images": [
-            "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%209'%3E%3Crect%20width='16'%20height='9'%20fill='%23111827'/%3E%3Cpath%20d='M1.5%206.8c2.8-1.8%207.8-2.1%2013-.4'%20stroke='%23a7f3d0'%20stroke-width='.45'%20fill='none'/%3E%3Cpath%20d='M2.3%206.5h9.4l1.2-1.1H4.5z'%20fill='%23f8fafc'/%3E%3C/svg%3E"
+            "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%209%2016'%3E%3Crect%20width='9'%20height='16'%20fill='%231e293b'/%3E%3Cpath%20d='M0%208h9v8H0z'%20fill='%230f172a'/%3E%3Cpath%20d='M.8%2012.2c2-1.4%204.6-1.6%207.4-.4'%20stroke='%2360a5fa'%20stroke-width='.25'%20fill='none'/%3E%3Cpath%20d='M1.1%2011.7h5.9l.8-.8H2.3z'%20fill='%23f8fafc'/%3E%3Ccircle%20cx='2.7'%20cy='12.2'%20r='.35'%20fill='%2360a5fa'/%3E%3Ccircle%20cx='6.4'%20cy='12.2'%20r='.35'%20fill='%2360a5fa'/%3E%3Ctext%20x='1'%20y='1.4'%20fill='white'%20font-size='.55'%3EREFLECT%3C/text%3E%3C/svg%3E"
           ]
         },
-        "loadedAt": "2026-06-03T09:26:00.000Z",
+        "loadedAt": "2026-06-06T10:24:00.000Z",
         "cacheHit": false,
         "fallbackChain": [
           "api_readonly_success"
         ],
-        "preview_image": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%209'%3E%3Crect%20width='16'%20height='9'%20fill='%230f172a'/%3E%3Cpath%20d='M2%207h10l2-2H5z'%20fill='%23e5e7eb'/%3E%3Ccircle%20cx='5'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3Ccircle%20cx='11'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3C/svg%3E",
+        "preview_image": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%209%2016'%3E%3Crect%20width='9'%20height='16'%20fill='%231e293b'/%3E%3Cpath%20d='M0%208h9v8H0z'%20fill='%230f172a'/%3E%3Cpath%20d='M.8%2012.2c2-1.4%204.6-1.6%207.4-.4'%20stroke='%2360a5fa'%20stroke-width='.25'%20fill='none'/%3E%3Cpath%20d='M1.1%2011.7h5.9l.8-.8H2.3z'%20fill='%23f8fafc'/%3E%3Ccircle%20cx='2.7'%20cy='12.2'%20r='.35'%20fill='%2360a5fa'/%3E%3Ccircle%20cx='6.4'%20cy='12.2'%20r='.35'%20fill='%2360a5fa'/%3E%3Ctext%20x='1'%20y='1.4'%20fill='white'%20font-size='.55'%3EREFLECT%3C/text%3E%3C/svg%3E",
         "actions": [
-          "锁定低机位产品特写方向",
-          "规划车身反射与速度线索",
-          "保留未来城市环境信息",
+          "解析广告图意图与画幅比例",
+          "锁定原创新能源轿跑作为画面主体",
+          "规划夕阳城市或自然景观构图",
           "生成执行预览供人工确认"
         ],
         "dry_run_compatible": true
       },
       {
         "id": "preview_004",
-        "candidate_id": "candidate_su7_004",
+        "candidate_id": "candidate_ev_004",
         "type": "image",
-        "title": "候选 4：城市天际线远景海报",
-        "description": "把车辆置于未来城市天际线前，适合录屏中讲解商业海报整体氛围。",
-        "safe_summary": "候选方案用于展示城市天际线远景海报方向，safe outputs 只保留脱敏预览图和只读状态。",
+        "title": "候选 4：竖版商业海报",
+        "description": "强调 9:16 构图、留白和适合移动端广告的海报层次。",
+        "safe_summary": "候选 4：竖版商业海报，仅展示脱敏缩略图和安全候选摘要。",
         "safe_outputs": {
           "images": [
-            "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%209'%3E%3Crect%20width='16'%20height='9'%20fill='%230f172a'/%3E%3Cpath%20d='M1%206h1V3h1v3h1V2.5h1V6h1V3.4h1V6h1V2.8h1V6h1V3.2h1v2.8h1V4h1v2h1v1H1z'%20fill='%2360a5fa'/%3E%3Cpath%20d='M3%207h7.5l1.2-.9H5z'%20fill='%23f8fafc'/%3E%3C/svg%3E"
+            "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%209%2016'%3E%3Crect%20width='9'%20height='16'%20fill='%23172554'/%3E%3Ccircle%20cx='2'%20cy='3'%20r='1.4'%20fill='%23fb7185'/%3E%3Cpath%20d='M0%207.3L9%205v11H0z'%20fill='%23111827'/%3E%3Cpath%20d='M1.1%2011.5h5.9l.8-.8H2.2z'%20fill='%23fff7ed'/%3E%3Ccircle%20cx='2.7'%20cy='12'%20r='.35'%20fill='%23fb7185'/%3E%3Ccircle%20cx='6.4'%20cy='12'%20r='.35'%20fill='%23fb7185'/%3E%3Ctext%20x='1'%20y='1.4'%20fill='white'%20font-size='.55'%3EPOSTER%3C/text%3E%3C/svg%3E"
           ]
         },
-        "loadedAt": "2026-06-03T09:27:00.000Z",
+        "loadedAt": "2026-06-06T10:24:00.000Z",
         "cacheHit": false,
         "fallbackChain": [
           "api_readonly_success"
         ],
-        "preview_image": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%209'%3E%3Crect%20width='16'%20height='9'%20fill='%230f172a'/%3E%3Cpath%20d='M2%207h10l2-2H5z'%20fill='%23e5e7eb'/%3E%3Ccircle%20cx='5'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3Ccircle%20cx='11'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3C/svg%3E",
+        "preview_image": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%209%2016'%3E%3Crect%20width='9'%20height='16'%20fill='%23172554'/%3E%3Ccircle%20cx='2'%20cy='3'%20r='1.4'%20fill='%23fb7185'/%3E%3Cpath%20d='M0%207.3L9%205v11H0z'%20fill='%23111827'/%3E%3Cpath%20d='M1.1%2011.5h5.9l.8-.8H2.2z'%20fill='%23fff7ed'/%3E%3Ccircle%20cx='2.7'%20cy='12'%20r='.35'%20fill='%23fb7185'/%3E%3Ccircle%20cx='6.4'%20cy='12'%20r='.35'%20fill='%23fb7185'/%3E%3Ctext%20x='1'%20y='1.4'%20fill='white'%20font-size='.55'%3EPOSTER%3C/text%3E%3C/svg%3E",
         "actions": [
-          "规划城市天际线远景构图",
-          "保持小米 SU7 与城市环境的主次关系",
-          "控制赛博风格不过度夸张",
+          "解析广告图意图与画幅比例",
+          "锁定原创新能源轿跑作为画面主体",
+          "规划夕阳城市或自然景观构图",
           "生成执行预览供人工确认"
         ],
         "dry_run_compatible": true
@@ -187,36 +190,39 @@
     "note": "已确认，等待执行"
   },
   "real_run_display": {
-    "title": "单张真实生图 real-run",
+    "title": "单张真实生图 real-run 展示闭环",
     "task_source_label": "自然语言任务",
     "task_type_label": "image task",
     "mode_label": "单张 real-run",
     "trigger_label": "Manual Gate confirmed 后执行",
     "control_label": "受控后端 real-run 链路，前端不直连外部生成服务",
+    "manual_gate_label": "已通过 Manual Gate",
+    "output_count_label": "预计输出：1 张",
+    "result_count_label": "结果数量：1 张",
     "output_count": 1,
-    "safety_note": "Console 仅展示 safe result 和安全适配摘要。",
+    "safety_note": "Console 仅展示 safe image、safe result 和安全适配摘要。",
     "adapter_summary": {
       "status": "succeeded",
-      "message": "生成完成",
+      "message": "安全适配摘要已写入",
       "output_count": 1
     }
   },
   "result": {
     "status": "succeeded",
     "message": "生成完成",
-    "summary": "生成结果已完成，可在 Console 中查看。",
-    "safe_summary": "生成结果已完成，可在 Console 中查看。",
+    "summary": "单张生成结果已完成，Console 展示的是中性 safe demo output。",
+    "safe_summary": "单张生成结果已完成，Console 展示的是中性 safe demo output。",
     "safe_outputs": {
       "images": [
-        "./api/tasks/mock_task_001/generated-image.png"
+        "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%209%2016'%3E%3Crect%20width='9'%20height='16'%20fill='%230f172a'/%3E%3Ccircle%20cx='2'%20cy='2.5'%20r='1.2'%20fill='%23f97316'/%3E%3Cpath%20d='M0%207L9%204v12H0z'%20fill='%231f2937'/%3E%3Cpath%20d='M1.2%2011.4h5.8l.7-.9H2.2z'%20fill='%23f8fafc'/%3E%3Ccircle%20cx='2.7'%20cy='12'%20r='.35'%20fill='%23f97316'/%3E%3Ccircle%20cx='6.4'%20cy='12'%20r='.35'%20fill='%23f97316'/%3E%3Ctext%20x='1'%20y='1.4'%20fill='white'%20font-size='.55'%3EORIGINAL%20EV%3C/text%3E%3C/svg%3E"
       ]
     },
     "outputs": {
       "images": [
-        "./api/tasks/mock_task_001/generated-image.png"
+        "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%209%2016'%3E%3Crect%20width='9'%20height='16'%20fill='%230f172a'/%3E%3Ccircle%20cx='2'%20cy='2.5'%20r='1.2'%20fill='%23f97316'/%3E%3Cpath%20d='M0%207L9%204v12H0z'%20fill='%231f2937'/%3E%3Cpath%20d='M1.2%2011.4h5.8l.7-.9H2.2z'%20fill='%23f8fafc'/%3E%3Ccircle%20cx='2.7'%20cy='12'%20r='.35'%20fill='%23f97316'/%3E%3Ccircle%20cx='6.4'%20cy='12'%20r='.35'%20fill='%23f97316'/%3E%3Ctext%20x='1'%20y='1.4'%20fill='white'%20font-size='.55'%3EORIGINAL%20EV%3C/text%3E%3C/svg%3E"
       ]
     },
-    "loadedAt": "2026-06-06T09:14:23.804Z",
+    "loadedAt": "2026-06-06T10:24:00.000Z",
     "cacheHit": false,
     "fallbackChain": [
       "local_single_image_real_run_success"
@@ -231,11 +237,11 @@
     "failure_type": "none",
     "severity": "info",
     "business_impact": "单张图片生成已完成，Console 仅展示安全输出。",
-    "summary": "生成完成，当前暂无失败信息。",
+    "summary": "生成完成，当前暂无失败信息。Failure Review 入口保留用于复盘路径展示。",
     "possible_causes": [],
     "next_steps": [
       "查看生成结果。",
-      "后续 Phase 12-4 继续增强真实结果展示。"
+      "进入录屏时展示 Failure Review 入口，但不扩展功能。"
     ],
     "manual_actions": [
       "查看生成结果。"
@@ -250,9 +256,9 @@
       "executionPlanAvailable": true,
       "debugArtifactAvailable": false
     },
-    "loadedAt": "2026-06-06T09:14:23.804Z"
+    "loadedAt": "2026-06-06T10:24:00.000Z"
   },
-  "updatedAt": "2026-06-06T09:14:23.804Z",
+  "updatedAt": "2026-06-06T10:24:00.000Z",
   "execution": {
     "status": "succeeded",
     "progress": 100,

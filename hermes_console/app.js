@@ -426,6 +426,7 @@ function renderHeader() {
 
 function renderComposer() {
   elements.composerPrompt.value = viewModel.composer.draftPrompt;
+  elements.composerPrompt.placeholder = "生成一张高端原创新能源轿跑户外广告图，夕阳城市或自然景观场景，商业海报质感，9:16 竖版";
   elements.modelSelector.value = displayModel(viewModel.options.model);
   if (!elements.modelSelector.value) {
     elements.modelSelector.value = "GPT Image 2.0";
@@ -570,10 +571,10 @@ function realRunDemoRailHtml() {
     "Console 展示",
   ];
   return `
-    <section class="real-run-demo-strip" aria-label="Phase 12-4 单张真实结果展示闭环">
+    <section class="real-run-demo-strip" aria-label="Phase 12-5 录屏演示路径">
       <div class="real-run-demo-head">
         <div>
-          <div class="story-eyebrow">Phase 12-4 Display Loop</div>
+          <div class="story-eyebrow">Phase 12-5 Demo Route</div>
           <h3>${escapeText(display.title)}</h3>
         </div>
         <span class="readonly-pill">${escapeText(display.outputCountLabel)}</span>
@@ -583,6 +584,7 @@ function realRunDemoRailHtml() {
       </div>
       ${realRunStateFlowHtml(display.stateFlow)}
       <p>${escapeText(display.controlLabel)}</p>
+      <p class="demo-route-caption">录屏主线：自然语言任务 → 执行预览 → Manual Gate → 单张 real-run → 安全结果回写 → Console 展示。</p>
     </section>
   `;
 }
@@ -1547,17 +1549,17 @@ function startParsing({ failureMode = "" } = {}) {
 
     viewModel.analysis = {
       status: "done",
-      intentSummary: "生成一张小米 SU7 未来城市主题广告海报，强调速度感、科技感、城市霓虹和高端商业视觉。",
+      intentSummary: "生成一张中性原创新能源轿跑广告图，强调夕阳环境、商业海报质感和高端户外展示效果。",
       referenceSummary: viewModel.referenceImages.length
-        ? `已读取 ${viewModel.referenceImages.length} 张本地参考缩略图，仅用于前端 mock 展示，不包含真实商业素材。`
+        ? `已读取 ${viewModel.referenceImages.length} 张本地参考缩略图，仅用于前端演示展示，不包含真实品牌素材。`
         : "当前样本任务未提供真实参考图，系统根据自然语言 prompt 生成执行预览。",
       lockedElements: [
-        "主体：小米 SU7",
-        "场景：未来城市高架道路",
-        "时间：黄昏",
-        "光效：霓虹灯、玻璃建筑反射",
-        "风格：高端科技感、速度感、赛博但克制",
-        "比例：16:9 横版",
+        "主体：原创新能源轿跑",
+        "场景：夕阳城市或自然景观",
+        "时间：夕阳",
+        "光效：暖色天光、车身反射",
+        "风格：高端户外广告、商业海报质感",
+        "比例：9:16 竖版",
       ],
     };
 

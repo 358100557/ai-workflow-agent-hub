@@ -1,8 +1,8 @@
 [
   {
     "id": "mock_task_001",
-    "title": "小米 SU7 未来城市广告图生成任务",
-    "prompt": "生成一张小米 SU7 未来城市广告海报，16:9 横版，高端科技感、速度感、克制的商业广告视觉。",
+    "title": "原创新能源轿跑户外广告图生成任务",
+    "prompt": "生成一张高端原创新能源轿跑户外广告图，夕阳城市或自然景观场景，商业海报质感，9:16 竖版。",
     "mode": "image",
     "task_type": "image",
     "status": "succeeded",
@@ -10,15 +10,15 @@
     "real_run": true,
     "output_count": 1,
     "manual_gate_confirmed": true,
-    "thumbnailUrl": "./api/tasks/mock_task_001/generated-image.png",
+    "thumbnailUrl": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%209%2016'%3E%3Crect%20width='9'%20height='16'%20fill='%230f172a'/%3E%3Ccircle%20cx='2'%20cy='2.5'%20r='1.2'%20fill='%23f97316'/%3E%3Cpath%20d='M0%207L9%204v12H0z'%20fill='%231f2937'/%3E%3Cpath%20d='M1.2%2011.4h5.8l.7-.9H2.2z'%20fill='%23f8fafc'/%3E%3Ccircle%20cx='2.7'%20cy='12'%20r='.35'%20fill='%23f97316'/%3E%3Ccircle%20cx='6.4'%20cy='12'%20r='.35'%20fill='%23f97316'/%3E%3Ctext%20x='1'%20y='1.4'%20fill='white'%20font-size='.55'%3EORIGINAL%20EV%3C/text%3E%3C/svg%3E",
     "outputs": {
       "images": [
-        "./api/tasks/mock_task_001/generated-image.png"
+        "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%209%2016'%3E%3Crect%20width='9'%20height='16'%20fill='%230f172a'/%3E%3Ccircle%20cx='2'%20cy='2.5'%20r='1.2'%20fill='%23f97316'/%3E%3Cpath%20d='M0%207L9%204v12H0z'%20fill='%231f2937'/%3E%3Cpath%20d='M1.2%2011.4h5.8l.7-.9H2.2z'%20fill='%23f8fafc'/%3E%3Ccircle%20cx='2.7'%20cy='12'%20r='.35'%20fill='%23f97316'/%3E%3Ccircle%20cx='6.4'%20cy='12'%20r='.35'%20fill='%23f97316'/%3E%3Ctext%20x='1'%20y='1.4'%20fill='white'%20font-size='.55'%3EORIGINAL%20EV%3C/text%3E%3C/svg%3E"
       ]
     },
     "createdAt": "2026-06-03T09:00:00.000Z",
-    "updatedAt": "2026-06-06T09:14:23.804Z",
-    "loadedAt": "2026-06-06T09:14:23.804Z",
+    "updatedAt": "2026-06-06T10:24:00.000Z",
+    "loadedAt": "2026-06-06T10:24:00.000Z",
     "cacheHit": false,
     "fallbackChain": [
       "api_readonly_success"

@@ -926,6 +926,14 @@ p {
   line-height: 1.55;
 }
 
+.real-run-demo-strip .demo-route-caption {
+  border-top: 1px solid #dbeafe;
+  margin-top: 2px;
+  padding-top: 8px;
+  color: #334155;
+  font-weight: 750;
+}
+
 .story-note-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1436,8 +1444,8 @@ p {
 }
 
 .result-thumb {
-  max-width: 340px;
-  aspect-ratio: 16 / 9;
+  max-width: 220px;
+  aspect-ratio: 9 / 16;
 }
 
 .output-list {
