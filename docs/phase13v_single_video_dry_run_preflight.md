@@ -187,3 +187,9 @@ The preflight decision remains separate from execution. Video real-run and batch
 Phase 13V-4A maps discovered wrapper entries into Hermes dry-run command candidates after preflight.
 
 The mapping is descriptive only. It does not call wrapper scripts or change the preflight result.
+
+## 15. Phase 13V-5A Mock Execution Relation
+
+Phase 13V-5A runs mock adapter smoke checks after video preflight is accepted for dry-run or preview.
+
+Mock success still reports `safe_to_execute=false` for real execution and does not change the video real-run block.

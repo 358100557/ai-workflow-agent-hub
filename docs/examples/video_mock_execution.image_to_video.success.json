@@ -1,0 +1,82 @@
+{
+  "schema_version": "13V-5A",
+  "task_id": "phase13v5-mock-image-success-001",
+  "skill_type": "video_generation",
+  "video_task_type": "image_to_video",
+  "mode": "mock",
+  "input": {
+    "prompt": "A calm tabletop object with gentle orbit motion.",
+    "reference_images": [
+      {
+        "type": "safe_placeholder",
+        "url": "safe://mock-reference-image/frame-001.png"
+      }
+    ],
+    "reference_videos": [],
+    "duration_seconds": 5,
+    "aspect_ratio": "9:16"
+  },
+  "preflight_result": {
+    "ok": true,
+    "status": "accepted",
+    "safe_to_execute": false,
+    "reason_codes": [
+      "VIDEO_DRY_RUN_ACCEPTED"
+    ]
+  },
+  "mock_execution_plan": {
+    "plan_version": "13V-5A",
+    "status": "planned",
+    "planned_steps": [
+      "validate request",
+      "run video preflight",
+      "map Hermes input to mock adapter",
+      "block real execution",
+      "return safe preview/status placeholder"
+    ],
+    "real_run_blocked": true,
+    "estimated_outputs": {
+      "video_count": 1
+    }
+  },
+  "mock_adapter_result": {
+    "schema_version": "13V-5A",
+    "task_id": "phase13v5-mock-image-success-001",
+    "skill_type": "video_generation",
+    "video_task_type": "image_to_video",
+    "ok": true,
+    "status": "succeeded",
+    "items": [
+      {
+        "type": "video_link",
+        "url": "safe://mock-video-result/image-to-video.mp4",
+        "duration_seconds": 5,
+        "aspect_ratio": "9:16",
+        "mime_type": "video/mp4",
+        "width": 1080,
+        "height": 1920,
+        "thumbnail_url": "safe://mock-video-result/image-to-video-thumbnail.jpg",
+        "web_task_url": "safe://mock-web-task/video-task-001",
+        "status": "succeeded"
+      }
+    ],
+    "safe_outputs": {
+      "videos": [
+        {
+          "type": "video_link",
+          "url": "safe://mock-video-result/image-to-video.mp4",
+          "duration_seconds": 5,
+          "aspect_ratio": "9:16",
+          "mime_type": "video/mp4",
+          "width": 1080,
+          "height": 1920,
+          "thumbnail_url": "safe://mock-video-result/image-to-video-thumbnail.jpg",
+          "web_task_url": "safe://mock-web-task/video-task-001",
+          "status": "succeeded"
+        }
+      ]
+    },
+    "raw_blocked": true
+  },
+  "raw_blocked": true
+}

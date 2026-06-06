@@ -152,3 +152,8 @@ Phase 13V-5A can introduce mock execution or adapter smoke design:
 
 That future phase should still keep real-run, credentials, and batch video blocked unless explicitly approved in a later controlled stage.
 
+## 11. Phase 13V-5A Mock Execution Relation
+
+Phase 13V-5A adds a pure mock adapter smoke loop based on this wrapper mapping context.
+
+The mock loop still does not call wrapper scripts, does not configure credentials, and does not enable video real-run.

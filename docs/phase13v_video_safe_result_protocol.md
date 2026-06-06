@@ -181,3 +181,9 @@ Phase 13V-3A does not implement StoryboardAgent. It only defines the single-vide
 Phase 13V-4A records wrapper command candidates that may later feed safe preview, status placeholder, or safe adapter result objects.
 
 Any future wrapper raw output must still be normalized through this protocol before Console can display it.
+
+## 14. Phase 13V-5A Mock Adapter Result Note
+
+Phase 13V-5A validates this safe result protocol with a pure mock video adapter.
+
+The mock adapter returns `VideoSafeAdapterResult`, status placeholders, and safe failure reviews without calling the external wrapper or enabling video real-run.

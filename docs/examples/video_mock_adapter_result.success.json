@@ -1,0 +1,45 @@
+{
+  "schema_version": "13V-5A",
+  "task_id": "phase13v5-mock-adapter-success-001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "ok": true,
+  "status": "succeeded",
+  "items": [
+    {
+      "type": "video_link",
+      "url": "safe://mock-video-result/text-to-video.mp4",
+      "duration_seconds": 5,
+      "aspect_ratio": "9:16",
+      "mime_type": "video/mp4",
+      "width": 1080,
+      "height": 1920,
+      "thumbnail_url": "safe://mock-video-result/text-to-video-thumbnail.jpg",
+      "web_task_url": "safe://mock-web-task/video-task-001",
+      "status": "succeeded"
+    }
+  ],
+  "safe_outputs": {
+    "videos": [
+      {
+        "type": "video_link",
+        "url": "safe://mock-video-result/text-to-video.mp4",
+        "duration_seconds": 5,
+        "aspect_ratio": "9:16",
+        "mime_type": "video/mp4",
+        "width": 1080,
+        "height": 1920,
+        "thumbnail_url": "safe://mock-video-result/text-to-video-thumbnail.jpg",
+        "web_task_url": "safe://mock-web-task/video-task-001",
+        "status": "succeeded"
+      }
+    ]
+  },
+  "status_info": {
+    "status": "succeeded",
+    "safe_message": "A safe mock video result link is available."
+  },
+  "warnings": [],
+  "errors": [],
+  "raw_blocked": true
+}

@@ -1,0 +1,66 @@
+{
+  "schema_version": "13V-5A",
+  "task_id": "phase13v5-mock-text-failed-001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "mode": "mock",
+  "input": {
+    "prompt": "A neutral product-free scene with slow camera movement.",
+    "reference_images": [],
+    "reference_videos": [],
+    "duration_seconds": 5,
+    "aspect_ratio": "9:16"
+  },
+  "preflight_result": {
+    "ok": true,
+    "status": "accepted",
+    "safe_to_execute": false,
+    "reason_codes": [
+      "VIDEO_DRY_RUN_ACCEPTED"
+    ]
+  },
+  "mock_execution_plan": {
+    "plan_version": "13V-5A",
+    "status": "planned",
+    "planned_steps": [
+      "validate request",
+      "run video preflight",
+      "map Hermes input to mock adapter",
+      "block real execution",
+      "return safe preview/status placeholder"
+    ],
+    "real_run_blocked": true,
+    "estimated_outputs": {
+      "video_count": 1
+    }
+  },
+  "mock_adapter_result": {
+    "schema_version": "13V-5A",
+    "task_id": "phase13v5-mock-text-failed-001",
+    "skill_type": "video_generation",
+    "video_task_type": "text_to_video",
+    "ok": false,
+    "status": "failed",
+    "items": [],
+    "safe_outputs": {
+      "videos": []
+    },
+    "errors": [
+      {
+        "code": "MOCK_VIDEO_FAILURE",
+        "message": "Mock video adapter returned a safe failed outcome."
+      }
+    ],
+    "failure_review": {
+      "summary": "The mock video task ended with a safe simulated failure.",
+      "safe_reason": "The adapter smoke test requested a failed outcome.",
+      "next_action": "Review the mock request and retry the smoke test after adjusting safe inputs.",
+      "retryable": true,
+      "error_codes": [
+        "MOCK_VIDEO_FAILURE"
+      ]
+    },
+    "raw_blocked": true
+  },
+  "raw_blocked": true
+}

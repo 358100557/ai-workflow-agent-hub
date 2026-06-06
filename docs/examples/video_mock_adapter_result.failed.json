@@ -1,0 +1,33 @@
+{
+  "schema_version": "13V-5A",
+  "task_id": "phase13v5-mock-adapter-failed-001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "ok": false,
+  "status": "failed",
+  "items": [],
+  "safe_outputs": {
+    "videos": []
+  },
+  "status_info": {
+    "status": "failed",
+    "safe_message": "The mock video task failed with a safe simulated error."
+  },
+  "warnings": [],
+  "errors": [
+    {
+      "code": "MOCK_VIDEO_FAILURE",
+      "message": "Mock video adapter returned a safe failed outcome."
+    }
+  ],
+  "failure_review": {
+    "summary": "The mock video task ended with a safe simulated failure.",
+    "safe_reason": "The adapter smoke test requested a failed outcome.",
+    "next_action": "Review the mock request and retry the smoke test after adjusting safe inputs.",
+    "retryable": true,
+    "error_codes": [
+      "MOCK_VIDEO_FAILURE"
+    ]
+  },
+  "raw_blocked": true
+}

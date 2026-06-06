@@ -90,3 +90,9 @@ The Phase 13 regression baseline remains focused on the existing image-generatio
 Phase 13V-4A adds read-only wrapper probe and command mapping verification.
 
 The wrapper mapping remains dry-run documentation only and does not enable video real-run.
+
+## 11. Phase 13V Mock Execution Note
+
+Phase 13V-5A adds pure mock video adapter smoke verification.
+
+The smoke path validates safe video status and adapter result shapes without changing the Phase 13 image-generation baseline or enabling video real-run.

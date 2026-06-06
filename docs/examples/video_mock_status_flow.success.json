@@ -1,0 +1,40 @@
+{
+  "schema_version": "13V-5A",
+  "task_id": "phase13v5-mock-status-success-001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "status_flow": [
+    {
+      "status": "queued",
+      "progress_label": "queued",
+      "safe_message": "Mock video task is queued.",
+      "safe_to_display": true,
+      "raw_blocked": true
+    },
+    {
+      "status": "running",
+      "progress_label": "running",
+      "safe_message": "Mock video task is running.",
+      "safe_to_display": true,
+      "raw_blocked": true
+    },
+    {
+      "status": "succeeded",
+      "progress_label": "succeeded",
+      "safe_message": "Mock video task is succeeded.",
+      "safe_to_display": true,
+      "safe_outputs": {
+        "videos": [
+          {
+            "type": "video_link",
+            "url": "safe://mock-video-result/text-to-video.mp4",
+            "web_task_url": "safe://mock-web-task/video-task-001",
+            "status": "succeeded"
+          }
+        ]
+      },
+      "raw_blocked": true
+    }
+  ],
+  "raw_blocked": true
+}
