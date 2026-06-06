@@ -1,0 +1,29 @@
+{
+  "schema_version": "13-3A",
+  "task_id": "mock_task_001",
+  "skill_type": "image_generation",
+  "ok": false,
+  "status": "failed",
+  "items": [],
+  "safe_outputs": {
+    "images": []
+  },
+  "warnings": [],
+  "errors": [
+    {
+      "code": "ADAPTER_FAILED",
+      "message": "生成失败，已写入安全复盘摘要。",
+      "safe": true,
+      "retryable": false,
+      "source": "adapter"
+    }
+  ],
+  "failure_review": {
+    "summary": "图片生成未完成。",
+    "safe_reason": "适配器返回空结果或安全结果不可用。",
+    "next_action": "检查输入、Manual Gate 状态和单张输出限制后再决定是否重新发起。",
+    "retryable": false,
+    "error_codes": ["ADAPTER_FAILED"]
+  },
+  "raw_blocked": true
+}

@@ -198,3 +198,11 @@ The Phase 13-2A examples live in `docs/examples/`:
 - UI must not call providers directly.
 - Raw result must not enter UI.
 - Only `safe_outputs` can enter Console and normalized view model display.
+
+## 14. Relation to Adapter Result Schema
+
+Adapter Result Schema describes the standard return shape from lower-level adapters.
+
+`SafeAdapterResult` can be mapped into `SkillResult.safe_outputs`, `SkillResult.items`, `SkillResult.errors`, and `SkillResult.failure_review`.
+
+`SkillResult` must not read or expose raw adapter result fields directly. Raw data remains behind the adapter boundary, and only safe display fields can move upward into the Skill Contract and Console view model.
