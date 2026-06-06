@@ -230,6 +230,24 @@ Phase 12 后续 UI 文案应使用自然产品语言，不使用测试感文案�
 
 UI 不应出现 provider payload、raw command、stdout/stderr、api_key、token、Authorization、internal path、absolute path，也不应新增 Retry / Re-run / Execute / Real Run 等执行入口。真实确认入口只能在 Manual Gate 可确认态完成后出现，并由后端 workflow 控制。
 
+## Phase 12-3A Single Image Real-run
+
+12-3A 接入单张真实生图 real-run 闭环。该入口只能在 Manual Gate 已确认后出现，并且必须由本地后端 route 触发现有 executor / adapter 链路；Console 不直接调用 provider，不拼接 provider payload，也不读取 token 或 api_key。
+
+本阶段已落地的边界：
+
+- Manual Gate 必须是 `confirmed`，且 `mode` 必须是 `ready_to_execute`。
+- `scope` 必须是 `single_image`。
+- `output_count` 必须固定为 `1`。
+- 批量、视频、多 prompt、多 provider、请求体覆盖 output count 或携带 blocked key 时必须拒绝。
+- provider 调用只能经过 `PlanExecutor -> image_generation_executor -> batch_image_tool_adapter -> local batch_image_tool CLI -> provider adapter`。
+- 结果只写入 safe `result` / `adapter_result` 摘要，并由 `workflowDataAdapter` 继续输出 normalized safe view model。
+- Console 只展示 safe outputs，例如生成图片的安全可访问 URL，不展示 raw provider response、token、payload、stdout、stderr、command 或内部路径。
+- 失败时写入 Failure Review safe summary，包含失败阶段、安全摘要、可能原因、人工动作和 blocked actions。
+- 不自动 retry，不自动 replan，不继续生成第二张图片。
+
+本阶段不支持批量，不支持视频，不支持外部发布，不允许绕过 Manual Gate。后续 Phase 12-4 继续增强真实结果展示与 safe outputs 的产品化呈现。
+
 ## Phase 12-2 Manual Gate Confirmable State
 
 12-2 将 Manual Gate 从预览态升级为可确认态。用户点击“确认生成”后，只写入 safe confirmation state，用于后续 12-3 real-run 前置条件，不代表真实生成已经开始。

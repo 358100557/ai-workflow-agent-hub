@@ -1,0 +1,9 @@
+{
+  "status": "succeeded",
+  "adapter": "batch_image_tool_adapter",
+  "mode": "single_image_real_run",
+  "output_count": 1,
+  "message": "生成完成",
+  "success": true,
+  "loadedAt": "2026-06-06T09:14:23.804Z"
+}

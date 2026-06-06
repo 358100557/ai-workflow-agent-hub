@@ -1,0 +1,24 @@
+{
+  "status": "succeeded",
+  "message": "生成完成",
+  "summary": "生成结果已完成，可在 Console 中查看。",
+  "safe_summary": "生成结果已完成，可在 Console 中查看。",
+  "safe_outputs": {
+    "images": [
+      "./api/tasks/mock_task_001/generated-image.png"
+    ]
+  },
+  "outputs": {
+    "images": [
+      "./api/tasks/mock_task_001/generated-image.png"
+    ]
+  },
+  "loadedAt": "2026-06-06T09:14:23.804Z",
+  "cacheHit": false,
+  "fallbackChain": [
+    "local_single_image_real_run_success"
+  ],
+  "logsAvailable": false,
+  "executionPlanAvailable": true,
+  "debugArtifactAvailable": false
+}

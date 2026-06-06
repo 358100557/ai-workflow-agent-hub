@@ -2,9 +2,9 @@
   "id": "mock_task_001",
   "title": "小米 SU7 未来城市广告图生成任务",
   "mode": "image",
-  "status": "waiting_approval",
+  "status": "succeeded",
   "prompt": "生成一张小米 SU7 未来城市广告海报，16:9 横版。画面中一辆小米 SU7 行驶在未来城市高架道路上，黄昏时分，城市霓虹灯与玻璃建筑反射车身，整体风格为高端科技感、速度感、赛博但克制的商业广告视觉。",
-  "message": "已生成小米 SU7 未来城市广告图任务的执行预览，等待确认。",
+  "message": "生成完成",
   "summary": "该任务用于演示 Hermes Console 如何将自然语言广告需求拆解为可预览、可确认、可追踪的 AIGC 任务流程。当前内容为脱敏演示样本，非真实商业项目。",
   "loadedAt": "2026-06-03T09:31:00.000Z",
   "cacheHit": false,
@@ -178,72 +178,69 @@
     ]
   },
   "manual_gate": {
-    "status": "pending",
-    "mode": "preview",
+    "status": "confirmed",
+    "mode": "ready_to_execute",
     "scope": "single_image",
     "output_count": 1,
-    "note": "等待确认"
+    "confirmed_at": "2026-06-06T09:13:26.490Z",
+    "confirmed_by": "local_user",
+    "note": "已确认，等待执行"
   },
   "result": {
-    "status": "preview_created",
-    "message": "当前结果为脱敏演示数据，用于 Console 录屏和功能说明。",
-    "summary": "该样本展示了 Hermes 如何组织广告图生成任务的预览和结果信息，非真实商业项目。",
-    "safe_summary": "输出结果来自 normalized safe view model，仅展示脱敏图片、加载状态和安全摘要。",
+    "status": "succeeded",
+    "message": "生成完成",
+    "summary": "生成结果已完成，可在 Console 中查看。",
+    "safe_summary": "生成结果已完成，可在 Console 中查看。",
     "safe_outputs": {
       "images": [
-        "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%209'%3E%3Crect%20width='16'%20height='9'%20fill='%230f172a'/%3E%3Cpath%20d='M2%207h10l2-2H5z'%20fill='%23e5e7eb'/%3E%3Ccircle%20cx='5'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3Ccircle%20cx='11'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3C/svg%3E"
+        "./api/tasks/mock_task_001/generated-image.png"
       ]
     },
-    "loadedAt": "2026-06-03T09:31:00.000Z",
-    "cacheHit": false,
-    "fallbackChain": [
-      "api_readonly_success"
-    ],
     "outputs": {
       "images": [
-        "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%209'%3E%3Crect%20width='16'%20height='9'%20fill='%230f172a'/%3E%3Cpath%20d='M2%207h10l2-2H5z'%20fill='%23e5e7eb'/%3E%3Ccircle%20cx='5'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3Ccircle%20cx='11'%20cy='7'%20r='1'%20fill='%23f97316'/%3E%3C/svg%3E"
+        "./api/tasks/mock_task_001/generated-image.png"
       ]
     },
+    "loadedAt": "2026-06-06T09:14:23.804Z",
+    "cacheHit": false,
+    "fallbackChain": [
+      "local_single_image_real_run_success"
+    ],
     "logsAvailable": false,
     "executionPlanAvailable": true,
     "debugArtifactAvailable": false
   },
   "failure_review": {
     "status": "no_failure",
-    "stage": "preview_review",
+    "stage": "single_image_real_run",
     "failure_type": "none",
     "severity": "info",
-    "business_impact": "当前样本任务暂无失败，业务链路可完整展示。",
-    "summary": "当前小米 SU7 Demo 样本暂无任务失败信息。Console 仅展示只读预览和安全复盘摘要，不会触发真实执行。",
-    "possible_causes": [
-      "当前为只读预览模式，不会触发真实执行。",
-      "如 API 不可用，Console 会回退到静态样本或 mock 数据。",
-      "当前样本为脱敏 Demo，不代表真实商业项目。"
+    "business_impact": "单张图片生成已完成，Console 仅展示安全输出。",
+    "summary": "生成完成，当前暂无失败信息。",
+    "possible_causes": [],
+    "next_steps": [
+      "查看生成结果。",
+      "后续 Phase 12-4 继续增强真实结果展示。"
     ],
-    "fallback_chain": [
-      "api_readonly_success"
+    "manual_actions": [
+      "查看生成结果。"
+    ],
+    "blocked_actions": [
+      "不会自动 retry。",
+      "不会自动 replan。",
+      "不会触发批量或视频任务。"
     ],
     "safe_log_status": {
       "logsAvailable": false,
       "executionPlanAvailable": true,
       "debugArtifactAvailable": false
     },
-    "manual_actions": [
-      "检查任务描述是否完整。",
-      "确认 Apply Preview 候选方案是否符合业务方向。",
-      "检查 safe outputs 是否已正常展示。",
-      "真实修复或生产操作能力需在后续独立 Phase 设计。"
-    ],
-    "blocked_actions": [
-      "不会自动 retry。",
-      "不会自动 replan。",
-      "不会触发 real-run。",
-      "不会调用生成服务。"
-    ],
-    "next_steps": [
-      "检查任务描述是否完整。",
-      "阅读 Apply Preview 后，由后续独立链路处理人工确认。",
-      "自动修复或生产操作能力需在后续独立 Phase 设计。"
-    ]
+    "loadedAt": "2026-06-06T09:14:23.804Z"
+  },
+  "updatedAt": "2026-06-06T09:14:23.804Z",
+  "execution": {
+    "status": "succeeded",
+    "progress": 100,
+    "message": "生成完成"
   }
 }

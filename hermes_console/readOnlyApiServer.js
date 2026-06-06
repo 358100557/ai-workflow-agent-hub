@@ -3,15 +3,22 @@
 const fs = require("fs/promises");
 const http = require("http");
 const path = require("path");
+const { spawn } = require("child_process");
 
 const DEFAULT_PORT = 8799;
 const SAFE_TASK_ID_RE = /^[a-zA-Z0-9_-]+$/;
 const PUBLIC_ROOT = path.resolve(__dirname);
+const WORKSPACE_ROOT = path.resolve(__dirname, "..");
 const DATA_ROOT = path.resolve(__dirname, "data");
 const RECENT_TASKS_PATH = path.resolve(DATA_ROOT, "recent_tasks.json");
 const STATIC_INDEX = "index.html";
 const CONFIRMABLE_TASK_IDS = Object.freeze(["mock_task_001"]);
 const MAX_CONFIRM_BODY_BYTES = 4096;
+const REAL_RUN_ROOT = path.resolve(WORKSPACE_ROOT, "output", "hermes_console_real_runs");
+const SAFE_REAL_RUN_ROOT = path.resolve(DATA_ROOT, "real_runs");
+const SINGLE_IMAGE_BRIDGE = path.resolve(__dirname, "singleImageRealRunBridge.py");
+const BATCH_IMAGE_TOOL_ENV_PATH = path.resolve(WORKSPACE_ROOT, "projects", "batch_image_tool", ".env");
+const REAL_RUN_TIMEOUT_MS = 10 * 60 * 1000;
 const STATIC_CONTENT_TYPES = Object.freeze({
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -151,6 +158,15 @@ async function writeJsonFile(filePath, data) {
   await fs.writeFile(filePath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
 }
 
+async function pathExists(filePath) {
+  try {
+    await fs.access(filePath);
+    return true;
+  } catch (_error) {
+    return false;
+  }
+}
+
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
     let body = "";
@@ -179,6 +195,20 @@ function taskFilePath(taskId) {
     return "";
   }
   return taskPath;
+}
+
+function taskRuntimeRoot(taskId) {
+  const runPath = path.resolve(REAL_RUN_ROOT, taskId);
+  return isInsideRoot(runPath, REAL_RUN_ROOT) ? runPath : "";
+}
+
+function safeRunDataRoot(taskId) {
+  const runPath = path.resolve(SAFE_REAL_RUN_ROOT, taskId);
+  return isInsideRoot(runPath, SAFE_REAL_RUN_ROOT) ? runPath : "";
+}
+
+function generatedImageUrl(taskId) {
+  return `./api/tasks/${encodeURIComponent(taskId)}/generated-image.png`;
 }
 
 async function handleRecentTasks(res) {
@@ -331,9 +361,452 @@ async function handleManualGateConfirm(req, res) {
   }
 }
 
+function realRunRequestBodyError(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return "当前任务不能确认生成";
+  if (hasBlockedKeyDeep(body)) return "当前任务不能确认生成";
+
+  const allowedKeys = new Set(["taskId", "task_id"]);
+  const keys = Object.keys(body);
+  const hasOverride = keys.some((key) => !allowedKeys.has(key));
+  if (hasOverride) return "当前仅支持单张图片任务";
+  return "";
+}
+
+async function singleImageRealRunPreflightError(task, requestBody) {
+  const bodyError = realRunRequestBodyError(requestBody);
+  if (bodyError) return bodyError;
+  if (!task || task.id !== "mock_task_001") return "当前任务不能确认生成";
+  if (task.mode !== "image") return "当前仅支持单张图片任务";
+  const taskType = String(task.taskType || task.task_type || task.type || "").trim().toLowerCase();
+  if (taskType.includes("video")) return "当前仅支持单张图片任务";
+  if (taskType.includes("batch")) return "当前仅支持单张图片任务";
+  if (taskType && !["image", "image_generation", "single_image"].includes(taskType)) return "当前仅支持单张图片任务";
+  if (task.batch === true || task.is_batch === true || task.isBatch === true) return "当前仅支持单张图片任务";
+  if (task.video_path || task.videoPath) return "当前仅支持单张图片任务";
+  if (Array.isArray(task.prompt) || (Array.isArray(task.prompts) && task.prompts.length > 1)) return "当前仅支持单张图片任务";
+  const taskOutputCount = task.output_count || task.outputCount || task.count;
+  if (taskOutputCount !== undefined && Number(taskOutputCount) !== 1) return "当前仅支持单张图片任务";
+
+  const manualGate = task.manual_gate || task.manualGate || {};
+  if (manualGate.status !== "confirmed" || manualGate.mode !== "ready_to_execute") return "请先确认生成";
+  if (manualGate.scope !== "single_image") return "当前仅支持单张图片任务";
+  if (Number(manualGate.output_count || manualGate.outputCount) !== 1) return "当前仅支持单张图片任务";
+
+  if (!String(task.prompt || "").trim()) return "缺少必要信息";
+  if (!task.options || Array.isArray(task.options.model) || !String(task.options.model || "").trim()) return "缺少必要信息";
+  if (Array.isArray(task.options.models) && task.options.models.length > 1) return "当前仅支持单张图片任务";
+  if (Array.isArray(task.options.provider) || Array.isArray(task.options.providers)) return "当前仅支持单张图片任务";
+  if (Number(task.options.providerCount || 1) !== 1) return "当前仅支持单张图片任务";
+  if (!String(task.options.aspectRatio || "").trim()) return "缺少必要信息";
+
+  const applyPreview = task.apply_preview || task.applyPreview || {};
+  const items = Array.isArray(applyPreview.items) ? applyPreview.items : [];
+  if (!items.length) return "缺少必要信息";
+  if (items.some((item) => item && item.type === "video")) return "当前仅支持单张图片任务";
+
+  const providerConfigExists = await pathExists(BATCH_IMAGE_TOOL_ENV_PATH);
+  if (!providerConfigExists) return "缺少必要信息";
+  return "";
+}
+
+function createSafeSuccessResult(taskId, timestamp) {
+  const imageUrl = generatedImageUrl(taskId);
+  return {
+    status: "succeeded",
+    message: "生成完成",
+    summary: "生成结果已完成，可在 Console 中查看。",
+    safe_summary: "生成结果已完成，可在 Console 中查看。",
+    safe_outputs: {
+      images: [imageUrl],
+    },
+    outputs: {
+      images: [imageUrl],
+    },
+    loadedAt: timestamp,
+    cacheHit: false,
+    fallbackChain: ["local_single_image_real_run_success"],
+    logsAvailable: false,
+    executionPlanAvailable: true,
+    debugArtifactAvailable: false,
+  };
+}
+
+function createSafeAdapterResult(status, message, timestamp) {
+  return {
+    status,
+    adapter: "batch_image_tool_adapter",
+    mode: "single_image_real_run",
+    output_count: 1,
+    message,
+    success: status === "succeeded",
+    loadedAt: timestamp,
+  };
+}
+
+function createNoFailureReview(timestamp) {
+  return {
+    status: "no_failure",
+    stage: "single_image_real_run",
+    failure_type: "none",
+    severity: "info",
+    business_impact: "单张图片生成已完成，Console 仅展示安全输出。",
+    summary: "生成完成，当前暂无失败信息。",
+    possible_causes: [],
+    next_steps: [
+      "查看生成结果。",
+      "后续 Phase 12-4 继续增强真实结果展示。",
+    ],
+    manual_actions: [
+      "查看生成结果。",
+    ],
+    blocked_actions: [
+      "不会自动 retry。",
+      "不会自动 replan。",
+      "不会触发批量或视频任务。",
+    ],
+    safe_log_status: {
+      logsAvailable: false,
+      executionPlanAvailable: true,
+      debugArtifactAvailable: false,
+    },
+    loadedAt: timestamp,
+  };
+}
+
+function createSafeFailureResult(timestamp) {
+  return {
+    status: "failed",
+    message: "生成失败",
+    summary: "生成失败，已写入安全复盘摘要。",
+    safe_summary: "生成失败，已写入安全复盘摘要。",
+    safe_outputs: {},
+    outputs: {},
+    loadedAt: timestamp,
+    cacheHit: false,
+    fallbackChain: ["local_single_image_real_run_failed"],
+    logsAvailable: false,
+    executionPlanAvailable: true,
+    debugArtifactAvailable: false,
+  };
+}
+
+function createSafeFailureReview(failureType, timestamp) {
+  const normalizedType = String(failureType || "provider_unavailable").replace(/[^a-z0-9_-]/gi, "_");
+  const summary = normalizedType === "empty_output"
+    ? "生成完成检查未发现可展示图片，已停止后续动作。"
+    : "生成失败，已写入安全复盘摘要。";
+  return {
+    status: "failed",
+    stage: "single_image_real_run",
+    failure_type: normalizedType,
+    severity: "warning",
+    business_impact: "当前生成结果不可用，需要人工检查 provider 配置或任务输入后再继续。",
+    summary,
+    possible_causes: [
+      "provider 不可用或超时。",
+      "输出为空或未生成可展示图片。",
+      "当前任务缺少执行所需配置。",
+    ],
+    next_steps: [
+      "检查 provider 配置机制是否可用。",
+      "检查任务 prompt、模型和比例是否完整。",
+      "后续阶段可补充更细的失败分类展示。",
+    ],
+    manual_actions: [
+      "人工检查配置和任务内容。",
+      "确认没有批量、视频或外部发布动作。",
+    ],
+    blocked_actions: [
+      "不会自动 retry。",
+      "不会自动 replan。",
+      "不会继续生成第二张图片。",
+    ],
+    safe_log_status: {
+      logsAvailable: false,
+      executionPlanAvailable: true,
+      debugArtifactAvailable: false,
+    },
+    loadedAt: timestamp,
+  };
+}
+
+async function writeSafeRunFiles(taskId, result, adapterResult) {
+  const safeRoot = safeRunDataRoot(taskId);
+  if (!safeRoot) throw new Error("invalid_safe_result_root");
+  await fs.mkdir(safeRoot, { recursive: true });
+  await writeJsonFile(path.resolve(safeRoot, "result.json"), result);
+  await writeJsonFile(path.resolve(safeRoot, "adapter_result.json"), adapterResult);
+}
+
+async function writeLatestImagePointer(taskId, imagePath) {
+  const runtimeRoot = taskRuntimeRoot(taskId);
+  const resolvedImagePath = path.resolve(imagePath);
+  if (!runtimeRoot || !isInsideRoot(resolvedImagePath, runtimeRoot)) {
+    throw new Error("invalid_generated_image_path");
+  }
+  await fs.mkdir(runtimeRoot, { recursive: true });
+  await writeJsonFile(path.resolve(runtimeRoot, "latest.json"), {
+    imagePath: resolvedImagePath,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+function runSingleImageBridge(inputPath) {
+  return new Promise((resolve) => {
+    const child = spawn("python", [SINGLE_IMAGE_BRIDGE, inputPath], {
+      cwd: WORKSPACE_ROOT,
+      stdio: ["ignore", "pipe", "ignore"],
+      windowsHide: true,
+    });
+    let bridgeOutput = "";
+    let didFinish = false;
+    const timer = setTimeout(() => {
+      if (didFinish) return;
+      didFinish = true;
+      try {
+        child.kill();
+      } catch (_error) {
+        // Ignore termination errors; the caller receives a safe timeout response.
+      }
+      resolve({
+        ok: false,
+        status: "failed",
+        message: "生成失败，已写入安全复盘摘要",
+        failureType: "timeout",
+      });
+    }, REAL_RUN_TIMEOUT_MS);
+
+    child.stdout.on("data", (chunk) => {
+      bridgeOutput += chunk.toString("utf8");
+      if (bridgeOutput.length > 16384) {
+        bridgeOutput = bridgeOutput.slice(-16384);
+      }
+    });
+
+    child.on("error", () => {
+      if (didFinish) return;
+      didFinish = true;
+      clearTimeout(timer);
+      resolve({
+        ok: false,
+        status: "failed",
+        message: "生成失败，已写入安全复盘摘要",
+        failureType: "executor_unavailable",
+      });
+    });
+
+    child.on("close", () => {
+      if (didFinish) return;
+      didFinish = true;
+      clearTimeout(timer);
+      try {
+        const parsed = JSON.parse(bridgeOutput || "{}");
+        resolve(parsed && typeof parsed === "object" ? parsed : {
+          ok: false,
+          status: "failed",
+          message: "生成失败，已写入安全复盘摘要",
+          failureType: "invalid_executor_response",
+        });
+      } catch (_error) {
+        resolve({
+          ok: false,
+          status: "failed",
+          message: "生成失败，已写入安全复盘摘要",
+          failureType: "invalid_executor_response",
+        });
+      }
+    });
+  });
+}
+
+async function handleSingleImageRealRun(taskId, req, res) {
+  if (req.method !== "POST") {
+    return sendMethodNotAllowed(res, "POST");
+  }
+  if (!isLocalRequest(req)) {
+    return sendJson(res, 403, {
+      ok: false,
+      taskId,
+      status: "failed",
+      message: "Local real-run only",
+    });
+  }
+  if (!CONFIRMABLE_TASK_IDS.includes(taskId)) {
+    return sendJson(res, 400, {
+      ok: false,
+      taskId,
+      status: "failed",
+      message: "当前任务不能确认生成",
+    });
+  }
+
+  const filePath = taskFilePath(taskId);
+  if (!filePath || !isInsideRoot(filePath, DATA_ROOT)) {
+    return sendJson(res, 400, {
+      ok: false,
+      taskId,
+      status: "failed",
+      message: "当前任务不能确认生成",
+    });
+  }
+
+  try {
+    const body = await readJsonBody(req);
+    const requestedTaskId = String(body.taskId || body.task_id || taskId);
+    if (requestedTaskId !== taskId) {
+      return sendJson(res, 400, {
+        ok: false,
+        taskId,
+        status: "failed",
+        message: "当前任务不能确认生成",
+      });
+    }
+
+    const task = await readJsonFile(filePath);
+    const preflightError = await singleImageRealRunPreflightError(task, body);
+    if (preflightError) {
+      return sendJson(res, 400, {
+        ok: false,
+        taskId,
+        status: "failed",
+        message: preflightError,
+      });
+    }
+
+    const timestamp = new Date().toISOString();
+    const runId = timestamp.replace(/[-:.TZ]/g, "").slice(0, 14);
+    const runtimeRoot = taskRuntimeRoot(taskId);
+    const runRoot = path.resolve(runtimeRoot, `run_${runId}`);
+    if (!runtimeRoot || !isInsideRoot(runRoot, runtimeRoot)) {
+      return sendJson(res, 500, {
+        ok: false,
+        taskId,
+        status: "failed",
+        message: "生成失败，已写入安全复盘摘要",
+      });
+    }
+    await fs.mkdir(runRoot, { recursive: true });
+
+    const inputPath = path.resolve(runRoot, "single_image_input.json");
+    await writeJsonFile(inputPath, {
+      taskId,
+      prompt: String(task.prompt || "").trim(),
+      modelLabel: String(task.options.model || "").trim(),
+      ratio: String(task.options.aspectRatio || "").trim(),
+      provider: "apimart",
+      outputDir: path.resolve(runRoot, "generated"),
+      taskDir: runRoot,
+    });
+
+    const bridgeResult = await runSingleImageBridge(inputPath);
+    const finishedAt = new Date().toISOString();
+    if (bridgeResult && bridgeResult.ok === true && bridgeResult.imagePath) {
+      await writeLatestImagePointer(taskId, bridgeResult.imagePath);
+      const safeResult = createSafeSuccessResult(taskId, finishedAt);
+      const safeAdapterResult = createSafeAdapterResult("succeeded", "生成完成", finishedAt);
+      await writeSafeRunFiles(taskId, safeResult, safeAdapterResult);
+      task.status = "succeeded";
+      task.message = "生成完成";
+      task.updatedAt = finishedAt;
+      task.result = safeResult;
+      task.execution = {
+        status: "succeeded",
+        progress: 100,
+        message: "生成完成",
+      };
+      task.failure_review = createNoFailureReview(finishedAt);
+      await writeJsonFile(filePath, task);
+      return sendJson(res, 200, {
+        ok: true,
+        taskId,
+        status: "succeeded",
+        message: "生成完成",
+        resultAvailable: true,
+      });
+    }
+
+    const failureType = bridgeResult && bridgeResult.failureType ? bridgeResult.failureType : "provider_unavailable";
+    const safeResult = createSafeFailureResult(finishedAt);
+    const safeAdapterResult = createSafeAdapterResult("failed", "生成失败，已写入安全复盘摘要", finishedAt);
+    await writeSafeRunFiles(taskId, safeResult, safeAdapterResult);
+    task.status = "failed";
+    task.message = "生成失败";
+    task.updatedAt = finishedAt;
+    task.result = safeResult;
+    task.execution = {
+      status: "failed",
+      progress: 0,
+      message: "生成失败",
+    };
+    task.failure_review = createSafeFailureReview(failureType, finishedAt);
+    await writeJsonFile(filePath, task);
+    return sendJson(res, 500, {
+      ok: false,
+      taskId,
+      status: "failed",
+      message: "生成失败，已写入安全复盘摘要",
+    });
+  } catch (_error) {
+    return sendJson(res, 500, {
+      ok: false,
+      taskId,
+      status: "failed",
+      message: "生成失败，已写入安全复盘摘要",
+    });
+  }
+}
+
+async function handleGeneratedImage(taskId, req, res) {
+  if (req.method !== "GET") {
+    return sendMethodNotAllowed(res);
+  }
+  if (!CONFIRMABLE_TASK_IDS.includes(taskId)) {
+    return sendJson(res, 404, {
+      error: "not_found",
+      message: "File not found",
+    });
+  }
+  const runtimeRoot = taskRuntimeRoot(taskId);
+  if (!runtimeRoot) {
+    return sendJson(res, 404, {
+      error: "not_found",
+      message: "File not found",
+    });
+  }
+  try {
+    const latest = await readJsonFile(path.resolve(runtimeRoot, "latest.json"));
+    const imagePath = path.resolve(String(latest.imagePath || ""));
+    if (!isInsideRoot(imagePath, runtimeRoot) || path.extname(imagePath).toLowerCase() !== ".png") {
+      throw new Error("invalid_generated_image");
+    }
+    const data = await fs.readFile(imagePath);
+    res.writeHead(200, {
+      "Content-Type": "image/png",
+      "Content-Length": data.length,
+      "Cache-Control": "no-store",
+    });
+    return res.end(data);
+  } catch (_error) {
+    return sendJson(res, 404, {
+      error: "not_found",
+      message: "File not found",
+    });
+  }
+}
+
 async function handleApi(req, res, pathname) {
   if (pathname === "/api/manual-gate/confirm") {
     return handleManualGateConfirm(req, res);
+  }
+
+  const realRunMatch = pathname.match(/^\/api\/tasks\/([^/]+)\/real-run-single-image$/);
+  if (realRunMatch) {
+    return handleSingleImageRealRun(safeDecodeSegment(realRunMatch[1]), req, res);
+  }
+
+  const imageMatch = pathname.match(/^\/api\/tasks\/([^/]+)\/generated-image\.png$/);
+  if (imageMatch) {
+    return handleGeneratedImage(safeDecodeSegment(imageMatch[1]), req, res);
   }
 
   if (req.method !== "GET") {
