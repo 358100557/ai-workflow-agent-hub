@@ -248,3 +248,9 @@ This next step still does not configure Access Key values, does not submit real 
 Phase 13V-3A adds the safe preview result, status placeholder, and future safe adapter result mapping for single-video tasks.
 
 It keeps the same boundary: no Access Key values in repo or UI, no real generation, no video real-run, and no batch video.
+
+## 15. Wrapper Probe Relation
+
+Phase 13V-4A records the read-only wrapper entry probe for the Xiaoyunque Skill repository.
+
+The wrapper entries remain command-mapping candidates only and do not enable real execution.

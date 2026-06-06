@@ -181,3 +181,9 @@ Phase 13V-2A does not build StoryboardAgent. It only creates the controlled sing
 Phase 13V-3A defines how a video dry-run or preview can be represented as a safe preview result, safe status placeholder, or safe adapter result.
 
 The preflight decision remains separate from execution. Video real-run and batch video remain blocked.
+
+## 14. Wrapper Command Mapping Relation
+
+Phase 13V-4A maps discovered wrapper entries into Hermes dry-run command candidates after preflight.
+
+The mapping is descriptive only. It does not call wrapper scripts or change the preflight result.

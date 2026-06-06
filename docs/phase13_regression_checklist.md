@@ -84,3 +84,9 @@ The Phase 13 image-generation baseline remains unchanged. Video real-run and bat
 Phase 13V-3A adds separate verification for video safe preview result, status placeholder, and future safe adapter result mapping.
 
 The Phase 13 regression baseline remains focused on the existing image-generation safety path.
+
+## 10. Phase 13V Wrapper Probe Note
+
+Phase 13V-4A adds read-only wrapper probe and command mapping verification.
+
+The wrapper mapping remains dry-run documentation only and does not enable video real-run.

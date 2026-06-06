@@ -1,0 +1,22 @@
+{
+  "schema_version": "13V-4A",
+  "skill_type": "video_generation",
+  "video_task_type": "status_query",
+  "wrapper_command_status": "discovered",
+  "wrapper_command_name": "get_thread.py",
+  "hermes_input_mapping": {
+    "task_id": "thread_id",
+    "external_task_id": "run_id",
+    "after_sequence": "after_seq"
+  },
+  "hermes_output_mapping": {
+    "status": "status_placeholder",
+    "progress": "safe_message_summary",
+    "video_url": "message_content_url",
+    "web_task_url": "web_thread_link_placeholder"
+  },
+  "real_run_enabled": false,
+  "access_key_required": true,
+  "safe_to_execute": false
+}
+

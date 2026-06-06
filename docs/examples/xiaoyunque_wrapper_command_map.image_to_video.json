@@ -1,0 +1,25 @@
+{
+  "schema_version": "13V-4A",
+  "skill_type": "video_generation",
+  "video_task_type": "image_to_video",
+  "wrapper_command_status": "discovered",
+  "wrapper_command_name": "upload_file.py_then_submit_run.py",
+  "hermes_input_mapping": {
+    "prompt": "message",
+    "reference_images": "asset_ids",
+    "duration_seconds": "message_context_placeholder",
+    "aspect_ratio": "message_context_placeholder",
+    "motion_prompt": "message_context_placeholder",
+    "camera_move": "message_context_placeholder"
+  },
+  "hermes_output_mapping": {
+    "task_id": "thread_id",
+    "status": "status_placeholder",
+    "video_url": "message_content_url",
+    "web_task_url": "web_thread_link"
+  },
+  "real_run_enabled": false,
+  "access_key_required": true,
+  "safe_to_execute": false
+}
+

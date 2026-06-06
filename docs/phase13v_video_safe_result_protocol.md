@@ -176,3 +176,8 @@ Phase 13V-3A does not implement StoryboardAgent. It only defines the single-vide
 - Batch video remains blocked.
 - Only `safe_outputs` can enter Console and normalized view model.
 
+## 13. Wrapper Safe Result Boundary
+
+Phase 13V-4A records wrapper command candidates that may later feed safe preview, status placeholder, or safe adapter result objects.
+
+Any future wrapper raw output must still be normalized through this protocol before Console can display it.

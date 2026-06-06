@@ -1,0 +1,53 @@
+{
+  "schema_version": "13V-4A",
+  "probe_status": "partial",
+  "repository_accessible": true,
+  "clone_used": false,
+  "help_commands_run": false,
+  "discovered_files": [
+    "README.md",
+    "LICENSE",
+    "skills/VIDEO_SKILL_PLACEHOLDER/README.md",
+    "skills/VIDEO_SKILL_PLACEHOLDER/SKILL.md",
+    "skills/VIDEO_SKILL_PLACEHOLDER/scripts/submit_run.py",
+    "skills/VIDEO_SKILL_PLACEHOLDER/scripts/get_thread.py",
+    "skills/VIDEO_SKILL_PLACEHOLDER/scripts/upload_file.py",
+    "skills/VIDEO_SKILL_PLACEHOLDER/scripts/download_results.py",
+    "skills/VIDEO_SKILL_PLACEHOLDER/scripts/common.py"
+  ],
+  "discovered_commands": [
+    "submit_run.py",
+    "get_thread.py",
+    "upload_file.py",
+    "download_results.py"
+  ],
+  "discovered_capabilities": {
+    "text_to_video": "documented_via_submit_run_message",
+    "image_to_video": "documented_via_upload_file_then_submit_run",
+    "video_to_video": "documented_conceptual_entry",
+    "video_edit": "documented_conceptual_entry",
+    "status_query": "documented_via_get_thread",
+    "result_link": "documented_via_message_url",
+    "web_task_link": "documented_as_web_thread_link",
+    "batch_video": "unknown"
+  },
+  "unknowns": [
+    "root_package_json",
+    "exact_raw_request_schema",
+    "exact_raw_response_schema",
+    "exact_task_status_enum",
+    "script_help_output",
+    "batch_video_generation_support"
+  ],
+  "safety": {
+    "access_key_configured": false,
+    "real_generation_triggered": false,
+    "repo_modified": false,
+    "global_install_used": false
+  },
+  "notes": [
+    "Read-only web inspection was used.",
+    "Script source internals were not executed.",
+    "Wrapper command mappings remain dry-run candidates only."
+  ]
+}

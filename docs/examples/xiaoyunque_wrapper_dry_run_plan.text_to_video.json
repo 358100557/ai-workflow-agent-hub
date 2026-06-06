@@ -1,0 +1,34 @@
+{
+  "plan_version": "13V-4A",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "mode": "dry_run",
+  "wrapper_command_status": "discovered",
+  "wrapper_command_name": "submit_run.py",
+  "planned_steps": [
+    "validate request",
+    "run video preflight",
+    "map Hermes input to wrapper command",
+    "block real execution",
+    "return safe preview / status placeholder"
+  ],
+  "real_run_blocked": true,
+  "access_key_required": true,
+  "access_key_configured": false,
+  "estimated_outputs": {
+    "video_count": 1,
+    "duration_seconds": 5,
+    "aspect_ratio": "9:16"
+  },
+  "safe_placeholders": {
+    "videos": [
+      {
+        "type": "placeholder_link",
+        "url": "https://safe.example.invalid/videos/wrapper-text-to-video",
+        "status": "waiting_manual_gate",
+        "web_task_url": "https://safe.example.invalid/tasks/wrapper-text-to-video"
+      }
+    ]
+  }
+}
+
