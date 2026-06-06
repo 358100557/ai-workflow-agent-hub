@@ -1,0 +1,17 @@
+{
+  "schema_version": "13V-3A",
+  "task_id": "phase13v3-status-running-001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "status": "running",
+  "progress_label": "generating",
+  "safe_message": "The planned video task is represented as running by a safe placeholder.",
+  "safe_to_display": true,
+  "updated_at_placeholder": "SAFE_TIMESTAMP_PLACEHOLDER",
+  "web_task_url_placeholder": "https://safe.example.invalid/tasks/status-running",
+  "safe_outputs": {
+    "videos": []
+  },
+  "raw_blocked": true
+}
+

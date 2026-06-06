@@ -1,0 +1,26 @@
+{
+  "schema_version": "13V-3A",
+  "task_id": "phase13v3-status-succeeded-001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "status": "succeeded",
+  "progress_label": "completed",
+  "safe_message": "The planned video task has a safe result placeholder.",
+  "safe_to_display": true,
+  "updated_at_placeholder": "SAFE_TIMESTAMP_PLACEHOLDER",
+  "web_task_url_placeholder": "https://safe.example.invalid/tasks/status-succeeded",
+  "safe_outputs": {
+    "videos": [
+      {
+        "type": "placeholder_link",
+        "url": "https://safe.example.invalid/videos/status-succeeded-placeholder",
+        "duration_seconds": 5,
+        "aspect_ratio": "9:16",
+        "status": "succeeded",
+        "web_task_url": "https://safe.example.invalid/tasks/status-succeeded"
+      }
+    ]
+  },
+  "raw_blocked": true
+}
+

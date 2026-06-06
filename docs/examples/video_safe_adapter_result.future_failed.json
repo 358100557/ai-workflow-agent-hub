@@ -1,0 +1,37 @@
+{
+  "schema_version": "13V-3A",
+  "task_id": "phase13v3-safe-adapter-future-failed-001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "ok": false,
+  "status": "failed",
+  "items": [],
+  "safe_outputs": {
+    "videos": []
+  },
+  "status_info": {
+    "status": "failed",
+    "safe_message": "The video task failed without a safe output link."
+  },
+  "warnings": [],
+  "errors": [
+    {
+      "code": "VIDEO_RESULT_UNAVAILABLE",
+      "message": "No safe video result link is available.",
+      "safe": true,
+      "retryable": true,
+      "source": "safe_adapter"
+    }
+  ],
+  "failure_review": {
+    "summary": "The video task did not return a safe result.",
+    "safe_reason": "No safe output link was available after adapter filtering.",
+    "next_action": "Retry through a controlled dry-run and manual review flow.",
+    "retryable": true,
+    "error_codes": [
+      "VIDEO_RESULT_UNAVAILABLE"
+    ]
+  },
+  "raw_blocked": true
+}
+

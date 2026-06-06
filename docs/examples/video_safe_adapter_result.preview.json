@@ -1,0 +1,31 @@
+{
+  "schema_version": "13V-3A",
+  "task_id": "phase13v3-safe-adapter-preview-001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "ok": true,
+  "status": "preview",
+  "items": [],
+  "safe_outputs": {
+    "videos": [
+      {
+        "type": "placeholder_link",
+        "url": "https://safe.example.invalid/videos/adapter-preview-placeholder",
+        "duration_seconds": 5,
+        "aspect_ratio": "9:16",
+        "status": "waiting_manual_gate",
+        "web_task_url": "https://safe.example.invalid/tasks/adapter-preview"
+      }
+    ]
+  },
+  "status_info": {
+    "status": "waiting_manual_gate",
+    "safe_message": "Preview placeholder is ready for manual review."
+  },
+  "warnings": [],
+  "errors": [],
+  "manual_gate_required": true,
+  "real_run_blocked": true,
+  "raw_blocked": true
+}
+

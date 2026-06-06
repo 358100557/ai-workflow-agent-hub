@@ -1,0 +1,46 @@
+{
+  "schema_version": "13V-3A",
+  "task_id": "phase13v3-safe-adapter-future-success-001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "ok": true,
+  "status": "success",
+  "items": [
+    {
+      "type": "video_link",
+      "url": "https://safe.example.invalid/videos/future-success-result.mp4",
+      "duration_seconds": 5,
+      "aspect_ratio": "9:16",
+      "mime_type": "video/mp4",
+      "width": 1080,
+      "height": 1920,
+      "thumbnail_url": "https://safe.example.invalid/videos/future-success-thumb.jpg",
+      "web_task_url": "https://safe.example.invalid/tasks/future-success",
+      "status": "succeeded"
+    }
+  ],
+  "safe_outputs": {
+    "videos": [
+      {
+        "type": "video_link",
+        "url": "https://safe.example.invalid/videos/future-success-result.mp4",
+        "duration_seconds": 5,
+        "aspect_ratio": "9:16",
+        "mime_type": "video/mp4",
+        "width": 1080,
+        "height": 1920,
+        "thumbnail_url": "https://safe.example.invalid/videos/future-success-thumb.jpg",
+        "web_task_url": "https://safe.example.invalid/tasks/future-success",
+        "status": "succeeded"
+      }
+    ]
+  },
+  "status_info": {
+    "status": "succeeded",
+    "safe_message": "A safe video result link is available."
+  },
+  "warnings": [],
+  "errors": [],
+  "raw_blocked": true
+}
+

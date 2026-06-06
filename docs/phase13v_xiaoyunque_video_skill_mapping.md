@@ -242,3 +242,9 @@ Phase 13V only prepares single-video generation. Phase 17 can compose ImageSkill
 Phase 13V-2A adds the controlled single-video dry-run and preflight design for `text_to_video` and `image_to_video`.
 
 This next step still does not configure Access Key values, does not submit real video work, and does not enable video real-run or batch video.
+
+## 14. Safe Result Protocol Relation
+
+Phase 13V-3A adds the safe preview result, status placeholder, and future safe adapter result mapping for single-video tasks.
+
+It keeps the same boundary: no Access Key values in repo or UI, no real generation, no video real-run, and no batch video.

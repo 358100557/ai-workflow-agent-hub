@@ -78,3 +78,9 @@ Before a new provider or skill is considered stable:
 Phase 13V-2A adds separate video dry-run preflight verification for single-video `text_to_video` and `image_to_video`.
 
 The Phase 13 image-generation baseline remains unchanged. Video real-run and batch video remain blocked.
+
+## 9. Phase 13V Video Safe Result Protocol Note
+
+Phase 13V-3A adds separate verification for video safe preview result, status placeholder, and future safe adapter result mapping.
+
+The Phase 13 regression baseline remains focused on the existing image-generation safety path.

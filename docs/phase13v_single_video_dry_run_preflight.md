@@ -176,3 +176,8 @@ Future StoryboardAgent work may call VideoSkill as one component in a composed s
 
 Phase 13V-2A does not build StoryboardAgent. It only creates the controlled single-video base that later composition work can depend on.
 
+## 13. Preview Result and Safe Adapter Relation
+
+Phase 13V-3A defines how a video dry-run or preview can be represented as a safe preview result, safe status placeholder, or safe adapter result.
+
+The preflight decision remains separate from execution. Video real-run and batch video remain blocked.

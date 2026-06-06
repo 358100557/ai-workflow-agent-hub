@@ -218,3 +218,9 @@ It checks Manual Gate, mode, output count, constraints, provider policy, safe ou
 Phase 13 regression validates the image generation SkillRequest, SkillPreview, SkillResult success, and SkillResult failure examples.
 
 Future skill additions should add matching examples and keep Manual Gate, safe outputs, and sensitive-field safety intact.
+
+## 17. Phase 13V Video Preview Result Extension
+
+Phase 13V-3A reserves `video_generation` preview result and safe status placeholder shapes for single-video tasks.
+
+These shapes do not change the current image-generation contract and do not enable video real-run.

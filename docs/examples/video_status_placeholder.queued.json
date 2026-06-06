@@ -1,0 +1,17 @@
+{
+  "schema_version": "13V-3A",
+  "task_id": "phase13v3-status-queued-001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "status": "queued",
+  "progress_label": "queued",
+  "safe_message": "The planned video task is waiting in a safe placeholder queue.",
+  "safe_to_display": true,
+  "updated_at_placeholder": "SAFE_TIMESTAMP_PLACEHOLDER",
+  "web_task_url_placeholder": "https://safe.example.invalid/tasks/status-queued",
+  "safe_outputs": {
+    "videos": []
+  },
+  "raw_blocked": true
+}
+

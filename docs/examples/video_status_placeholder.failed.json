@@ -1,0 +1,26 @@
+{
+  "schema_version": "13V-3A",
+  "task_id": "phase13v3-status-failed-001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "status": "failed",
+  "progress_label": "failed",
+  "safe_message": "The planned video task failed without exposing raw details.",
+  "safe_to_display": true,
+  "updated_at_placeholder": "SAFE_TIMESTAMP_PLACEHOLDER",
+  "web_task_url_placeholder": "https://safe.example.invalid/tasks/status-failed",
+  "safe_outputs": {
+    "videos": []
+  },
+  "failure_review": {
+    "summary": "The placeholder video task did not produce a safe output.",
+    "safe_reason": "No safe result link is available.",
+    "next_action": "Review the request and retry through a controlled dry-run flow.",
+    "retryable": true,
+    "error_codes": [
+      "VIDEO_PLACEHOLDER_FAILED"
+    ]
+  },
+  "raw_blocked": true
+}
+

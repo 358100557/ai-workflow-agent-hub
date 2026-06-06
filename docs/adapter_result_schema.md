@@ -211,3 +211,9 @@ Preflight decides whether execution may start. Adapter Result Schema only standa
 Phase 13 regression validates adapter result and safe adapter result examples for success and failure.
 
 Future adapter changes should preserve raw result isolation, safe outputs, safe failure review, and sensitive-field blocking.
+
+## 17. Phase 13V Video Safe Result Extension
+
+Phase 13V-3A reserves video safe adapter result shapes for preview, status query, future success, and future failure.
+
+These video examples remain protocol-only and do not add a real video adapter or enable video real-run.

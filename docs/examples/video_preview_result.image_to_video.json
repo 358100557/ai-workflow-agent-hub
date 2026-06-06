@@ -1,0 +1,46 @@
+{
+  "schema_version": "13V-3A",
+  "task_id": "phase13v3-preview-image-video-001",
+  "skill_type": "video_generation",
+  "video_task_type": "image_to_video",
+  "mode": "preview",
+  "status": "waiting_manual_gate",
+  "manual_gate_required": true,
+  "real_run_blocked": true,
+  "summary": "Safe preview for a single image-to-video task. No real generation is performed.",
+  "reference_images": [
+    {
+      "id": "safe-preview-reference-image-001",
+      "url": "https://safe.example.invalid/assets/preview-reference-frame.png",
+      "mime_type": "image/png",
+      "source": "safe_placeholder"
+    }
+  ],
+  "planned_steps": [
+    "validate video request",
+    "run video preflight",
+    "prepare safe preview placeholder",
+    "wait for manual gate",
+    "keep real-run blocked in this phase"
+  ],
+  "estimated_outputs": {
+    "video_count": 1,
+    "duration_seconds": 5,
+    "aspect_ratio": "9:16"
+  },
+  "safe_placeholders": {
+    "videos": [
+      {
+        "type": "placeholder_link",
+        "url": "https://safe.example.invalid/videos/preview-image-to-video",
+        "duration_seconds": 5,
+        "aspect_ratio": "9:16",
+        "status": "waiting_manual_gate",
+        "web_task_url": "https://safe.example.invalid/tasks/preview-image-to-video"
+      }
+    ]
+  },
+  "warnings": [],
+  "blocked_reasons": []
+}
+
