@@ -10,6 +10,8 @@ const PUBLIC_ROOT = path.resolve(__dirname);
 const DATA_ROOT = path.resolve(__dirname, "data");
 const RECENT_TASKS_PATH = path.resolve(DATA_ROOT, "recent_tasks.json");
 const STATIC_INDEX = "index.html";
+const CONFIRMABLE_TASK_IDS = Object.freeze(["mock_task_001"]);
+const MAX_CONFIRM_BODY_BYTES = 4096;
 const STATIC_CONTENT_TYPES = Object.freeze({
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -42,6 +44,9 @@ const BLOCKED_KEYS = Object.freeze([
   "response",
   "internal_path",
   "absolute_path",
+  "stack",
+  "raw_error",
+  "provider_payload",
   "secret",
 ]);
 
@@ -67,15 +72,15 @@ function sendJson(res, statusCode, body) {
   res.end(data);
 }
 
-function sendMethodNotAllowed(res) {
+function sendMethodNotAllowed(res, allow = "GET") {
   res.writeHead(405, {
     "Content-Type": "application/json; charset=utf-8",
-    "Allow": "GET",
+    "Allow": allow,
     "Cache-Control": "no-store",
   });
   res.end(JSON.stringify({
     error: "method_not_allowed",
-    message: "Only GET is allowed",
+    message: `Only ${allow} is allowed`,
   }));
 }
 
@@ -89,6 +94,23 @@ function safeDecodeSegment(value) {
 
 function isBlockedKey(key) {
   return BLOCKED_KEYS.includes(String(key || "").toLowerCase());
+}
+
+function isLocalRequest(req) {
+  const address = req.socket && req.socket.remoteAddress ? req.socket.remoteAddress : "";
+  return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
+}
+
+function hasBlockedKeyDeep(value) {
+  if (Array.isArray(value)) {
+    return value.some(hasBlockedKeyDeep);
+  }
+
+  if (value && typeof value === "object") {
+    return Object.entries(value).some(([key, item]) => isBlockedKey(key) || hasBlockedKeyDeep(item));
+  }
+
+  return false;
 }
 
 function isUnsafeString(value) {
@@ -123,6 +145,32 @@ function sanitizeJson(value) {
 async function readJsonFile(filePath) {
   const text = await fs.readFile(filePath, "utf8");
   return JSON.parse(text);
+}
+
+async function writeJsonFile(filePath, data) {
+  await fs.writeFile(filePath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+    req.setEncoding("utf8");
+    req.on("data", (chunk) => {
+      body += chunk;
+      if (Buffer.byteLength(body, "utf8") > MAX_CONFIRM_BODY_BYTES) {
+        reject(new Error("request_body_too_large"));
+        req.destroy();
+      }
+    });
+    req.on("end", () => {
+      try {
+        resolve(body ? JSON.parse(body) : {});
+      } catch (_error) {
+        reject(new Error("invalid_json"));
+      }
+    });
+    req.on("error", () => reject(new Error("request_read_failed")));
+  });
 }
 
 function taskFilePath(taskId) {
@@ -188,7 +236,106 @@ async function handleTask(taskId, res) {
   }
 }
 
+function manualGatePreflightError(task, requestBody) {
+  if (!task || task.id !== "mock_task_001") return "当前任务不能确认生成";
+  if (task.mode !== "image") return "当前仅支持单张图片任务";
+  if (!String(task.prompt || "").trim()) return "缺少必要信息";
+  if (!task.options || !String(task.options.model || "").trim()) return "缺少必要信息";
+  if (!String(task.options.aspectRatio || "").trim()) return "缺少必要信息";
+  if (requestBody && requestBody.scope && requestBody.scope !== "single_image") return "当前仅支持单张图片任务";
+
+  const requestedCountValue = requestBody && requestBody.output_count !== undefined
+    ? requestBody.output_count
+    : requestBody && requestBody.outputCount !== undefined
+      ? requestBody.outputCount
+      : 1;
+  const requestedCount = Number(requestedCountValue);
+  if (requestedCount !== 1) return "当前仅支持单张图片任务";
+
+  const applyPreview = task.apply_preview || task.applyPreview || {};
+  const items = Array.isArray(applyPreview.items) ? applyPreview.items : [];
+  if (!items.length) return "缺少必要信息";
+  if (items.some((item) => item && item.type === "video")) return "当前仅支持单张图片任务";
+
+  return "";
+}
+
+async function handleManualGateConfirm(req, res) {
+  if (req.method !== "POST") {
+    return sendMethodNotAllowed(res, "POST");
+  }
+
+  if (!isLocalRequest(req)) {
+    return sendJson(res, 403, {
+      error: "forbidden",
+      message: "Local confirmation only",
+    });
+  }
+
+  try {
+    const body = await readJsonBody(req);
+    if (!body || typeof body !== "object" || Array.isArray(body) || hasBlockedKeyDeep(body)) {
+      return sendJson(res, 400, {
+        error: "invalid_confirmation",
+        message: "当前任务不能确认生成",
+      });
+    }
+
+    const taskId = String(body.taskId || body.task_id || "");
+    if (!CONFIRMABLE_TASK_IDS.includes(taskId)) {
+      return sendJson(res, 400, {
+        error: "invalid_task_id",
+        message: "当前任务不能确认生成",
+      });
+    }
+
+    const filePath = taskFilePath(taskId);
+    if (!filePath || !isInsideRoot(filePath, DATA_ROOT)) {
+      return sendJson(res, 400, {
+        error: "invalid_task_id",
+        message: "当前任务不能确认生成",
+      });
+    }
+
+    const task = await readJsonFile(filePath);
+    const preflightError = manualGatePreflightError(task, body);
+    if (preflightError) {
+      return sendJson(res, 400, {
+        error: "preflight_failed",
+        message: preflightError,
+      });
+    }
+
+    const manualGate = {
+      status: "confirmed",
+      mode: "ready_to_execute",
+      scope: "single_image",
+      output_count: 1,
+      confirmed_at: new Date().toISOString(),
+      confirmed_by: "local_user",
+      note: "已确认，等待执行",
+    };
+
+    task.manual_gate = manualGate;
+    await writeJsonFile(filePath, task);
+
+    return sendJson(res, 200, sanitizeJson({
+      taskId,
+      manual_gate: manualGate,
+    }));
+  } catch (_error) {
+    return sendJson(res, 400, {
+      error: "confirmation_failed",
+      message: "当前任务不能确认生成",
+    });
+  }
+}
+
 async function handleApi(req, res, pathname) {
+  if (pathname === "/api/manual-gate/confirm") {
+    return handleManualGateConfirm(req, res);
+  }
+
   if (req.method !== "GET") {
     return sendMethodNotAllowed(res);
   }

@@ -177,6 +177,13 @@
       }
     ]
   },
+  "manual_gate": {
+    "status": "pending",
+    "mode": "preview",
+    "scope": "single_image",
+    "output_count": 1,
+    "note": "等待确认"
+  },
   "result": {
     "status": "preview_created",
     "message": "当前结果为脱敏演示数据，用于 Console 录屏和功能说明。",

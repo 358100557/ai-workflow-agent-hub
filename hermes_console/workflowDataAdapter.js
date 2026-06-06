@@ -740,6 +740,48 @@
     return "";
   }
 
+  function normalizeManualGateStatus(value) {
+    const status = firstText(value).toLowerCase();
+    if (["pending", "confirmed", "canceled"].includes(status)) return status;
+    return "pending";
+  }
+
+  function normalizeManualGateMode(value, status) {
+    const mode = firstText(value).toLowerCase();
+    if (["preview", "ready_to_execute"].includes(mode)) return mode;
+    return status === "confirmed" ? "ready_to_execute" : "preview";
+  }
+
+  function normalizeManualGateState(rawManualGate) {
+    const source = isObject(rawManualGate) ? rawManualGate : {};
+    const status = normalizeManualGateStatus(source.status);
+    const mode = normalizeManualGateMode(source.mode, status);
+    const hasSingleImageScope = firstText(source.scope) === "single_image";
+    const scope = "single_image";
+    const rawOutputCountValue = source.output_count !== undefined ? source.output_count : source.outputCount;
+    const hasSingleOutput = Number(rawOutputCountValue) === 1;
+    const outputCount = 1;
+    const confirmedAt = firstSafeOutputText(source.confirmed_at, source.confirmedAt);
+    const confirmedBy = firstSafeOutputText(source.confirmed_by, source.confirmedBy);
+    const note = firstSafeOutputText(source.note);
+    const isConfirmed = status === "confirmed"
+      && mode === "ready_to_execute"
+      && hasSingleImageScope
+      && hasSingleOutput;
+
+    return {
+      status,
+      mode,
+      scope,
+      outputCount,
+      confirmedAt,
+      confirmedBy,
+      note: note || (isConfirmed ? "\u5df2\u786e\u8ba4\uff0c\u7b49\u5f85\u6267\u884c" : "\u7b49\u5f85\u786e\u8ba4"),
+      isConfirmed,
+      displayLabel: isConfirmed ? "\u5df2\u786e\u8ba4\uff0c\u7b49\u5f85\u6267\u884c" : "\u7b49\u5f85\u786e\u8ba4",
+    };
+  }
+
   function sanitizeOutputErrorSummary(rawSummary) {
     if (!isObject(rawSummary)) return undefined;
     const errorName = safeOutputText(rawSummary.errorName || rawSummary.error_name);
@@ -1197,6 +1239,7 @@
     const businessTaskFields = normalizeBusinessTaskFields(raw, { preview, result });
     const analysis = mergeBusinessTaskFieldsIntoAnalysis(normalizeAnalysis(raw.analysis, status), businessTaskFields);
     const workflowStory = normalizeWorkflowStory(raw.workflow_story || raw.workflowStory, { businessTaskFields, preview, result });
+    const manualGateState = normalizeManualGateState(raw.manual_gate || raw.manualGate);
 
     return {
       taskId: firstText(raw.taskId, raw.task_id, raw.id, "mock_task_001"),
@@ -1227,6 +1270,7 @@
         items: preview.items,
         errorMessage: preview.errorMessage,
       },
+      manualGateState,
       approval: normalizeApproval(raw, status, preview),
       execution: normalizeExecution(raw, status),
       result,
@@ -1373,6 +1417,13 @@
           status: "idle",
           progress: 0,
           message: "\u7b49\u5f85\u4eba\u5de5\u786e\u8ba4",
+        },
+        manual_gate: {
+          status: "pending",
+          mode: "preview",
+          scope: "single_image",
+          output_count: 1,
+          note: "\u7b49\u5f85\u786e\u8ba4",
         },
         result: {
           status: "empty",
@@ -1669,6 +1720,7 @@
     normalizeTaskOutputs,
     normalizeWorkflowStory,
     normalizeBusinessTaskFields,
+    normalizeManualGateState,
     normalizeToWorkflowViewModel,
     fallbackToMock,
     createMockPreviewItems,

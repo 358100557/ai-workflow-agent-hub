@@ -230,11 +230,38 @@ Phase 12 后续 UI 文案应使用自然产品语言，不使用测试感文案�
 
 UI 不应出现 provider payload、raw command、stdout/stderr、api_key、token、Authorization、internal path、absolute path，也不应新增 Retry / Re-run / Execute / Real Run 等执行入口。真实确认入口只能在 Manual Gate 可确认态完成后出现，并由后端 workflow 控制。
 
+## Phase 12-2 Manual Gate Confirmable State
+
+12-2 将 Manual Gate 从预览态升级为可确认态。用户点击“确认生成”后，只写入 safe confirmation state，用于后续 12-3 real-run 前置条件，不代表真实生成已经开始。
+
+确认状态边界：
+
+- 只写入 `manual_gate` metadata。
+- `status` 写为 `confirmed`，`mode` 写为 `ready_to_execute`。
+- `scope` 必须是 `single_image`。
+- `output_count` 必须是 `1`。
+- `confirmed_by` 使用 `local_user` 等安全标签。
+- UI 只展示 normalized safe view model 中的确认状态。
+
+本阶段仍不做：
+
+- 不调用 provider。
+- 不执行 CLI。
+- 不写 `result.json`。
+- 不写 `adapter_result.json`。
+- 不消耗额度。
+- 不触发 batch / video。
+- 不显示风险等级。
+
+批量 / 视频仍 blocked。缺少 prompt、model、ratio 或 Manual Gate 前置条件不满足时，不能写入 confirmed。
+
+UI 文案保持产品语言：使用“确认生成”“已确认，等待执行”“预计输出：1 张”等表达，不使用测试感文案，也不声称当前已经支持真实生成。
+
 ## 11. 后续 Phase 12 建议
 
 建议按以下阶段推进：
 
-- 12-2：Manual Gate 可确认态。只把预览态升级为可确认状态，写明确认记录和取消路径，不调用 provider。
+- 12-2：Manual Gate 可确认态。只把预览态升级为可确认状态，写明确认记录，不调用 provider。
 - 12-3：单张真实生图 real-run 接入。只允许 `outputCount=1`，通过 backend preflight 后进入 Hermes executor/adapter 链路。
 - 12-4：result / adapter_result 回写与 Console 展示。把真实输出转换为 `safe_outputs.images` 或等价安全字段，确保 Console 不展示 raw adapter/provider 信息。
 - 12-5：真实失败回写与 Failure Review。把 provider 失败、超时、输出缺失等转为安全失败摘要和人工建议。
@@ -255,4 +282,3 @@ UI 不应出现 provider payload、raw command、stdout/stderr、api_key、token
 但当前不建议直接进入 12-3 real-run 实现。原因是 Hermes 历史 real-run result 尚未稳定写入 Console 可展示的 safe outputs，adapter_result 也包含不适合 UI 展示的 CLI 摘要字段。
 
 建议进入 12-2：Manual Gate 可确认态。12-2 不应调用 provider，也不应执行真实生图。完成 Manual Gate confirmed 语义后，再进入 12-3 的单张 backend preflight 和真实执行接入；12-4 必须完成安全输出回写，才能形成 Console 展示闭环。
-

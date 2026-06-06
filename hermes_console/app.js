@@ -69,6 +69,8 @@ let latestTaskRequestSeq = 0;
 let latestRecentRequestSeq = 0;
 let latestRefreshSeq = 0;
 let isRefreshing = false;
+let isManualGateConfirming = false;
+let manualGateConfirmError = "";
 
 function previewItems(revision = 1) {
   return workflowDataAdapter.createMockPreviewItems(revision);
@@ -153,6 +155,7 @@ function displayStatusLabel(status, fallback = "") {
 
 function executionStatusCopy(model) {
   const status = String(model && model.status ? model.status : "").toLowerCase();
+  const gateConfirmed = Boolean(model && model.manualGateState && model.manualGateState.isConfirmed);
   const reviewStatus = String(model && model.failureReview && model.failureReview.status
     ? model.failureReview.status
     : "").toLowerCase();
@@ -162,13 +165,16 @@ function executionStatusCopy(model) {
     || reviewStatus === "review_required";
   const primary = (() => {
     if (hasFailure) return "需复盘";
+    if (gateConfirmed) return "等待执行";
     if (status === "succeeded") return "安全输出";
     if (status === "draft") return "草稿";
     return "预览中";
   })();
   const badges = [];
 
-  if (status === "waiting_approval" || status === "preview_ready") {
+  if (gateConfirmed) {
+    badges.push({ className: "confirm", label: "已确认" });
+  } else if (status === "waiting_approval" || status === "preview_ready") {
     badges.push({ className: "confirm", label: "需确认" });
   }
   if (hasFailure) {
@@ -327,6 +333,7 @@ async function loadTaskWorkflowForUi(taskId = DEFAULT_TASK_ID, options = {}) {
   }
 
   viewModel = workflow;
+  manualGateConfirmError = "";
   render();
   return workflow;
 }
@@ -984,35 +991,44 @@ function renderApplyPreviewStep() {
 }
 
 function manualGatePreviewFields() {
-  const previewItems = viewModel && viewModel.preview && Array.isArray(viewModel.preview.items)
-    ? viewModel.preview.items
-    : [];
-  const resultItems = viewModel && viewModel.result && Array.isArray(viewModel.result.items)
-    ? viewModel.result.items
-    : [];
-  const safeOutputs = viewModel
-    && viewModel.result
-    && viewModel.result.outputSummary
-    && Array.isArray(viewModel.result.outputSummary.safeOutputs)
-    ? viewModel.result.outputSummary.safeOutputs
-    : [];
+  const state = viewModel && viewModel.manualGateState ? viewModel.manualGateState : {};
+  const isConfirmed = Boolean(state.isConfirmed);
   const taskTypeLabel = viewModel.mode === "video" ? "视频生成" : "单张生图";
   const modelLabel = displayModel(viewModel.options && viewModel.options.model);
   const ratioLabel = viewModel.options && viewModel.options.aspectRatio ? viewModel.options.aspectRatio : "16:9";
-  const outputCount = previewItems.length || resultItems.length || safeOutputs.length || 1;
-  const outputUnit = viewModel.mode === "video" ? "段" : "张";
+  const outputCount = 1;
+  const outputUnit = "张";
   const outputCountLabel = `预计 ${outputCount} ${outputUnit}`;
+  const confirmationSummary = isConfirmed ? "已确认" : "需人工确认";
 
   return {
-    summary: `${taskTypeLabel}  ${modelLabel}  ${ratioLabel}  ${outputCountLabel}  需人工确认`,
+    summary: `${taskTypeLabel}  ${modelLabel}  ${ratioLabel}  ${outputCountLabel}  ${confirmationSummary}`,
     taskTypeLabel,
     modelLabel,
     ratioLabel,
+    outputCount,
     outputCountLabel,
-    modeLabel: "预览态",
-    confirmationLabel: "执行前需人工确认",
-    hint: "仅预览，当前不会执行。",
+    modeLabel: isConfirmed ? "等待执行" : "预览态",
+    confirmationLabel: isConfirmed ? "已确认" : "真实执行前需人工确认",
+    hint: isConfirmed ? "已确认，等待执行" : "确认后仅记录状态，不会执行。",
+    isConfirmed,
   };
+}
+
+function manualGatePreflightError(fields) {
+  if (!viewModel || viewModel.taskId !== DEFAULT_TASK_ID) return "当前任务不能确认生成";
+  if (viewModel.mode !== "image" || fields.taskTypeLabel !== "单张生图") return "当前仅支持单张图片任务";
+  if (fields.outputCount !== 1) return "当前仅支持单张图片任务";
+  if (!String(viewModel.prompt || "").trim()) return "缺少必要信息";
+  if (!String(fields.modelLabel || "").trim()) return "缺少必要信息";
+  if (!String(fields.ratioLabel || "").trim()) return "缺少必要信息";
+
+  const previewItems = viewModel.preview && Array.isArray(viewModel.preview.items)
+    ? viewModel.preview.items
+    : [];
+  if (!previewItems.length) return "缺少必要信息";
+  if (previewItems.some((item) => item && item.type === "video")) return "当前仅支持单张图片任务";
+  return "";
 }
 
 function manualGateFieldHtml(label, value) {
@@ -1032,13 +1048,24 @@ function renderManualGatePreviewStep() {
   if (viewModel.preview.status !== "ready" || !previewItems.length) return null;
 
   const fields = manualGatePreviewFields();
+  const preflightError = manualGatePreflightError(fields);
+  const isConfirmed = fields.isConfirmed;
+  const buttonText = isConfirmed ? "已确认" : isManualGateConfirming ? "确认中..." : "确认生成";
+  const buttonAction = !isConfirmed && !isManualGateConfirming && !preflightError
+    ? " data-action=\"confirm-manual-gate\""
+    : " disabled";
+  const buttonClass = [
+    "manual-gate-preview-button",
+    isConfirmed ? "confirmed" : "confirmable",
+  ].join(" ");
+  const hint = manualGateConfirmError || preflightError || fields.hint;
   return stepHtml({
     number: "G",
     title: "确认前检查",
-    kicker: "Manual Gate 预览摘要",
+    kicker: "Manual Gate",
     state: "done",
     body: `
-      <section class="manual-gate-preview" aria-label="Manual Gate 预览摘要">
+      <section class="manual-gate-preview ${isConfirmed ? "confirmed" : ""}" aria-label="Manual Gate">
         <div class="manual-gate-row">
           <details class="manual-gate-details">
             <summary>
@@ -1055,8 +1082,8 @@ function renderManualGatePreviewStep() {
             </dl>
           </details>
           <div class="manual-gate-preview-action">
-            <button class="manual-gate-preview-button" type="button" disabled>进入确认（预览态）</button>
-            <span>${escapeText(fields.hint)}</span>
+            <button class="${buttonClass}" type="button"${buttonAction}>${escapeText(buttonText)}</button>
+            <span class="${manualGateConfirmError || preflightError ? "manual-gate-error" : ""}">${escapeText(hint)}</span>
           </div>
         </div>
       </section>
@@ -1066,6 +1093,7 @@ function renderManualGatePreviewStep() {
 
 function renderExecutionStep() {
   const hasRecoverableFailure = viewModel.analysis.status === "failed" || viewModel.preview.status === "failed";
+  const gateConfirmed = Boolean(viewModel.manualGateState && viewModel.manualGateState.isConfirmed);
 
   if (viewModel.execution.status === "running") {
     return stepHtml({
@@ -1128,11 +1156,13 @@ function renderExecutionStep() {
 
   return stepHtml({
     number: "4",
-    title: hasRecoverableFailure ? "等待检查" : viewModel.status === "waiting_approval" ? "等待确认" : "预览状态",
+    title: hasRecoverableFailure ? "等待检查" : gateConfirmed ? "已确认，等待执行" : viewModel.status === "waiting_approval" ? "等待确认" : "预览状态",
     kicker: "状态",
     state: "",
     body: hasRecoverableFailure
       ? `<p class="empty-note">请修改任务后重新查看安全预览。</p>`
+      : gateConfirmed
+        ? `<p class="empty-note">已确认，等待执行。</p>`
       : `<p class="empty-note">仅预览，确认前不会执行。</p>`,
   });
 }
@@ -1570,64 +1600,48 @@ function showPreviewFailed() {
   render();
 }
 
-function confirmExecution() {
-  if (viewModel.status !== "waiting_approval" || viewModel.approval.status !== "waiting") return;
-  clearTimers();
-  viewModel.approval.status = "approved";
-  viewModel.execution = {
-    status: "running",
-    progress: 0,
-    message: "Hermes 正在生成高质量结果",
-  };
-  viewModel.cancellation = {
-    canCancel: true,
-  };
-  setStatus("running");
-  render();
-
-  progressTimer = setInterval(() => {
-    const nextProgress = Math.min(100, viewModel.execution.progress + 8 + Math.floor(Math.random() * 9));
-    viewModel.execution.progress = nextProgress;
-    viewModel.execution.message = nextProgress < 72
-      ? "Hermes 正在生成高质量结果"
-      : "正在收束细节并准备结果";
-    updateTimestamp();
+async function confirmManualGate() {
+  if (!viewModel || isManualGateConfirming) return;
+  const fields = manualGatePreviewFields();
+  const preflightError = manualGatePreflightError(fields);
+  if (preflightError) {
+    manualGateConfirmError = preflightError;
     render();
-
-    if (nextProgress >= 100) {
-      completeExecution();
-    }
-  }, 420);
-}
-
-function completeExecution() {
-  if (progressTimer) {
-    clearInterval(progressTimer);
-    progressTimer = null;
+    return;
   }
-  viewModel.execution = {
-    status: "succeeded",
-    progress: 100,
-    message: "执行完成",
-  };
-  viewModel.result = {
-    status: "ready",
-    items: [resultItemFromPreview(selectedPreview())],
-  };
-  viewModel.failureReview = createFailureReview({
-    status: "no_failure",
-    summary: "本地演示结果已展示，当前暂无失败信息。",
-    safeLogStatus: {
-      logsAvailable: false,
-      executionPlanAvailable: true,
-      debugArtifactAvailable: false,
-    },
-  });
-  viewModel.cancellation = {
-    canCancel: false,
-  };
-  setStatus("succeeded");
+
+  manualGateConfirmError = "";
+  isManualGateConfirming = true;
   render();
+
+  try {
+    const response = await fetch("./api/manual-gate/confirm", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        taskId: viewModel.taskId,
+        scope: "single_image",
+        output_count: 1,
+      }),
+    });
+    let payload = {};
+    try {
+      payload = await response.json();
+    } catch (_parseError) {
+      payload = {};
+    }
+    if (!response.ok) {
+      throw new Error(payload && payload.message ? payload.message : "当前任务不能确认生成");
+    }
+    await loadTaskWorkflowForUi(viewModel.taskId, { forceRefresh: true });
+  } catch (error) {
+    manualGateConfirmError = error && error.message ? error.message : "当前任务不能确认生成";
+  } finally {
+    isManualGateConfirming = false;
+    render();
+  }
 }
 
 function cancelTask() {
@@ -1781,7 +1795,7 @@ elements.workflowTimeline.addEventListener("click", (event) => {
     openLightbox(viewModel.result.items, Number(actionElement.dataset.index || 0), "生成结果");
   }
   if (action === "modify-task") startRevise();
-  if (action === "confirm-execution") confirmExecution();
+  if (action === "confirm-manual-gate") confirmManualGate();
   if (action === "cancel-task") cancelTask();
   if (action === "retry-analysis") retryAnalysis();
   if (action === "retry-preview") retryPreview();
