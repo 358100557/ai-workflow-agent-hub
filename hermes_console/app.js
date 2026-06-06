@@ -25,6 +25,7 @@ const elements = {
   taskTitle: document.getElementById("taskTitle"),
   taskPromptSummary: document.getElementById("taskPromptSummary"),
   statusBadge: document.getElementById("statusBadge"),
+  executionStatusBadges: document.getElementById("executionStatusBadges"),
   dataSourceBadge: document.getElementById("dataSourceBadge"),
   dataSourceMeta: document.getElementById("dataSourceMeta"),
   workflowTimeline: document.getElementById("workflowTimeline"),
@@ -148,6 +149,36 @@ function displayStatusLabel(status, fallback = "") {
   if (STATUS_LABELS[normalized]) return STATUS_LABELS[normalized];
   if (fallback === "Draft") return STATUS_LABELS.draft;
   return fallback || status || "未知状态";
+}
+
+function executionStatusCopy(model) {
+  const status = String(model && model.status ? model.status : "").toLowerCase();
+  const reviewStatus = String(model && model.failureReview && model.failureReview.status
+    ? model.failureReview.status
+    : "").toLowerCase();
+  const hasFailure = status === "failed"
+    || reviewStatus === "failed"
+    || reviewStatus === "needs_review"
+    || reviewStatus === "review_required";
+  const primary = (() => {
+    if (hasFailure) return "需复盘";
+    if (status === "succeeded") return "安全输出";
+    if (status === "draft") return "草稿";
+    return "预览中";
+  })();
+  const badges = [];
+
+  if (status === "waiting_approval" || status === "preview_ready") {
+    badges.push({ className: "confirm", label: "需确认" });
+  }
+  if (hasFailure) {
+    badges.push({ className: "review", label: "仅复盘" });
+  } else {
+    badges.push({ className: "risk-low", label: "低风险" });
+  }
+  badges.push({ className: "preview", label: "只读预览" });
+
+  return { primary, badges: badges.slice(0, 3) };
 }
 
 function cacheStateLabel(cacheHit) {
@@ -358,10 +389,20 @@ function renderRecentTasks() {
 }
 
 function renderHeader() {
+  const executionCopy = executionStatusCopy(viewModel);
   elements.taskTitle.textContent = viewModel.title;
   elements.taskPromptSummary.textContent = viewModel.prompt || "等待输入新的创作任务。";
-  elements.statusBadge.textContent = STATUS_LABELS[viewModel.status] || viewModel.status;
+  elements.statusBadge.textContent = executionCopy.primary;
   elements.statusBadge.className = `status-badge ${statusClass(viewModel.status)}`;
+  if (elements.executionStatusBadges) {
+    const badgeElements = executionCopy.badges.map((badge) => {
+      const element = document.createElement("span");
+      element.className = `execution-status-pill ${badge.className}`;
+      element.textContent = badge.label;
+      return element;
+    });
+    elements.executionStatusBadges.replaceChildren(...badgeElements);
+  }
   updateDataSourceBadge();
 }
 
@@ -434,7 +475,7 @@ function workflowStory() {
     headline: story.headline || "从需求到预览",
     businessGoal: story.businessGoal || "该 Demo 展示 Hermes 如何将一条 AIGC 创作需求，从自然语言输入整理为可分析、可预览、可追踪、可复盘的任务流程。",
     workflowSteps: Array.isArray(story.workflowSteps) && story.workflowSteps.length ? story.workflowSteps : defaultSteps,
-    manualGateNote: story.manualGateNote || "当前为只读预览模式。候选方案仅用于确认方向，不会触发真实生成。",
+    manualGateNote: story.manualGateNote || "仅预览，确认前不会执行。",
     demoValue: story.demoValue || "这条链路用于展示 AIGC 任务管理流程，而非真实商业交付。",
   };
 }
@@ -478,7 +519,7 @@ function renderWorkflowStoryStep() {
         <p>${escapeText(story.businessGoal)}</p>
         ${storyPhaseRailHtml(story.workflowSteps)}
         <div class="story-note-grid">
-          <span>${escapeText(story.manualGateNote)}</span>
+          <span>仅预览，确认前不会执行。</span>
           <span>${escapeText(story.demoValue)}</span>
         </div>
       </section>
@@ -522,13 +563,13 @@ function renderDataStatusStep() {
     state: viewModel.isFallback ? "running" : "done",
     body: `
       <div class="readonly-strip">
-        <span class="readonly-pill">只读模式（Read-only）</span>
+        <span class="readonly-pill">只读预览</span>
         <span class="readonly-pill">数据源：${escapeText(dataSourceName(viewModel.dataSource))}</span>
         <span class="readonly-pill">缓存：${escapeText(cacheStateLabel(viewModel.cacheHit))}</span>
         <span class="readonly-pill">回退：${escapeText(fallbackStateLabel(viewModel.isFallback))}</span>
         <span class="readonly-pill">加载时间：${escapeText(formatLoadedAt(viewModel.loadedAt))}</span>
       </div>
-      <p class="step-narrative">数据只通过 read-only API、静态 JSON 或 mock fallback 读取，进入 UI 前先归一化为安全 view model。</p>
+      <p class="step-narrative">数据只读展示，进入页面前已做安全过滤。</p>
       <details class="details-panel">
         <summary>只读详情</summary>
         ${sourceMetaHtml(viewModel)}
@@ -565,8 +606,8 @@ function createFailureReview(overrides = {}) {
   return Object.assign({
     status: viewModel && viewModel.isFallback ? "has_fallback" : "no_failure",
     summary: viewModel && viewModel.isFallback
-      ? "当前数据源发生回退，Console 已展示可用的安全样本数据。"
-      : "当前任务暂无失败信息。Console 仅展示只读预览和安全摘要，不会触发真实执行。",
+      ? "当前数据源已回退，仍可安全展示。"
+      : "当前任务暂无失败信息。",
     possibleCauses: [
       "当前为只读预览模式，不会触发真实执行。",
       "如 API 不可用，Console 会回退到静态样本或 mock 数据。",
@@ -734,9 +775,9 @@ function renderOutputStateBadges(meta, options = {}) {
     ? { className: "cached", label: "缓存命中" }
     : { className: "fresh", label: "最新读取" });
   badges.push(meta.isFallback
-    ? { className: "fallback", label: "fallback 使用" }
-    : { className: "stable", label: "未使用 fallback" });
-  badges.push({ className: "readonly", label: "只读模式" });
+    ? { className: "fallback", label: "已回退" }
+    : { className: "stable", label: "稳定读取" });
+  badges.push({ className: "readonly", label: "安全输出" });
 
   return `
     <div class="output-state-badges" aria-label="输出状态">
@@ -750,11 +791,11 @@ function renderOutputMetaPanel(meta, options = {}) {
   return `
     <div class="output-meta-panel ${options.compact ? "compact" : ""}">
       <span><strong>加载状态</strong>${escapeText(outputStatusLabel(meta.status))}</span>
-      <span><strong>cacheHit</strong>${escapeText(cacheStateLabel(meta.cacheHit))}</span>
-      <span><strong>loadedAt</strong>${escapeText(formatLoadedAt(meta.loadedAt))}</span>
-      <span><strong>fallback</strong>${escapeText(fallbackStateLabel(meta.isFallback))}</span>
-      <span class="output-meta-wide"><strong>fallbackChain</strong>${escapeText(fallbackChain.length ? fallbackChain.join(" > ") : "-")}</span>
-      <span class="output-meta-wide"><strong>errorSummary</strong>${escapeText(errorSummaryLabel(meta.errorSummary))}</span>
+      <span><strong>缓存</strong>${escapeText(cacheStateLabel(meta.cacheHit))}</span>
+      <span><strong>加载</strong>${escapeText(formatLoadedAt(meta.loadedAt))}</span>
+      <span><strong>回退</strong>${escapeText(fallbackStateLabel(meta.isFallback))}</span>
+      <span class="output-meta-wide"><strong>回退链路</strong>${escapeText(fallbackChain.length ? fallbackChain.join(" > ") : "-")}</span>
+      <span class="output-meta-wide"><strong>错误摘要</strong>${escapeText(errorSummaryLabel(meta.errorSummary))}</span>
     </div>
   `;
 }
@@ -783,7 +824,7 @@ function renderPreviewCandidateCard(item, index) {
         ${renderOutputStateBadges(meta, { selected })}
         <p>${escapeText(item.description || "该候选暂无描述。")}</p>
         <div class="preview-safe-summary">
-          <strong>安全摘要 / safe summary</strong>
+          <strong>安全摘要</strong>
           <span>${escapeText(meta.summary)}</span>
         </div>
         ${renderSafeOutputs(meta.safeOutputs, { compact: true, emptyText: "暂无候选 safe outputs" })}
@@ -857,8 +898,8 @@ function renderApplyPreviewStep() {
   if (viewModel.preview.status === "loading") {
     return stepHtml({
       number: "3",
-      title: "执行预览（Apply Preview）",
-      kicker: "结构化 apply_preview.json",
+      title: "执行预览",
+      kicker: "候选方案",
       state: "running",
       body: `
         <div class="preview-section">
@@ -868,7 +909,7 @@ function renderApplyPreviewStep() {
             <div class="skeleton-thumb"></div>
             <div class="skeleton-thumb"></div>
           </div>
-          <p class="empty-note">正在生成结构化执行预览。</p>
+          <p class="empty-note">正在生成预览。</p>
         </div>
       `,
     });
@@ -895,8 +936,8 @@ function renderApplyPreviewStep() {
   if (!viewModel.preview.items.length) {
     return stepHtml({
       number: "3",
-      title: "执行预览（Apply Preview）",
-      kicker: "结构化 apply_preview.json",
+      title: "执行预览",
+      kicker: "候选方案",
       state: "",
       body: `<p class="empty-note">暂无执行预览</p>`,
     });
@@ -904,15 +945,15 @@ function renderApplyPreviewStep() {
 
   const canApprove = viewModel.status === "waiting_approval" && viewModel.approval.status === "waiting";
   const selected = selectedPreview();
+  const selectedIndex = Math.max(1, viewModel.preview.items.findIndex((item) => item.id === viewModel.selectedPreviewId) + 1);
   const previewBody = `
     <div class="preview-section">
-      <p class="step-narrative">${escapeText(workflowStepSummary("执行预览", "候选方案用于人工确认生成方向，当前不触发真实执行。"))}</p>
-      <div class="manual-gate-note">${escapeText(workflowStory().manualGateNote)}</div>
+      <p class="step-narrative">仅预览，确认前不会执行。</p>
       <div class="tag-list preview-overview">
         <span class="tag">候选数量：${escapeText(String(viewModel.preview.items.length))}</span>
-        <span class="tag">当前 candidate_id：${escapeText(selected?.candidate_id || "-")}</span>
+        <span class="tag">当前方案：${escapeText(String(selectedIndex))}</span>
         <span class="tag">关键动作：${escapeText(String(selected?.actions.length || 0))}</span>
-        <span class="tag">dry-run 兼容：${escapeText(selected && selected.dry_run_compatible ? "是" : "否")}</span>
+        <span class="tag">需确认</span>
       </div>
       <div class="preview-card-grid">
         ${viewModel.preview.items.map((item, index) => renderPreviewCandidateCard(item, index)).join("")}
@@ -920,12 +961,12 @@ function renderApplyPreviewStep() {
       ${canApprove ? `
         <div class="approval-row readonly-approval-row">
           <div>
-            <div class="approval-title">只读预览门（Read-only gate）</div>
-            <div class="approval-note">当前仅展示候选方案、安全输出和状态摘要，不提供生产操作入口。</div>
+            <div class="approval-title">需确认</div>
+            <div class="approval-note">仅预览，确认前不会执行。</div>
           </div>
           <div class="approval-actions">
             <button class="secondary-button" type="button" data-action="modify-task">修改任务</button>
-            <span class="readonly-pill">人工确认链路未在本 Console 开放</span>
+            <span class="readonly-pill">确认入口未开放</span>
           </div>
         </div>
       ` : ""}
@@ -934,8 +975,8 @@ function renderApplyPreviewStep() {
 
   return stepHtml({
     number: "3",
-    title: "执行预览（Apply Preview）",
-    kicker: "结构化 apply_preview.json",
+    title: "执行预览",
+    kicker: "候选方案",
     state: viewModel.preview.status === "ready" ? "done" : "",
     body: previewBody,
   });
@@ -948,7 +989,7 @@ function renderExecutionStep() {
     return stepHtml({
       number: "4",
       title: "执行中",
-      kicker: "只读状态",
+      kicker: "预览状态",
       state: "running",
       body: `
         <div class="progress-shell">
@@ -960,7 +1001,7 @@ function renderExecutionStep() {
             <strong>${viewModel.execution.progress}%</strong>
           </div>
           <div class="running-actions">
-            <span class="readonly-pill">只读模式（Read-only）：不提供取消或执行操作</span>
+            <span class="readonly-pill">预览模式：不提供执行操作</span>
           </div>
         </div>
       `,
@@ -995,7 +1036,7 @@ function renderExecutionStep() {
             <div class="progress-fill" style="width: 100%"></div>
           </div>
           <div class="progress-meta">
-            <span>已展示安全归一化结果</span>
+            <span>安全输出已展示</span>
             <strong>100%</strong>
           </div>
         </div>
@@ -1005,12 +1046,12 @@ function renderExecutionStep() {
 
   return stepHtml({
     number: "4",
-    title: hasRecoverableFailure ? "等待恢复" : viewModel.status === "waiting_approval" ? "等待确认" : "执行中",
-    kicker: "只读门控",
+    title: hasRecoverableFailure ? "等待检查" : viewModel.status === "waiting_approval" ? "等待确认" : "预览状态",
+    kicker: "状态",
     state: "",
     body: hasRecoverableFailure
       ? `<p class="empty-note">请修改任务后重新查看安全预览。</p>`
-      : `<p class="empty-note">当前阶段仅展示执行状态，不触发真实执行。</p>`,
+      : `<p class="empty-note">仅预览，确认前不会执行。</p>`,
   });
 }
 
@@ -1025,7 +1066,7 @@ function renderFailureReviewStep() {
     kicker: "安全摘要 / 回退链路 / 人工建议",
     state: failureReviewState(review),
     body: `
-      <p class="step-narrative">${escapeText(workflowStepSummary("失败复盘", "展示安全复盘摘要和下一步人工建议，不自动修复或重试。"))}</p>
+      <p class="step-narrative">仅展示复盘，不自动重试。</p>
       <details class="failure-review-panel">
         <summary>
           <span class="review-summary-line">
@@ -1083,7 +1124,7 @@ function renderFailureReviewStep() {
           <div class="blocked-action-list">
             ${blockedActionsHtml(review.blockedActions)}
           </div>
-          <p class="review-safe-note">此区域只展示安全复盘摘要，不包含原始错误、堆栈、敏感字段或外部调用信息。</p>
+          <p class="review-safe-note">仅展示复盘，不自动重试。</p>
         </div>
       </details>
     `,
@@ -1166,7 +1207,7 @@ function renderResultStep() {
         </div>
         ${renderOutputStateBadges(outputMeta)}
       </div>
-      <p class="output-safe-note">${escapeText(workflowStepSummary("安全输出", "生成结果区域仅展示脱敏后的安全输出，不包含敏感字段或内部路径。"))}</p>
+      <p class="output-safe-note">安全输出，仅展示脱敏结果。</p>
       ${renderOutputMetaPanel(outputMeta)}
     </div>
   `;

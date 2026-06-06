@@ -250,7 +250,15 @@ Phase 10D-5 增强的是 Failure Review 的业务复盘表达。它不只是显�
 
 此区域仍只展示 normalized safe view model，不展示 raw task、raw result、raw API response、raw failure payload、token、credential、stdout、stderr、cli、command、provider 调用信息或内部路径。小米 SU7 样本仍为脱敏演示样本，非真实商业项目，也不使用小米官方素材。
 
-## 15. 未来扩展方向
+## 15. Execution Status Microcopy｜执行状态极轻量展示
+
+Phase 10E-3 不新增执行策略大卡片，不新增右侧信息栏，也不改变 Console 的单主线任务流结构。
+
+执行模式、dry-run、risk、Manual Gate 等工程策略只通过极轻量状态文案体现，例如“预览中”“需确认”“低风险”“仅预览，确认前不会执行”。主界面仍优先服务真实任务流程：输入需求、Hermes 分析、Apply Preview、Outputs 和 Failure Review。
+
+详细执行规则保留在 `docs/phase_10e_execution_mode_policy.md` 和 `docs/phase_10e_task_risk_matrix.md` 中。当前 Console 仍不真实执行，不调用 provider，不触发 real-run，不提供真实 dry-run 开关。
+
+## 16. 未来扩展方向
 
 Phase 10C-3｜Demo Sample Task / 样本任务优化
 
@@ -272,7 +280,7 @@ Packaging｜作品集 / Demo 封装
 
 整理录屏、截图、文档和说明文字，让 Hermes Console 可以作为作品集或面试 Demo 被快速理解。
 
-## 16. 录屏注意事项
+## 17. 录屏注意事项
 
 - 不要说“已经全自动生产广告素材”，应表述为“支持未来接入真实业务链路”。
 - 不要把 Apply Preview 说成真实生成结果，它是执行预览和确认前的计划展示。

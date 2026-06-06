@@ -57,6 +57,7 @@
           </div>
           <div class="task-header-actions">
             <span id="statusBadge" class="status-badge">等待确认</span>
+            <div id="executionStatusBadges" class="execution-status-badges" aria-label="执行状态提示"></div>
             <span id="dataSourceBadge" class="data-source-badge">API</span>
             <div class="dev-tools" aria-label="模拟失败触发器">
               <button id="mockAnalysisFailedBtn" class="ghost-button" type="button">模拟分析失败</button>
@@ -76,7 +77,10 @@
     <form id="composerForm" class="composer-bar" aria-label="任务输入">
       <div id="composerModeHint" class="composer-hint" hidden></div>
       <div id="referencePreviewList" class="reference-preview-list" aria-live="polite"></div>
-      <div class="drop-hint">+ 上传参考图，也可拖拽图片到输入框</div>
+      <div class="drop-hint">
+        <span class="composer-mode-pill">预览模式</span>
+        <span>上传参考图，也可拖拽图片到输入框</span>
+      </div>
       <div id="dropZone" class="composer-input-row">
         <button id="uploadReferenceBtn" class="icon-button" type="button" title="上传参考图" aria-label="上传参考图">+</button>
         <input id="referenceFileInput" type="file" accept="image/*" multiple hidden />
