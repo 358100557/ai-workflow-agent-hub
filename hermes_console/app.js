@@ -392,6 +392,13 @@ function renderRecentTasks() {
             <span class="mini-status ${statusClass(task.status)}">${escapeText(displayStatusLabel(task.status, task.statusLabel))}</span>
             <span>${escapeText(formatLoadedAt(task.updatedAt || task.loadedAt))}</span>
           </div>
+          ${task.realRun ? `
+            <div class="recent-meta-row recent-run-row">
+              <span>单张 real-run</span>
+              ${task.outputCount === 1 ? "<span>1 张</span>" : ""}
+              ${task.manualGateConfirmed ? "<span>已确认</span>" : ""}
+            </div>
+          ` : ""}
           <div class="recent-source">${escapeText(dataSourceName(task.dataSource))}${task.cacheHit ? " · 缓存" : task.isFallback ? " · 回退" : ""}</div>
         </div>
       </div>
@@ -512,6 +519,74 @@ function storyPhaseRailHtml(steps) {
   `;
 }
 
+function realRunDisplay() {
+  const display = viewModel && viewModel.realRunDisplay ? viewModel.realRunDisplay : {};
+  const stateFlow = Array.isArray(display.stateFlow) && display.stateFlow.length
+    ? display.stateFlow
+    : [
+      { key: "waiting_manual_gate", label: "等待 Manual Gate", state: "done" },
+      { key: "confirmed", label: "已确认", state: "done" },
+      { key: "running", label: "生成中", state: "done" },
+      { key: "success", label: "成功", state: "current" },
+      { key: "failed", label: "失败", state: "pending" },
+    ];
+  return {
+    title: display.title || "单张真实生图 real-run",
+    taskSourceLabel: display.taskSourceLabel || "自然语言任务",
+    taskTypeLabel: display.taskTypeLabel || "image task",
+    modeLabel: display.modeLabel || "单张 real-run",
+    triggerLabel: display.triggerLabel || "Manual Gate confirmed 后执行",
+    controlLabel: display.controlLabel || "受控后端 real-run 链路，前端不直连外部生成服务",
+    manualGateLabel: display.manualGateLabel || (viewModel.manualGateState && viewModel.manualGateState.isConfirmed ? "已通过 Manual Gate" : "未确认任务不可真实执行"),
+    outputCountLabel: display.outputCountLabel || "预计输出：1 张",
+    resultCountLabel: display.resultCountLabel || `结果数量：${viewModel.result && Array.isArray(viewModel.result.items) ? viewModel.result.items.length : 0} 张`,
+    resultStatusLabel: display.resultStatusLabel || displayStatusLabel(viewModel.status),
+    adapterSummary: display.adapterSummary || {},
+    stateFlow,
+    safetyNote: display.safetyNote || "Console 仅展示 safe result 和安全适配摘要。",
+  };
+}
+
+function realRunStateFlowHtml(flow) {
+  return `
+    <div class="real-run-state-flow" aria-label="单张 real-run 状态流">
+      ${flow.map((item) => `
+        <span class="real-run-state-chip ${escapeText(item.state || "pending")}">
+          <strong>${escapeText(item.label)}</strong>
+        </span>
+      `).join("")}
+    </div>
+  `;
+}
+
+function realRunDemoRailHtml() {
+  const display = realRunDisplay();
+  const facts = [
+    display.taskSourceLabel,
+    "执行预览",
+    display.manualGateLabel,
+    display.modeLabel,
+    "安全结果回写",
+    "Console 展示",
+  ];
+  return `
+    <section class="real-run-demo-strip" aria-label="Phase 12-4 单张真实结果展示闭环">
+      <div class="real-run-demo-head">
+        <div>
+          <div class="story-eyebrow">Phase 12-4 Display Loop</div>
+          <h3>${escapeText(display.title)}</h3>
+        </div>
+        <span class="readonly-pill">${escapeText(display.outputCountLabel)}</span>
+      </div>
+      <div class="real-run-demo-facts">
+        ${facts.map((item) => `<span>${escapeText(item)}</span>`).join("")}
+      </div>
+      ${realRunStateFlowHtml(display.stateFlow)}
+      <p>${escapeText(display.controlLabel)}</p>
+    </section>
+  `;
+}
+
 function renderWorkflowStoryStep() {
   const story = workflowStory();
   return stepHtml({
@@ -530,6 +605,7 @@ function renderWorkflowStoryStep() {
         </div>
         <p>${escapeText(story.businessGoal)}</p>
         ${storyPhaseRailHtml(story.workflowSteps)}
+        ${realRunDemoRailHtml()}
         <div class="story-note-grid">
           <span>仅预览，确认前不会执行。</span>
           <span>${escapeText(story.demoValue)}</span>
@@ -1343,6 +1419,18 @@ function renderSafeOutputs(outputs, options = {}) {
 
 function renderResultStep() {
   const outputMeta = resultOutputMeta();
+  const display = realRunDisplay();
+  const adapterSummary = display.adapterSummary || {};
+  const realRunResultSummary = `
+    <div class="real-run-result-summary" aria-label="单张真实结果安全摘要">
+      <span><strong>任务来源</strong>${escapeText(display.taskSourceLabel)}</span>
+      <span><strong>任务类型</strong>${escapeText(display.taskTypeLabel)}</span>
+      <span><strong>执行范围</strong>${escapeText(display.modeLabel)}</span>
+      <span><strong>Manual Gate</strong>${escapeText(display.manualGateLabel)}</span>
+      <span><strong>输出数量</strong>${escapeText(display.resultCountLabel)}</span>
+      <span><strong>安全适配摘要</strong>${escapeText(adapterSummary.message || "安全结果摘要已写入")}</span>
+    </div>
+  `;
   const outputSummary = `
     <div class="result-output-panel">
       <div class="result-output-head">
@@ -1352,7 +1440,8 @@ function renderResultStep() {
         </div>
         ${renderOutputStateBadges(outputMeta)}
       </div>
-      <p class="output-safe-note">安全输出，仅展示脱敏结果。</p>
+      ${realRunResultSummary}
+      <p class="output-safe-note">${escapeText(display.safetyNote)}</p>
       ${renderOutputMetaPanel(outputMeta)}
     </div>
   `;

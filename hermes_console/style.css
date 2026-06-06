@@ -268,6 +268,20 @@ p {
   font-size: 12px;
 }
 
+.recent-run-row {
+  gap: 5px;
+}
+
+.recent-run-row span {
+  border: 1px solid #dbeafe;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 850;
+}
+
 .recent-source {
   color: var(--subtle);
   font-size: 11px;
@@ -844,6 +858,72 @@ p {
 .story-phase-chip strong {
   color: #64748b;
   font-size: 11px;
+}
+
+.real-run-demo-strip {
+  display: grid;
+  gap: 9px;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  background: #f8fff9;
+  padding: 10px;
+}
+
+.real-run-demo-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.real-run-demo-head h3 {
+  margin: 0;
+  color: #111827;
+  font-size: 14.5px;
+  line-height: 1.35;
+}
+
+.real-run-demo-facts,
+.real-run-state-flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.real-run-demo-facts span,
+.real-run-state-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: #ffffff;
+  color: #475569;
+  padding: 3px 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.real-run-state-chip.done {
+  border-color: #bbf7d0;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.real-run-state-chip.current {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.real-run-state-chip.pending {
+  color: #94a3b8;
+}
+
+.real-run-demo-strip p {
+  color: #475569;
+  font-size: 12.5px;
+  line-height: 1.55;
 }
 
 .story-note-grid {
@@ -1521,6 +1601,32 @@ p {
   line-height: 1.55;
 }
 
+.real-run-result-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.real-run-result-summary span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  color: #475569;
+  padding: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.real-run-result-summary strong {
+  color: #111827;
+  font-size: 11px;
+  font-weight: 850;
+}
+
 .preview-thumb img,
 .result-thumb img {
   display: block;
@@ -2071,12 +2177,14 @@ p {
 
   .preview-candidate-card,
   .result-output-head,
+  .real-run-demo-head,
   .workflow-story-head {
     grid-template-columns: 1fr;
     flex-direction: column;
   }
 
   .output-meta-panel,
+  .real-run-result-summary,
   .story-note-grid,
   .manual-gate-row,
   .manual-gate-field-grid {

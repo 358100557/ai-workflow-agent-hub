@@ -186,6 +186,21 @@
     "confirmed_by": "local_user",
     "note": "已确认，等待执行"
   },
+  "real_run_display": {
+    "title": "单张真实生图 real-run",
+    "task_source_label": "自然语言任务",
+    "task_type_label": "image task",
+    "mode_label": "单张 real-run",
+    "trigger_label": "Manual Gate confirmed 后执行",
+    "control_label": "受控后端 real-run 链路，前端不直连外部生成服务",
+    "output_count": 1,
+    "safety_note": "Console 仅展示 safe result 和安全适配摘要。",
+    "adapter_summary": {
+      "status": "succeeded",
+      "message": "生成完成",
+      "output_count": 1
+    }
+  },
   "result": {
     "status": "succeeded",
     "message": "生成完成",

@@ -697,7 +697,7 @@
       };
     }
 
-    const safeOutputs = sanitizeOutputs(raw.outputs || {});
+    const safeOutputs = firstSanitizedOutputs(raw.safe_outputs, raw.safeOutputs, raw.outputs);
     return {
       status: resultStatus(raw, safeOutputs),
       message: firstText(raw.message),
@@ -779,6 +779,66 @@
       note: note || (isConfirmed ? "\u5df2\u786e\u8ba4\uff0c\u7b49\u5f85\u6267\u884c" : "\u7b49\u5f85\u786e\u8ba4"),
       isConfirmed,
       displayLabel: isConfirmed ? "\u5df2\u786e\u8ba4\uff0c\u7b49\u5f85\u6267\u884c" : "\u7b49\u5f85\u786e\u8ba4",
+    };
+  }
+
+  function realRunDisplayStatus(result, execution, manualGateState) {
+    const resultStatusValue = String(result && result.status ? result.status : "").toLowerCase();
+    const executionStatusValue = String(execution && execution.status ? execution.status : "").toLowerCase();
+    if (resultStatusValue === "failed" || executionStatusValue === "failed") return "failed";
+    if (executionStatusValue === "running") return "running";
+    if (resultStatusValue === "ready" || resultStatusValue === "succeeded" || executionStatusValue === "succeeded") return "success";
+    if (manualGateState && manualGateState.isConfirmed) return "confirmed";
+    return "waiting_manual_gate";
+  }
+
+  function realRunStateFlow(currentStatus) {
+    const states = [
+      ["waiting_manual_gate", "\u7b49\u5f85 Manual Gate"],
+      ["confirmed", "\u5df2\u786e\u8ba4"],
+      ["running", "\u751f\u6210\u4e2d"],
+      ["success", "\u6210\u529f"],
+      ["failed", "\u5931\u8d25"],
+    ];
+    const currentIndex = Math.max(0, states.findIndex(([key]) => key === currentStatus));
+    return states.map(([key, label], index) => ({
+      key,
+      label,
+      state: key === currentStatus ? "current" : index < currentIndex ? "done" : "pending",
+    }));
+  }
+
+  function normalizeRealRunDisplay(rawDisplay, context = {}) {
+    const source = isObject(rawDisplay) ? rawDisplay : {};
+    const result = context.result || {};
+    const execution = context.execution || {};
+    const manualGateState = context.manualGateState || {};
+    const resultItems = Array.isArray(result.items) ? result.items.length : 0;
+    const currentStatus = realRunDisplayStatus(result, execution, manualGateState);
+    const adapterSummary = isObject(source.adapter_summary || source.adapterSummary)
+      ? source.adapter_summary || source.adapterSummary
+      : {};
+
+    return {
+      title: firstSafeOutputText(source.title, "\u5355\u5f20\u771f\u5b9e\u751f\u56fe real-run"),
+      taskSourceLabel: firstSafeOutputText(source.task_source_label, source.taskSourceLabel, "\u81ea\u7136\u8bed\u8a00\u4efb\u52a1"),
+      taskTypeLabel: firstSafeOutputText(source.task_type_label, source.taskTypeLabel, "image task"),
+      modeLabel: firstSafeOutputText(source.mode_label, source.modeLabel, "\u5355\u5f20 real-run"),
+      triggerLabel: firstSafeOutputText(source.trigger_label, source.triggerLabel, "Manual Gate confirmed \u540e\u6267\u884c"),
+      controlLabel: firstSafeOutputText(source.control_label, source.controlLabel, "\u53d7\u63a7\u540e\u7aef real-run \u94fe\u8def\uff0c\u524d\u7aef\u4e0d\u76f4\u8fde\u5916\u90e8\u751f\u6210\u670d\u52a1"),
+      manualGateLabel: manualGateState && manualGateState.isConfirmed ? "\u5df2\u901a\u8fc7 Manual Gate" : "\u672a\u786e\u8ba4\u4efb\u52a1\u4e0d\u53ef\u771f\u5b9e\u6267\u884c",
+      outputCount: 1,
+      outputCountLabel: "\u9884\u8ba1\u8f93\u51fa\uff1a1 \u5f20",
+      resultCount: resultItems,
+      resultCountLabel: `\u7ed3\u679c\u6570\u91cf\uff1a${resultItems} \u5f20`,
+      resultStatusLabel: currentStatus === "success" ? "\u751f\u6210\u5b8c\u6210" : currentStatus === "failed" ? "\u751f\u6210\u5931\u8d25" : currentStatus === "running" ? "\u751f\u6210\u4e2d" : manualGateState.displayLabel,
+      adapterSummary: {
+        status: firstSafeOutputText(adapterSummary.status, currentStatus),
+        message: firstSafeOutputText(adapterSummary.message, result.message, "\u5b89\u5168\u7ed3\u679c\u6458\u8981\u5df2\u5199\u5165"),
+        outputCount: 1,
+      },
+      stateFlow: realRunStateFlow(currentStatus),
+      safetyNote: firstSafeOutputText(source.safety_note, source.safetyNote, "Console \u4ec5\u5c55\u793a safe result \u548c\u5b89\u5168\u9002\u914d\u6458\u8981\u3002"),
     };
   }
 
@@ -1240,6 +1300,11 @@
     const analysis = mergeBusinessTaskFieldsIntoAnalysis(normalizeAnalysis(raw.analysis, status), businessTaskFields);
     const workflowStory = normalizeWorkflowStory(raw.workflow_story || raw.workflowStory, { businessTaskFields, preview, result });
     const manualGateState = normalizeManualGateState(raw.manual_gate || raw.manualGate);
+    const realRunDisplay = normalizeRealRunDisplay(raw.real_run_display || raw.realRunDisplay, {
+      result,
+      execution: raw.execution || {},
+      manualGateState,
+    });
 
     return {
       taskId: firstText(raw.taskId, raw.task_id, raw.id, "mock_task_001"),
@@ -1271,6 +1336,7 @@
         errorMessage: preview.errorMessage,
       },
       manualGateState,
+      realRunDisplay,
       approval: normalizeApproval(raw, status, preview),
       execution: normalizeExecution(raw, status),
       result,
@@ -1293,6 +1359,7 @@
 
   function normalizeRecentTask(raw, meta = {}) {
     const status = normalizeTaskStatus(raw.status, raw);
+    const outputCount = Number(raw.output_count || raw.outputCount || 0);
     return {
       id: firstText(raw.id, raw.taskId, raw.task_id),
       title: firstText(raw.title, raw.prompt, raw.raw_input, "\u672a\u547d\u540d\u4efb\u52a1"),
@@ -1301,6 +1368,9 @@
       status,
       statusLabel: firstText(raw.statusLabel, raw.status_label, status),
       thumbnailUrl: firstText(raw.thumbnailUrl, raw.thumbnail_url),
+      realRun: Boolean(raw.real_run || raw.realRun),
+      outputCount: outputCount === 1 ? 1 : 0,
+      manualGateConfirmed: Boolean(raw.manual_gate_confirmed || raw.manualGateConfirmed),
       createdAt: firstText(raw.createdAt, raw.created_at),
       updatedAt: firstText(raw.updatedAt, raw.updated_at, raw.createdAt, raw.created_at),
       dataSource: meta.dataSource || raw.dataSource || "unknown",
