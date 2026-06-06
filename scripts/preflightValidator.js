@@ -7,6 +7,7 @@ const REASON_CODES = Object.freeze({
   OUTPUT_COUNT_EXCEEDED: "OUTPUT_COUNT_EXCEEDED",
   BATCH_REAL_RUN_BLOCKED: "BATCH_REAL_RUN_BLOCKED",
   VIDEO_REAL_RUN_BLOCKED: "VIDEO_REAL_RUN_BLOCKED",
+  VIDEO_REAL_RUN_ACCEPTED: "VIDEO_REAL_RUN_ACCEPTED",
   VIDEO_DRY_RUN_ACCEPTED: "VIDEO_DRY_RUN_ACCEPTED",
   VIDEO_MANUAL_GATE_REQUIRED: "VIDEO_MANUAL_GATE_REQUIRED",
   VIDEO_DURATION_EXCEEDED: "VIDEO_DURATION_EXCEEDED",
@@ -133,16 +134,44 @@ function validateVideoPreflight(context) {
   const durationSeconds = getVideoDurationSeconds(skillRequest, executionContext);
   const allowedVideoTaskTypes = new Set(["text_to_video", "image_to_video"]);
   const dryRunModes = new Set(["dry_run", "preview"]);
+  const outputCount = getRequestOutputCount(skillRequest, executionContext);
+  const controlledVideoRealRun =
+    mode === "real_run" &&
+    videoTaskType === "text_to_video" &&
+    skillRequest.manual_gate?.required === true &&
+    skillRequest.manual_gate?.confirmed === true &&
+    Number.isFinite(durationSeconds) &&
+    durationSeconds <= 5 &&
+    aspectRatio === "9:16" &&
+    Number.isFinite(outputCount) &&
+    outputCount === 1 &&
+    executionContext.is_batch_request !== true &&
+    skillRequest.constraints?.allow_batch !== true &&
+    skillRequest.constraints?.allow_video_batch !== true &&
+    safetyPolicy.allow_batch_video !== true &&
+    skillRequest.provider_policy?.ui_direct_provider !== true &&
+    safetyPolicy.allow_ui_direct_provider !== true &&
+    providerSafety.ui_direct_call_allowed !== true &&
+    skillRequest.safety?.requires_safe_outputs === true &&
+    skillRequest.safety?.expose_raw_result !== true &&
+    safetyPolicy.allow_video_real_run === true &&
+    capabilities.video_generation === true &&
+    capabilities.text_to_video === true &&
+    capabilities.real_run === true &&
+    sensitiveHits.length === 0 &&
+    !hasMultiplePrompts(skillRequest, executionContext) &&
+    !hasMultipleModels(skillRequest, executionContext) &&
+    !hasMultipleProviders(skillRequest, executionContext);
 
   if (sensitiveHits.length > 0) addReason(reasons, REASON_CODES.SENSITIVE_FIELD_BLOCKED);
 
   if (skillType !== "video_generation") addReason(reasons, REASON_CODES.SKILL_NOT_SUPPORTED);
   if (!allowedVideoTaskTypes.has(videoTaskType)) addReason(reasons, REASON_CODES.VIDEO_TASK_TYPE_UNSUPPORTED);
 
-  if (mode === "real_run") {
+  if (mode === "real_run" && !controlledVideoRealRun) {
     addReason(reasons, REASON_CODES.VIDEO_REAL_RUN_BLOCKED);
   } else if (!dryRunModes.has(mode)) {
-    addReason(reasons, REASON_CODES.REAL_RUN_NOT_ALLOWED);
+    if (!controlledVideoRealRun) addReason(reasons, REASON_CODES.REAL_RUN_NOT_ALLOWED);
   }
 
   if (skillRequest.manual_gate?.required !== true) {
@@ -151,11 +180,15 @@ function validateVideoPreflight(context) {
 
   if (!Number.isFinite(durationSeconds)) {
     addReason(reasons, REASON_CODES.INVALID_TASK_SCHEMA);
-  } else if (durationSeconds > 7) {
+  } else if (durationSeconds > (controlledVideoRealRun ? 5 : 7)) {
     addReason(reasons, REASON_CODES.VIDEO_DURATION_EXCEEDED);
   }
 
   if (!aspectRatio) addReason(reasons, REASON_CODES.INVALID_ASPECT_RATIO);
+  if (controlledVideoRealRun && aspectRatio !== "9:16") addReason(reasons, REASON_CODES.INVALID_ASPECT_RATIO);
+  if (mode === "real_run" && (!Number.isFinite(outputCount) || outputCount !== 1)) {
+    addReason(reasons, REASON_CODES.OUTPUT_COUNT_EXCEEDED);
+  }
 
   if (
     executionContext.is_batch_request === true ||
@@ -184,7 +217,8 @@ function validateVideoPreflight(context) {
   if (
     capabilities.video_generation !== true ||
     (videoTaskType === "text_to_video" && capabilities.text_to_video !== true) ||
-    (videoTaskType === "image_to_video" && capabilities.image_to_video !== true)
+    (videoTaskType === "image_to_video" && capabilities.image_to_video !== true) ||
+    (mode === "real_run" && capabilities.real_run !== true)
   ) {
     addReason(reasons, REASON_CODES.VIDEO_PROVIDER_NOT_CAPABLE);
   }
@@ -194,14 +228,17 @@ function validateVideoPreflight(context) {
   if (hasMultipleProviders(skillRequest, executionContext)) addReason(reasons, REASON_CODES.MULTI_PROVIDER_BLOCKED);
 
   const accepted = reasons.length === 0;
+  const acceptedRealRun = accepted && controlledVideoRealRun;
   return {
-    schema_version: safeInput.schema_version || "13V-2A",
+    schema_version: safeInput.schema_version || (acceptedRealRun ? "13V-6A" : "13V-2A"),
     ok: accepted,
     status: accepted ? "accepted" : "rejected",
-    safe_to_execute: false,
-    reason_codes: accepted ? [REASON_CODES.VIDEO_DRY_RUN_ACCEPTED] : reasons,
+    safe_to_execute: acceptedRealRun,
+    reason_codes: accepted ? [acceptedRealRun ? REASON_CODES.VIDEO_REAL_RUN_ACCEPTED : REASON_CODES.VIDEO_DRY_RUN_ACCEPTED] : reasons,
     safe_message: accepted
-      ? "Video dry-run preflight accepted; real-run remains blocked."
+      ? acceptedRealRun
+        ? "Controlled single video real-run preflight accepted."
+        : "Video dry-run preflight accepted; real-run remains blocked."
       : "Video preflight rejected by safety checks.",
     warnings: [],
     sanitized_summary: {
@@ -211,6 +248,7 @@ function validateVideoPreflight(context) {
       mode: mode || null,
       duration_seconds: Number.isFinite(durationSeconds) ? durationSeconds : null,
       aspect_ratio: aspectRatio || null,
+      output_count: Number.isFinite(outputCount) ? outputCount : null,
       manual_gate_required: skillRequest.manual_gate?.required === true,
       manual_gate_confirmed: skillRequest.manual_gate?.confirmed === true,
       sensitive_field_count: sensitiveHits.length,

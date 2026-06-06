@@ -1,0 +1,20 @@
+{
+  "schema_version": "13V-6A",
+  "task_id": "mock_video_task_001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "ok": true,
+  "status": "queued",
+  "items": [],
+  "safe_outputs": {
+    "videos": []
+  },
+  "status_info": {
+    "status": "queued",
+    "safe_message": "The controlled video task was submitted and is waiting for completion.",
+    "web_task_url": "https://xyq.jianying.com/home?tab_name=integrated-agent&thread_id=skill_3d83bbff-315a-45e1-9557-8a53e1ab1aa3"
+  },
+  "warnings": [],
+  "errors": [],
+  "raw_blocked": true
+}

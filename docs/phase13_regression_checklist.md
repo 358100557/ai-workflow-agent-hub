@@ -96,3 +96,9 @@ The wrapper mapping remains dry-run documentation only and does not enable video
 Phase 13V-5A adds pure mock video adapter smoke verification.
 
 The smoke path validates safe video status and adapter result shapes without changing the Phase 13 image-generation baseline or enabling video real-run.
+
+## 12. Phase 13V Controlled Video Real-run Note
+
+Phase 13V-6A adds a separate controlled single-video real-run verification.
+
+The Phase 13 image-generation baseline remains unchanged. Batch video, image-to-video real-run, UI direct provider calls, and raw result exposure remain blocked.

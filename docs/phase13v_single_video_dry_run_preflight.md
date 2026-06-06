@@ -193,3 +193,9 @@ The mapping is descriptive only. It does not call wrapper scripts or change the 
 Phase 13V-5A runs mock adapter smoke checks after video preflight is accepted for dry-run or preview.
 
 Mock success still reports `safe_to_execute=false` for real execution and does not change the video real-run block.
+
+## 16. Phase 13V-6A Controlled Real-run Note
+
+Phase 13V-6A adds a narrow controlled real-run exception for a single `text_to_video` task only.
+
+The exception requires Manual Gate confirmation, `duration_seconds <= 5`, `aspect_ratio = 9:16`, `output_count = 1`, `allow_video_real_run = true`, no batch flags, no UI direct provider, and no raw result exposure. `image_to_video` real-run remains blocked.

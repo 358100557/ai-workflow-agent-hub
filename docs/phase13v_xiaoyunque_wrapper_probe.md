@@ -157,3 +157,9 @@ That future phase should still keep real-run, credentials, and batch video block
 Phase 13V-5A adds a pure mock adapter smoke loop based on this wrapper mapping context.
 
 The mock loop still does not call wrapper scripts, does not configure credentials, and does not enable video real-run.
+
+## 12. Phase 13V-6A Controlled Real-run Relation
+
+Phase 13V-6A uses the confirmed `submit_run` entry direction for one controlled `text_to_video` smoke only.
+
+Upload, download, batch, retry, and UI direct wrapper access remain out of scope.

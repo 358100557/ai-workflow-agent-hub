@@ -88,3 +88,9 @@ That later phase would require private credential handling, Manual Gate confirma
 - Video real-run remains blocked.
 - Batch video remains blocked.
 - Only `safe_outputs` may enter a normalized Console view model.
+
+## 10. Phase 13V-6A Controlled Real-run Relation
+
+Phase 13V-6A moves beyond mock only for one controlled `text_to_video` smoke.
+
+The mock adapter remains unchanged and continues to be the safe regression baseline for video execution shapes.
