@@ -92,3 +92,9 @@ A later Preflight Validator can combine both inputs: it can read a `SkillRequest
 Preflight Validator reads Provider Capability Registry before execution and checks whether the selected adapter supports the requested skill type, mode, output count, aspect ratio, and safety flags.
 
 The registry remains read-only. Preflight uses it as validation input, not as an execution switch.
+
+## 11. Covered by Phase 13 Regression
+
+Phase 13 regression runs the provider capability verifier together with Skill Contract, Adapter Result Schema, and Preflight Validator checks.
+
+Any future provider or adapter change should update this registry and pass the unified regression before it is considered stable.

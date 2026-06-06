@@ -212,3 +212,9 @@ Adapter Result Schema describes the standard return shape from lower-level adapt
 Preflight Validator reads `SkillRequest` before execution and decides whether a real-run request is allowed.
 
 It checks Manual Gate, mode, output count, constraints, provider policy, safe output requirements, and sensitive-field boundaries before any adapter result can exist.
+
+## 16. Covered by Phase 13 Regression
+
+Phase 13 regression validates the image generation SkillRequest, SkillPreview, SkillResult success, and SkillResult failure examples.
+
+Future skill additions should add matching examples and keep Manual Gate, safe outputs, and sensitive-field safety intact.

@@ -1,0 +1,74 @@
+# Phase 13 Regression Checklist
+
+## 1. Design Goal
+
+Phase 13 Regression protects the Provider, Skill, Adapter, and Preflight protocol layers.
+
+Its job is to prevent future provider, skill, or adapter additions from breaking the stable single image real-run safety baseline established in Phase 12 and formalized across Phase 13.
+
+## 2. Phase 13-5A Scope
+
+Phase 13-5A only adds regression samples and a unified verification script.
+
+- It does not connect to the real execution chain.
+- It does not add a real provider.
+- It does not open batch real-run.
+- It does not open video real-run.
+- It only covers the `image_generation` baseline.
+
+## 3. Regression Coverage
+
+The unified regression covers:
+
+- Provider Capability Registry
+- Skill Contract
+- Adapter Result Schema
+- Preflight Validator
+- brand-safe demo rule
+- sensitive field safety rule
+- Phase 12 Console demo data basic JSON safety
+
+## 4. Required Baseline
+
+These checks must pass:
+
+- Provider capabilities verification.
+- Skill contract verification.
+- Adapter result schema verification.
+- Preflight validator verification.
+- Single image real-run accepted sample.
+- Manual Gate unconfirmed rejection.
+- output count limit rejection.
+- batch real-run rejection.
+- video real-run rejection.
+- sensitive field rejection.
+- safe failure review sample without sensitive leakage.
+
+## 5. Regression Samples
+
+- `phase13.success.single_image_real_run.json`: accepted single image image-generation baseline, safe adapter result, and one safe image output.
+- `phase13.rejected.manual_gate.json`: protects Manual Gate confirmation.
+- `phase13.rejected.output_count.json`: protects `output_count = 1`.
+- `phase13.rejected.batch.json`: protects batch real-run blocking.
+- `phase13.rejected.video.json`: protects video real-run blocking.
+- `phase13.rejected.sensitive_field.json`: protects sensitive-field rejection with a redacted test value.
+- `phase13.failed.safe_failure_review.json`: protects safe failure review and raw result blocking.
+
+## 6. Future Provider or Skill Changes
+
+Before a new provider or skill is considered stable:
+
+- update provider capability declarations;
+- add or update Skill Contract examples;
+- add or update Adapter Result examples;
+- add or update Preflight samples;
+- run unified Phase 13 regression;
+- keep Manual Gate, Safe Outputs, and sensitive-field safety intact.
+
+## 7. Current Boundary
+
+- Batch real-run remains blocked.
+- Video real-run remains blocked.
+- UI direct provider remains blocked.
+- Raw result does not enter UI.
+- Demo samples remain brand-safe and neutral.

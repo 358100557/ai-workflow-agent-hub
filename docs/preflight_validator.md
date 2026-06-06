@@ -192,3 +192,9 @@ It decides whether execution may start. It does not process adapter output; Adap
 - Multi-provider requests remain blocked.
 - UI direct provider calls remain blocked.
 - Raw result does not enter UI.
+
+## 18. Covered by Phase 13 Regression
+
+Phase 13 regression validates accepted and rejected preflight cases for Manual Gate, output count, batch, video, sensitive fields, and provider capability.
+
+Future execution entry points should pass these checks before reaching any real-run path.

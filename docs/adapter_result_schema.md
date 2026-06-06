@@ -205,3 +205,9 @@ The Phase 13-3A examples live in `docs/examples/`:
 Preflight Validator runs before Adapter Result Schema is involved.
 
 Preflight decides whether execution may start. Adapter Result Schema only standardizes the result after an adapter boundary returns.
+
+## 16. Covered by Phase 13 Regression
+
+Phase 13 regression validates adapter result and safe adapter result examples for success and failure.
+
+Future adapter changes should preserve raw result isolation, safe outputs, safe failure review, and sensitive-field blocking.
