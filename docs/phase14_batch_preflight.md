@@ -133,3 +133,11 @@ Current Phase 14 batch video remains blocked.
 ## Safety Boundary
 
 Batch Preflight does not read environment variables, does not read `.env.local`, does not print credentials, does not write files, does not call providers, and does not trigger execution.
+
+## Phase 14-3B Reference Asset Semantics Note
+
+Phase 14-3B adds structural validation for optional `reference_assets` on each BatchItem.
+
+Preflight validates standard reference roles, placement values, per-item reference count, and sensitive fields. Unknown `custom_role` values remain accepted with a warning because they are free semantic text, not a fixed business enum.
+
+`initial_max_reference_assets_per_item=4` is a temporary Phase 14-3B schema, preflight, and mock safety threshold. It is not a permanent Hermes reference asset limit.

@@ -1,0 +1,108 @@
+{
+  "schema_version": "14-3B",
+  "batch_task": {
+    "schema_version": "14-1A",
+    "batch_id": "batch_reference_style_product_001",
+    "task_type": "batch_image_generation",
+    "title": "Reference Style And Product Structure",
+    "short_task_summary": "Generate an outdoor ad image using style and product references.",
+    "mode": "preflight",
+    "manual_gate": {
+      "required": true,
+      "confirmed": true
+    },
+    "batch_status": "preflight_ready",
+    "batch_constraints": {
+      "initial_max_batch_items": 4,
+      "limit_scope": "phase14_mvp_preview_mock_first_controlled_real_run",
+      "initial_max_reference_assets_per_item": 4,
+      "reference_limit_scope": "phase14_3b_reference_semantics_schema_preflight_mock",
+      "allow_batch_video": false,
+      "allow_auto_retry": false,
+      "allow_multi_provider": false,
+      "ui_direct_provider": false,
+      "expose_raw_result": false
+    },
+    "items": [
+      {
+        "item_id": "reference_style_product_item_001",
+        "item_index": 0,
+        "item_skill_type": "image_generation",
+        "item_status": "preflight",
+        "prompt": "Create an original vertical ad image using a style reference and a product structure reference.",
+        "aspect_ratio": "9:16",
+        "output_count": 1,
+        "reference_intent": "ref_001 guides the visual style and composition; ref_002 guides the product structure.",
+        "reference_assets": [
+          {
+            "asset_id": "ref_001",
+            "type": "image",
+            "standard_role": "style_reference",
+            "custom_role": "overall ad style reference",
+            "description": "Use this reference for style, tone, and high-level composition.",
+            "placement": "reference_only",
+            "priority": 1,
+            "required": true,
+            "preserve": [
+              "style_mood",
+              "composition_balance"
+            ],
+            "allow_change": [
+              "subject",
+              "background_details"
+            ],
+            "constraints": {}
+          },
+          {
+            "asset_id": "ref_002",
+            "type": "image",
+            "standard_role": "product_reference",
+            "custom_role": "product structure reference",
+            "description": "Use this reference for product shape and visible structure.",
+            "placement": "main_subject",
+            "priority": 2,
+            "required": true,
+            "preserve": [
+              "product_structure",
+              "material_feel"
+            ],
+            "allow_change": [
+              "lighting",
+              "background"
+            ],
+            "constraints": {}
+          }
+        ],
+        "layout_constraints": {
+          "composition": "single_product_ad",
+          "main_subject": "ref_002",
+          "negative_space": "moderate"
+        },
+        "reference_policy": {
+          "preserve_product_structure": true,
+          "preserve_color": false,
+          "preserve_material": true,
+          "allow_background_change": true,
+          "allow_lighting_change": true,
+          "allow_color_change": true,
+          "allow_subject_reposition": true
+        },
+        "postprocess_policy": {},
+        "asset_metadata": {},
+        "naming_policy": {},
+        "archive_policy": {},
+        "delivery_format": "image_preview",
+        "safe_outputs": {},
+        "failure_review": null,
+        "raw_blocked": true
+      }
+    ]
+  },
+  "expected_result": {
+    "ok": true,
+    "status": "accepted",
+    "reason_codes": [
+      "BATCH_PREFLIGHT_ACCEPTED"
+    ]
+  }
+}

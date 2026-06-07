@@ -164,3 +164,9 @@ Phase 14-1A does not implement StoryboardAgent.
 - data compatibility / migration: No migration required.
 - existing sample tasks: Not modified.
 - tests / smoke checks: `verify_phase14_batch_image_schema.js` validates the new examples and safety constraints.
+
+## Phase 14-3B Reference Asset Semantics Note
+
+Phase 14-3B extends BatchItem examples with optional `reference_intent`, `reference_assets`, `layout_constraints`, `reference_policy`, `postprocess_policy`, `asset_metadata`, `naming_policy`, `archive_policy`, and `delivery_format`.
+
+These fields stabilize multi-reference business semantics for later adapter mapping. They do not trigger provider calls or real post-processing in Phase 14-3B.

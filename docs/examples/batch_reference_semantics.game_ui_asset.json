@@ -1,0 +1,107 @@
+{
+  "schema_version": "14-3B",
+  "batch_task": {
+    "schema_version": "14-1A",
+    "batch_id": "batch_reference_game_ui_asset_001",
+    "task_type": "batch_image_generation",
+    "title": "Game UI Asset Reference Semantics",
+    "short_task_summary": "Generate a transparent game or UI asset with safe crop and delivery metadata.",
+    "mode": "preflight",
+    "manual_gate": {
+      "required": true,
+      "confirmed": true
+    },
+    "batch_status": "preflight_ready",
+    "batch_constraints": {
+      "initial_max_batch_items": 4,
+      "limit_scope": "phase14_mvp_preview_mock_first_controlled_real_run",
+      "initial_max_reference_assets_per_item": 4,
+      "reference_limit_scope": "phase14_3b_reference_semantics_schema_preflight_mock",
+      "allow_batch_video": false,
+      "allow_auto_retry": false,
+      "allow_multi_provider": false,
+      "ui_direct_provider": false,
+      "expose_raw_result": false
+    },
+    "items": [
+      {
+        "item_id": "reference_game_ui_asset_item_001",
+        "item_index": 0,
+        "item_skill_type": "image_generation",
+        "item_status": "preflight",
+        "generation_intent": "生成游戏/UI素材",
+        "prompt": "Create an original transparent UI asset with clean contours and balanced padding.",
+        "aspect_ratio": "1:1",
+        "output_count": 1,
+        "reference_intent": "Use the reference for shape language and material mood only.",
+        "reference_assets": [
+          {
+            "asset_id": "ref_ui_style",
+            "type": "image",
+            "standard_role": "style_reference",
+            "custom_role": "game UI material mood reference",
+            "description": "Use this reference for UI material mood and contour style.",
+            "placement": "reference_only",
+            "priority": 1,
+            "required": true,
+            "preserve": [
+              "material_mood",
+              "shape_language"
+            ],
+            "allow_change": [
+              "exact_subject",
+              "color_tuning"
+            ],
+            "constraints": {}
+          }
+        ],
+        "layout_constraints": {
+          "composition": "single_asset_centered",
+          "main_subject": "generated_asset",
+          "crop_policy": "balanced_padding",
+          "negative_space": "minimal_safe_padding"
+        },
+        "reference_policy": {
+          "preserve_material": true,
+          "preserve_color": false,
+          "allow_background_change": true,
+          "allow_lighting_change": true,
+          "allow_color_change": true,
+          "allow_subject_reposition": true
+        },
+        "postprocess_policy": {
+          "transparent_background": true,
+          "remove_background": true,
+          "crop_mode": "balanced_padding",
+          "crop_rule": "fit_to_element_bounds_with_safe_padding",
+          "preserve_aspect_ratio": true,
+          "no_stretch": true,
+          "no_subject_cutoff": true,
+          "crop_detail": "Crop according to the element outer contour and width-height proportion, keep the whole subject intact, preserve necessary safe padding, avoid oversized padding, and avoid edge cutoff."
+        },
+        "asset_metadata": {
+          "asset_category": "game_ui",
+          "asset_subcategory": "icon_asset",
+          "asset_name": "neutral_ui_asset"
+        },
+        "naming_policy": {
+          "naming_template": "asset_{asset_category}_{asset_name}_{index}"
+        },
+        "archive_policy": {
+          "folder": "ui_assets/neutral_set"
+        },
+        "delivery_format": "png_transparent",
+        "safe_outputs": {},
+        "failure_review": null,
+        "raw_blocked": true
+      }
+    ]
+  },
+  "expected_result": {
+    "ok": true,
+    "status": "accepted",
+    "reason_codes": [
+      "BATCH_PREFLIGHT_ACCEPTED"
+    ]
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "schema_version": "14-3B",
+  "batch_task": {
+    "schema_version": "14-1A",
+    "batch_id": "batch_reference_scene_product_001",
+    "task_type": "batch_image_generation",
+    "title": "Scene And Product Reference Integration",
+    "short_task_summary": "Blend a referenced product into a referenced scene.",
+    "mode": "preflight",
+    "manual_gate": {
+      "required": true,
+      "confirmed": true
+    },
+    "batch_status": "preflight_ready",
+    "batch_constraints": {
+      "initial_max_batch_items": 4,
+      "limit_scope": "phase14_mvp_preview_mock_first_controlled_real_run",
+      "initial_max_reference_assets_per_item": 4,
+      "reference_limit_scope": "phase14_3b_reference_semantics_schema_preflight_mock",
+      "allow_batch_video": false,
+      "allow_auto_retry": false,
+      "allow_multi_provider": false,
+      "ui_direct_provider": false,
+      "expose_raw_result": false
+    },
+    "items": [
+      {
+        "item_id": "reference_scene_product_item_001",
+        "item_index": 0,
+        "item_skill_type": "image_generation",
+        "item_status": "preflight",
+        "prompt": "Create a vertical ad image that integrates the product reference into the scene reference.",
+        "aspect_ratio": "9:16",
+        "output_count": 1,
+        "reference_intent": "ref_scene provides the scene and background; ref_product provides the main product subject.",
+        "reference_assets": [
+          {
+            "asset_id": "ref_scene",
+            "type": "image",
+            "standard_role": "scene_reference",
+            "custom_role": "background scene reference",
+            "description": "Use this as the source scene and background.",
+            "placement": "background",
+            "priority": 1,
+            "required": true,
+            "preserve": [
+              "scene_layout",
+              "background_mood"
+            ],
+            "allow_change": [
+              "minor_lighting_adjustment"
+            ],
+            "constraints": {}
+          },
+          {
+            "asset_id": "ref_product",
+            "type": "image",
+            "standard_role": "product_reference",
+            "custom_role": "main product reference",
+            "description": "Use this as the main foreground product subject.",
+            "placement": "main_subject",
+            "priority": 2,
+            "required": true,
+            "preserve": [
+              "product_structure",
+              "material_feel"
+            ],
+            "allow_change": [
+              "lighting_match",
+              "position_adjustment"
+            ],
+            "constraints": {}
+          }
+        ],
+        "layout_constraints": {
+          "composition": "product_integrated_into_scene",
+          "background_source": "ref_scene",
+          "main_subject": "ref_product",
+          "foreground_subject": "ref_product"
+        },
+        "reference_policy": {
+          "preserve_product_structure": true,
+          "preserve_material": true,
+          "allow_background_change": false,
+          "allow_lighting_change": true,
+          "allow_subject_reposition": true
+        },
+        "postprocess_policy": {},
+        "asset_metadata": {},
+        "naming_policy": {},
+        "archive_policy": {},
+        "delivery_format": "image_preview",
+        "safe_outputs": {},
+        "failure_review": null,
+        "raw_blocked": true
+      }
+    ]
+  },
+  "expected_result": {
+    "ok": true,
+    "status": "accepted",
+    "reason_codes": [
+      "BATCH_PREFLIGHT_ACCEPTED"
+    ]
+  }
+}

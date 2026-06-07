@@ -1,0 +1,144 @@
+{
+  "schema_version": "14-3B",
+  "batch_task": {
+    "schema_version": "14-1A",
+    "batch_id": "batch_reference_too_many_001",
+    "task_type": "batch_image_generation",
+    "title": "Too Many Reference Assets Check",
+    "short_task_summary": "Validate temporary reference asset count threshold.",
+    "mode": "preflight",
+    "manual_gate": {
+      "required": true,
+      "confirmed": true
+    },
+    "batch_status": "preflight_ready",
+    "batch_constraints": {
+      "initial_max_batch_items": 4,
+      "limit_scope": "phase14_mvp_preview_mock_first_controlled_real_run",
+      "initial_max_reference_assets_per_item": 4,
+      "reference_limit_scope": "phase14_3b_reference_semantics_schema_preflight_mock",
+      "reference_limit_note": "The value 4 is a temporary Phase 14-3B schema, preflight, and mock safety threshold, not a permanent Hermes reference asset limit.",
+      "allow_batch_video": false,
+      "allow_auto_retry": false,
+      "allow_multi_provider": false,
+      "ui_direct_provider": false,
+      "expose_raw_result": false
+    },
+    "items": [
+      {
+        "item_id": "reference_too_many_item_001",
+        "item_index": 0,
+        "item_skill_type": "image_generation",
+        "item_status": "preflight",
+        "prompt": "Create a neutral ad image while validating reference count limits.",
+        "aspect_ratio": "9:16",
+        "output_count": 1,
+        "reference_intent": "This item intentionally includes five references to validate count rejection.",
+        "reference_assets": [
+          {
+            "asset_id": "ref_001",
+            "type": "image",
+            "standard_role": "style_reference",
+            "custom_role": "style reference",
+            "description": "Reference one.",
+            "placement": "reference_only",
+            "priority": 1,
+            "required": false,
+            "preserve": [
+              "style"
+            ],
+            "allow_change": [
+              "subject"
+            ],
+            "constraints": {}
+          },
+          {
+            "asset_id": "ref_002",
+            "type": "image",
+            "standard_role": "composition_reference",
+            "custom_role": "composition reference",
+            "description": "Reference two.",
+            "placement": "reference_only",
+            "priority": 2,
+            "required": false,
+            "preserve": [
+              "composition"
+            ],
+            "allow_change": [
+              "subject"
+            ],
+            "constraints": {}
+          },
+          {
+            "asset_id": "ref_003",
+            "type": "image",
+            "standard_role": "product_reference",
+            "custom_role": "product structure reference",
+            "description": "Reference three.",
+            "placement": "main_subject",
+            "priority": 3,
+            "required": false,
+            "preserve": [
+              "structure"
+            ],
+            "allow_change": [
+              "lighting"
+            ],
+            "constraints": {}
+          },
+          {
+            "asset_id": "ref_004",
+            "type": "image",
+            "standard_role": "scene_reference",
+            "custom_role": "scene mood reference",
+            "description": "Reference four.",
+            "placement": "background",
+            "priority": 4,
+            "required": false,
+            "preserve": [
+              "scene_mood"
+            ],
+            "allow_change": [
+              "subject"
+            ],
+            "constraints": {}
+          },
+          {
+            "asset_id": "ref_005",
+            "type": "image",
+            "standard_role": "lighting_reference",
+            "custom_role": "lighting reference",
+            "description": "Reference five.",
+            "placement": "reference_only",
+            "priority": 5,
+            "required": false,
+            "preserve": [
+              "lighting"
+            ],
+            "allow_change": [
+              "subject"
+            ],
+            "constraints": {}
+          }
+        ],
+        "layout_constraints": {},
+        "reference_policy": {},
+        "postprocess_policy": {},
+        "asset_metadata": {},
+        "naming_policy": {},
+        "archive_policy": {},
+        "delivery_format": "image_preview",
+        "safe_outputs": {},
+        "failure_review": null,
+        "raw_blocked": true
+      }
+    ]
+  },
+  "expected_result": {
+    "ok": false,
+    "status": "rejected",
+    "reason_codes": [
+      "BATCH_REFERENCE_COUNT_EXCEEDED"
+    ]
+  }
+}

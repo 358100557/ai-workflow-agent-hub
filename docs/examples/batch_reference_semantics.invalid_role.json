@@ -1,0 +1,75 @@
+{
+  "schema_version": "14-3B",
+  "batch_task": {
+    "schema_version": "14-1A",
+    "batch_id": "batch_reference_invalid_role_001",
+    "task_type": "batch_image_generation",
+    "title": "Invalid Reference Role Check",
+    "short_task_summary": "Validate rejection for an invalid reference role.",
+    "mode": "preflight",
+    "manual_gate": {
+      "required": true,
+      "confirmed": true
+    },
+    "batch_status": "preflight_ready",
+    "batch_constraints": {
+      "initial_max_batch_items": 4,
+      "limit_scope": "phase14_mvp_preview_mock_first_controlled_real_run",
+      "initial_max_reference_assets_per_item": 4,
+      "reference_limit_scope": "phase14_3b_reference_semantics_schema_preflight_mock",
+      "allow_batch_video": false,
+      "allow_auto_retry": false,
+      "allow_multi_provider": false,
+      "ui_direct_provider": false,
+      "expose_raw_result": false
+    },
+    "items": [
+      {
+        "item_id": "reference_invalid_role_item_001",
+        "item_index": 0,
+        "item_skill_type": "image_generation",
+        "item_status": "preflight",
+        "prompt": "Create a neutral ad image while validating invalid reference role handling.",
+        "aspect_ratio": "9:16",
+        "output_count": 1,
+        "reference_intent": "This item intentionally contains an invalid standard role for validation.",
+        "reference_assets": [
+          {
+            "asset_id": "ref_invalid",
+            "type": "image",
+            "standard_role": "invalid_reference_role",
+            "custom_role": "invalid role test",
+            "description": "This reference role should be rejected by preflight.",
+            "placement": "reference_only",
+            "priority": 1,
+            "required": true,
+            "preserve": [
+              "test_only"
+            ],
+            "allow_change": [
+              "test_only"
+            ],
+            "constraints": {}
+          }
+        ],
+        "layout_constraints": {},
+        "reference_policy": {},
+        "postprocess_policy": {},
+        "asset_metadata": {},
+        "naming_policy": {},
+        "archive_policy": {},
+        "delivery_format": "image_preview",
+        "safe_outputs": {},
+        "failure_review": null,
+        "raw_blocked": true
+      }
+    ]
+  },
+  "expected_result": {
+    "ok": false,
+    "status": "rejected",
+    "reason_codes": [
+      "BATCH_REFERENCE_ROLE_INVALID"
+    ]
+  }
+}

@@ -116,3 +116,9 @@ After Phase 15 introduces cost guard, concurrency limit, failure handling, and h
 ## Safety Boundary
 
 The mock executor does not read environment variables, does not read `.env.local`, does not call providers, does not call a real image executor, does not write files, and does not trigger real generation.
+
+## Phase 14-3B Reference Asset Semantics Note
+
+Phase 14-3B keeps mock execution pure while adding optional `reference_summary` to mock item results.
+
+`reference_summary` records reference count, standard roles, custom role count, layout constraint presence, and postprocess policy presence. It does not store raw reference files, local paths, provider payloads, or credentials.

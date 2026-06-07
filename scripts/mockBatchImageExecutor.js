@@ -17,6 +17,22 @@ function safeId(value, fallback) {
   return clean || "item";
 }
 
+function buildReferenceSummary(item) {
+  const referenceAssets = Array.isArray(item && item.reference_assets) ? item.reference_assets : [];
+  const standardRoles = Array.from(
+    new Set(referenceAssets.map((asset) => asset && asset.standard_role).filter(Boolean))
+  );
+  const customRolesCount = referenceAssets.filter((asset) => asset && asset.custom_role).length;
+
+  return {
+    reference_count: referenceAssets.length,
+    standard_roles: standardRoles,
+    custom_roles_count: customRolesCount,
+    layout_constraints_present: Boolean(item && item.layout_constraints && Object.keys(item.layout_constraints).length),
+    postprocess_policy_present: Boolean(item && item.postprocess_policy && Object.keys(item.postprocess_policy).length),
+  };
+}
+
 function summarizePreflight(result) {
   return {
     schema_version: result.schema_version,
@@ -42,6 +58,7 @@ function createMockBatchExecutionPlan(batchTask) {
       item_skill_type: item.item_skill_type || "image_generation",
       output_count: Number(item.output_count || 0),
       aspect_ratio: item.aspect_ratio || null,
+      reference_summary: buildReferenceSummary(item),
     })),
     initial_max_batch_items: constraints.initial_max_batch_items || 4,
     limit_scope: constraints.limit_scope || DEFAULT_LIMIT_SCOPE,
@@ -96,6 +113,7 @@ function buildMockBatchItemResult(item, outcome) {
           ]
         : [],
     },
+    reference_summary: buildReferenceSummary(item),
     failure_review: failureReview,
     raw_blocked: true,
   };

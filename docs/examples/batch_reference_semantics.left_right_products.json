@@ -1,0 +1,104 @@
+{
+  "schema_version": "14-3B",
+  "batch_task": {
+    "schema_version": "14-1A",
+    "batch_id": "batch_reference_left_right_001",
+    "task_type": "batch_image_generation",
+    "title": "Two Product Reference Layout",
+    "short_task_summary": "Generate one image with one referenced product on the left and one on the right.",
+    "mode": "preflight",
+    "manual_gate": {
+      "required": true,
+      "confirmed": true
+    },
+    "batch_status": "preflight_ready",
+    "batch_constraints": {
+      "initial_max_batch_items": 4,
+      "limit_scope": "phase14_mvp_preview_mock_first_controlled_real_run",
+      "initial_max_reference_assets_per_item": 4,
+      "reference_limit_scope": "phase14_3b_reference_semantics_schema_preflight_mock",
+      "allow_batch_video": false,
+      "allow_auto_retry": false,
+      "allow_multi_provider": false,
+      "ui_direct_provider": false,
+      "expose_raw_result": false
+    },
+    "items": [
+      {
+        "item_id": "reference_left_right_item_001",
+        "item_index": 0,
+        "item_skill_type": "image_generation",
+        "item_status": "preflight",
+        "prompt": "Create one vertical ad image with two referenced products placed side by side.",
+        "aspect_ratio": "9:16",
+        "output_count": 1,
+        "reference_intent": "ref_001 should appear as the left subject, and ref_002 should appear as the right subject.",
+        "reference_assets": [
+          {
+            "asset_id": "ref_001",
+            "type": "image",
+            "standard_role": "product_reference",
+            "custom_role": "left-side product reference",
+            "description": "Use this reference as the left product subject.",
+            "placement": "left",
+            "priority": 1,
+            "required": true,
+            "preserve": [
+              "product_structure"
+            ],
+            "allow_change": [
+              "lighting",
+              "background"
+            ],
+            "constraints": {}
+          },
+          {
+            "asset_id": "ref_002",
+            "type": "image",
+            "standard_role": "product_reference",
+            "custom_role": "right-side product reference",
+            "description": "Use this reference as the right product subject.",
+            "placement": "right",
+            "priority": 2,
+            "required": true,
+            "preserve": [
+              "product_structure"
+            ],
+            "allow_change": [
+              "lighting",
+              "background"
+            ],
+            "constraints": {}
+          }
+        ],
+        "layout_constraints": {
+          "composition": "two_product_side_by_side",
+          "left_subject": "ref_001",
+          "right_subject": "ref_002",
+          "negative_space": "balanced"
+        },
+        "reference_policy": {
+          "preserve_product_structure": true,
+          "allow_background_change": true,
+          "allow_lighting_change": true,
+          "allow_subject_reposition": false
+        },
+        "postprocess_policy": {},
+        "asset_metadata": {},
+        "naming_policy": {},
+        "archive_policy": {},
+        "delivery_format": "image_preview",
+        "safe_outputs": {},
+        "failure_review": null,
+        "raw_blocked": true
+      }
+    ]
+  },
+  "expected_result": {
+    "ok": true,
+    "status": "accepted",
+    "reason_codes": [
+      "BATCH_PREFLIGHT_ACCEPTED"
+    ]
+  }
+}
