@@ -1,0 +1,106 @@
+{
+  "schema_version": "14-1A",
+  "batch_id": "batch_image_demo_001",
+  "task_type": "batch_image_generation",
+  "title": "Original Outdoor Ad Image Batch Preview",
+  "short_task_summary": "Generate a set of outdoor ad images.",
+  "mode": "preview",
+  "manual_gate": {
+    "required": true,
+    "confirmed": false
+  },
+  "batch_status": "waiting_manual_gate",
+  "batch_constraints": {
+    "initial_max_batch_items": 4,
+    "limit_scope": "phase14_mvp_preview_mock_first_controlled_real_run",
+    "allow_batch_video": false,
+    "allow_auto_retry": false,
+    "allow_multi_provider": false,
+    "ui_direct_provider": false,
+    "expose_raw_result": false
+  },
+  "items": [
+    {
+      "item_id": "batch_image_demo_001_item_001",
+      "item_index": 0,
+      "item_skill_type": "image_generation",
+      "item_status": "preview",
+      "prompt": "Create an original outdoor ad image with a clean product silhouette, natural light, and a vertical commercial layout.",
+      "aspect_ratio": "9:16",
+      "output_count": 1,
+      "reference_images": [],
+      "constraints": {
+        "allow_video": false,
+        "allow_auto_retry": false,
+        "expose_raw_result": false
+      },
+      "safe_outputs": {},
+      "failure_review": null
+    },
+    {
+      "item_id": "batch_image_demo_001_item_002",
+      "item_index": 1,
+      "item_skill_type": "image_generation",
+      "item_status": "preview",
+      "prompt": "Create an original outdoor ad image with a minimal hero subject, soft daylight, and a vertical poster composition.",
+      "aspect_ratio": "9:16",
+      "output_count": 1,
+      "reference_images": [],
+      "constraints": {
+        "allow_video": false,
+        "allow_auto_retry": false,
+        "expose_raw_result": false
+      },
+      "safe_outputs": {},
+      "failure_review": null
+    },
+    {
+      "item_id": "batch_image_demo_001_item_003",
+      "item_index": 2,
+      "item_skill_type": "image_generation",
+      "item_status": "preview",
+      "prompt": "Create an original outdoor ad image with a refined product display, open space, and a clean vertical campaign layout.",
+      "aspect_ratio": "9:16",
+      "output_count": 1,
+      "reference_images": [],
+      "constraints": {
+        "allow_video": false,
+        "allow_auto_retry": false,
+        "expose_raw_result": false
+      },
+      "safe_outputs": {},
+      "failure_review": null
+    },
+    {
+      "item_id": "batch_image_demo_001_item_004",
+      "item_index": 3,
+      "item_skill_type": "image_generation",
+      "item_status": "preview",
+      "prompt": "Create an original outdoor ad image with clear foreground focus, balanced background, and a vertical social campaign crop.",
+      "aspect_ratio": "9:16",
+      "output_count": 1,
+      "reference_images": [],
+      "constraints": {
+        "allow_video": false,
+        "allow_auto_retry": false,
+        "expose_raw_result": false
+      },
+      "safe_outputs": {},
+      "failure_review": null
+    }
+  ],
+  "estimated_outputs": {
+    "image_count": 4
+  },
+  "safe_preview": {
+    "preview_status": "ready",
+    "total_items": 4,
+    "estimated_success_outputs": 4,
+    "estimated_image_count": 4,
+    "aspect_ratios": [
+      "9:16"
+    ]
+  },
+  "warnings": [],
+  "blocked_reasons": []
+}

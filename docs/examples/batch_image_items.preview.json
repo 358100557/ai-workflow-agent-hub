@@ -1,0 +1,74 @@
+{
+  "schema_version": "14-1A",
+  "batch_id": "batch_image_demo_001",
+  "items": [
+    {
+      "item_id": "batch_image_demo_001_item_001",
+      "item_index": 0,
+      "item_skill_type": "image_generation",
+      "item_status": "preview",
+      "prompt": "Create an original outdoor ad image with a clean product silhouette, natural light, and a vertical commercial layout.",
+      "aspect_ratio": "9:16",
+      "output_count": 1,
+      "reference_images": [],
+      "constraints": {
+        "allow_video": false,
+        "allow_auto_retry": false,
+        "expose_raw_result": false
+      },
+      "safe_outputs": {},
+      "failure_review": null
+    },
+    {
+      "item_id": "batch_image_demo_001_item_002",
+      "item_index": 1,
+      "item_skill_type": "image_generation",
+      "item_status": "preview",
+      "prompt": "Create an original outdoor ad image with a minimal hero subject, soft daylight, and a vertical poster composition.",
+      "aspect_ratio": "9:16",
+      "output_count": 1,
+      "reference_images": [],
+      "constraints": {
+        "allow_video": false,
+        "allow_auto_retry": false,
+        "expose_raw_result": false
+      },
+      "safe_outputs": {},
+      "failure_review": null
+    },
+    {
+      "item_id": "batch_image_demo_001_item_003",
+      "item_index": 2,
+      "item_skill_type": "image_generation",
+      "item_status": "preview",
+      "prompt": "Create an original outdoor ad image with a refined product display, open space, and a clean vertical campaign layout.",
+      "aspect_ratio": "9:16",
+      "output_count": 1,
+      "reference_images": [],
+      "constraints": {
+        "allow_video": false,
+        "allow_auto_retry": false,
+        "expose_raw_result": false
+      },
+      "safe_outputs": {},
+      "failure_review": null
+    },
+    {
+      "item_id": "batch_image_demo_001_item_004",
+      "item_index": 3,
+      "item_skill_type": "image_generation",
+      "item_status": "preview",
+      "prompt": "Create an original outdoor ad image with clear foreground focus, balanced background, and a vertical social campaign crop.",
+      "aspect_ratio": "9:16",
+      "output_count": 1,
+      "reference_images": [],
+      "constraints": {
+        "allow_video": false,
+        "allow_auto_retry": false,
+        "expose_raw_result": false
+      },
+      "safe_outputs": {},
+      "failure_review": null
+    }
+  ]
+}

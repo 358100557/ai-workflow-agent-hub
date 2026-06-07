@@ -1,0 +1,25 @@
+{
+  "schema_version": "14-1A",
+  "batch_id": "batch_image_demo_001",
+  "ok": true,
+  "status": "waiting_manual_gate",
+  "preview_status": "ready",
+  "manual_gate_required": true,
+  "manual_gate_confirmed": false,
+  "total_items": 4,
+  "initial_max_batch_items": 4,
+  "limit_scope": "phase14_mvp_preview_mock_first_controlled_real_run",
+  "estimated_outputs": {
+    "image_count": 4
+  },
+  "planned_steps": [
+    "validate batch request",
+    "build batch items",
+    "require manual gate",
+    "prepare batch preflight",
+    "wait for controlled batch execution"
+  ],
+  "blocked_reasons": [],
+  "warnings": [],
+  "raw_blocked": true
+}
