@@ -35,7 +35,7 @@
   const DEFAULT_OPTIONS = Object.freeze({
     model: "GPT Image 2.0",
     aspectRatio: "9:16",
-    style: "\u9ad8\u7aef\u65b0\u80fd\u6e90\u8f7f\u8dd1\u5e7f\u544a",
+    style: "\u5e7f\u544a\u7d20\u6750",
   });
 
   function clone(value) {
@@ -248,27 +248,27 @@
       ["#312E81", "#2563eb", "#fb7185", "#111827"],
     ];
     const descriptions = [
-      "\u5915\u9633\u57ce\u5e02\u901f\u5ea6\u611f\u6784\u56fe",
-      "\u81ea\u7136\u666f\u89c2\u5546\u4e1a\u6d77\u62a5\u98ce",
-      "\u4f4e\u673a\u4f4d\u8f66\u8eab\u53cd\u5c04\u7279\u5199",
-      "\u57ce\u5e02\u5929\u9645\u7ebf\u7ad6\u7248\u6d77\u62a5",
+      "\u4e3b\u89c6\u89c9\u5e7f\u544a\u6784\u56fe",
+      "\u6237\u5916\u573a\u666f\u5546\u4e1a\u6d77\u62a5\u98ce",
+      "\u4f4e\u673a\u4f4d\u4e3b\u4f53\u7279\u5199",
+      "\u7ad6\u7248\u79fb\u52a8\u7aef\u6d77\u62a5",
     ];
     return palettes.map((palette, index) => {
       const id = `preview-r${revision}-${index + 1}`;
       return {
         id,
         candidate_id: `candidate-r${revision}-${index + 1}`,
-        title: `Original EV Coupe Preview ${index + 1}`,
+        title: `Creative Ad Preview ${index + 1}`,
         description: descriptions[index],
         actions: [
           "\u89e3\u6790\u5e7f\u544a\u56fe\u610f\u56fe\u4e0e\u753b\u5e45\u6bd4\u4f8b",
-          "\u9501\u5b9a\u539f\u521b\u65b0\u80fd\u6e90\u8f7f\u8dd1\u4f5c\u4e3a\u753b\u9762\u4e3b\u4f53",
-          "\u89c4\u5212\u5915\u9633\u57ce\u5e02\u6216\u81ea\u7136\u666f\u89c2\u6784\u56fe",
+          "\u9501\u5b9a\u539f\u521b\u5e7f\u544a\u4e3b\u4f53",
+          "\u6839\u636e\u5f53\u524d prompt \u89c4\u5212\u573a\u666f\u6784\u56fe",
           "\u751f\u6210\u6267\u884c\u9884\u89c8\u4f9b\u4eba\u5de5\u786e\u8ba4",
         ],
         dry_run_compatible: true,
         url: svgImage({
-          title: `Original EV Preview ${index + 1}`,
+          title: `Creative Ad Preview ${index + 1}`,
           subtitle: `candidate_id: candidate-r${revision}-${index + 1}`,
           palette,
           variant: index,
@@ -280,9 +280,9 @@
   function createMockResultItem(item) {
     return {
       id: `result-${item ? item.id : "mock"}`,
-      title: "\u539f\u521b\u65b0\u80fd\u6e90\u8f7f\u8dd1\u5e7f\u544a\u56fe - \u5b89\u5168\u6f14\u793a\u7ed3\u679c",
+      title: "\u539f\u521b\u5e7f\u544a\u7d20\u6750 - \u5b89\u5168\u6f14\u793a\u7ed3\u679c",
       url: svgImage({
-        title: "Original EV Demo Result",
+        title: "Creative Ad Demo Result",
         subtitle: item ? `${item.candidate_id} - succeeded` : "mock result - succeeded",
         palette: ["#0f172a", "#2563eb", "#f97316", "#020617"],
         variant: 1,
@@ -513,7 +513,11 @@
     if (/^[a-zA-Z]:[\\/]/.test(trimmed)) return false;
     if (trimmed.startsWith("\\\\")) return false;
     if (trimmed.includes("..")) return false;
-    return /^data:image\//.test(trimmed) || /^https?:\/\//.test(trimmed) || /^[./\w-].*\.(png|jpe?g|webp|gif|mp4)$/i.test(trimmed);
+    return /^data:image\//.test(trimmed)
+      || /^https?:\/\//.test(trimmed)
+      || /^safe:\/\//.test(trimmed)
+      || /^placeholder:\/\//.test(trimmed)
+      || /^[./\w-].*\.(png|jpe?g|webp|gif|mp4)$/i.test(trimmed);
   }
 
   const ALLOWED_OUTPUT_KEYS = Object.freeze([
@@ -525,6 +529,7 @@
     "thumbnail",
     "video_path",
     "video_url",
+    "videos",
     "files",
     "artifacts",
   ]);
@@ -1109,6 +1114,106 @@
     };
   }
 
+  function promptExcerpt(value) {
+    const text = safeBusinessText(value);
+    if (!text) return "";
+    return text.length > 72 ? `${text.slice(0, 69)}...` : text;
+  }
+
+  function firstSafeDisplayLink(...values) {
+    for (const value of values) {
+      if (typeof value === "string" && isSafeDisplayAsset(value)) return value.trim();
+    }
+    return "";
+  }
+
+  function normalizeLightweightDisplay(rawTask, context = {}) {
+    const raw = isObject(rawTask) ? rawTask : {};
+    const rawResult = isObject(raw.result) ? raw.result : {};
+    const rawStatusInfo = isObject(rawResult.status_info) ? rawResult.status_info : {};
+    const result = context.result || {};
+    const businessTaskFields = context.businessTaskFields || {};
+    const mode = raw.mode === "video" ? "video" : "image";
+    const fallbackSummary = mode === "video" ? "视频已生成完毕。" : "图片已生成完毕。";
+    const summary = safeBusinessText(firstText(
+      safeBusinessField(raw, "result_description", "resultDescription"),
+      safeBusinessField(raw, "output_description", "outputDescription"),
+      safeBusinessField(raw, "short_task_summary", "shortTaskSummary"),
+      safeBusinessField(raw, "task_summary", "taskSummary"),
+      safeBusinessField(raw, "safe_summary", "safeSummary"),
+      safeBusinessField(raw, "prompt_summary", "promptSummary"),
+      rawResult.summary,
+      result.summary,
+      businessTaskFields.executionSummary,
+      promptExcerpt(raw.prompt),
+      fallbackSummary,
+    )) || fallbackSummary;
+    const status = firstText(
+      rawStatusInfo.status,
+      rawResult.status,
+      raw.status,
+      context.status,
+    ).toLowerCase();
+    const directVideoUrl = firstSafeDisplayLink(
+      raw.direct_video_url,
+      raw.directVideoUrl,
+      rawResult.direct_video_url,
+      rawResult.directVideoUrl,
+    );
+    const webTaskUrl = firstSafeDisplayLink(
+      raw.web_task_url,
+      raw.webTaskUrl,
+      rawStatusInfo.web_task_url,
+      rawStatusInfo.webTaskUrl,
+      rawResult.web_task_url,
+      rawResult.webTaskUrl,
+    );
+    const completedVideoLink = raw.completed_video_link_obtained_by_hermes === true
+      || raw.completedVideoLinkObtainedByHermes === true
+      || rawResult.completed_video_link_obtained_by_hermes === true
+      || rawResult.completedVideoLinkObtainedByHermes === true
+      || Boolean(directVideoUrl);
+
+    return {
+      summary,
+      resultDescription: safeBusinessText(firstText(safeBusinessField(raw, "result_description", "resultDescription"), summary)),
+      outputDescription: safeBusinessText(firstText(safeBusinessField(raw, "output_description", "outputDescription"), summary)),
+      shortTaskSummary: safeBusinessText(firstText(safeBusinessField(raw, "short_task_summary", "shortTaskSummary"), summary)),
+      taskSummary: safeBusinessText(firstText(safeBusinessField(raw, "task_summary", "taskSummary"), summary)),
+      safeSummary: safeBusinessText(firstText(safeBusinessField(raw, "safe_summary", "safeSummary"), result.summary, summary)),
+      promptSummary: safeBusinessText(firstText(safeBusinessField(raw, "prompt_summary", "promptSummary"), promptExcerpt(raw.prompt))),
+      manualWebStatus: safeBusinessText(firstText(
+        safeBusinessField(raw, "manual_web_status", "manualWebStatus"),
+        rawResult.manual_web_status,
+        rawResult.manualWebStatus,
+      )),
+      hermesFollowUpStatus: safeBusinessText(firstText(
+        safeBusinessField(raw, "hermes_follow_up_status", "hermesFollowUpStatus"),
+        rawResult.hermes_follow_up_status,
+        rawResult.hermesFollowUpStatus,
+      )),
+      completedVideoLinkObtainedByHermes: completedVideoLink,
+      directVideoUrl,
+      webTaskUrl,
+      parserNeedsFixOrExternalLinkOnly: Boolean(
+        raw.status_query_parser_needs_fix
+        || raw.statusQueryParserNeedsFix
+        || raw.parser_needs_fix_or_external_link_only
+        || rawResult.status_query_parser_needs_fix
+        || rawResult.parser_needs_fix_or_external_link_only
+      ),
+      status,
+      durationSeconds: Number(raw.duration_seconds || raw.durationSeconds || rawResult.duration_seconds || rawResult.durationSeconds || 0) || 0,
+      aspectRatio: safeBusinessText(firstText(
+        raw.aspect_ratio,
+        raw.aspectRatio,
+        rawResult.aspect_ratio,
+        rawResult.aspectRatio,
+        raw.options && raw.options.aspectRatio,
+      )),
+    };
+  }
+
   function normalizeWorkflowStory(rawWorkflowStory, context = {}) {
     const raw = isObject(rawWorkflowStory) ? rawWorkflowStory : {};
     const fallbackGoal = context.businessTaskFields && context.businessTaskFields.businessGoal
@@ -1233,15 +1338,13 @@
     }
     return {
       status: status === "parsing" ? "parsing" : "done",
-      intentSummary: "\u7528\u6237\u5e0c\u671b\u751f\u6210\u4e00\u5f20\u539f\u521b\u65b0\u80fd\u6e90\u8f7f\u8dd1\u6237\u5916\u5e7f\u544a\u56fe\uff0c\u5f3a\u8c03\u5915\u9633\u57ce\u5e02\u6216\u81ea\u7136\u666f\u89c2\u3001\u9ad8\u7aef\u6237\u5916\u5e7f\u544a\u548c\u5546\u4e1a\u6d77\u62a5\u8d28\u611f\u3002",
+      intentSummary: "\u7528\u6237\u5e0c\u671b\u751f\u6210\u4e00\u7ec4\u539f\u521b\u5e7f\u544a\u7d20\u6750\uff0c\u5f3a\u8c03\u6e05\u6670\u4e3b\u4f53\u3001\u5408\u9002\u573a\u666f\u3001\u753b\u5e45\u6bd4\u4f8b\u548c\u5546\u4e1a\u8d28\u611f\u3002",
       referenceSummary: "\u5f53\u524d\u6837\u672c\u4efb\u52a1\u672a\u63d0\u4f9b\u771f\u5b9e\u53c2\u8003\u56fe\uff0c\u7cfb\u7edf\u6839\u636e\u81ea\u7136\u8bed\u8a00 prompt \u751f\u6210\u6267\u884c\u9884\u89c8\u3002",
       lockedElements: [
-        "\u4e3b\u4f53\uff1a\u539f\u521b\u65b0\u80fd\u6e90\u8f7f\u8dd1",
-        "\u573a\u666f\uff1a\u672a\u6765\u57ce\u5e02\u9ad8\u67b6\u9053\u8def",
-        "\u65f6\u95f4\uff1a\u9ec4\u660f",
-        "\u5149\u6548\uff1a\u9713\u8679\u706f\u3001\u73bb\u7483\u5efa\u7b51\u53cd\u5c04",
-        "\u98ce\u683c\uff1a\u9ad8\u7aef\u79d1\u6280\u611f\u3001\u901f\u5ea6\u611f\u3001\u8d5b\u535a\u4f46\u514b\u5236",
-        "\u6bd4\u4f8b\uff1a16:9 \u6a2a\u7248",
+        "\u4e3b\u4f53\uff1a\u539f\u521b\u5e7f\u544a\u4e3b\u4f53",
+        "\u573a\u666f\uff1a\u7531\u5f53\u524d prompt \u51b3\u5b9a",
+        "\u753b\u5e45\uff1a\u6cbf\u7528\u5f53\u524d\u6bd4\u4f8b\u8bbe\u7f6e",
+        "\u98ce\u683c\uff1a\u5546\u4e1a\u5e7f\u544a\u7d20\u6750",
       ],
     };
   }
@@ -1305,10 +1408,15 @@
       execution: raw.execution || {},
       manualGateState,
     });
+    const lightweightDisplay = normalizeLightweightDisplay(raw, {
+      status,
+      result,
+      businessTaskFields,
+    });
 
     return {
       taskId: firstText(raw.taskId, raw.task_id, raw.id, "mock_task_001"),
-      title: firstText(raw.title, raw.name, "\u539f\u521b\u65b0\u80fd\u6e90\u8f7f\u8dd1\u5e7f\u544a\u56fe\u751f\u6210\u4efb\u52a1"),
+      title: firstText(raw.title, raw.name, "\u539f\u521b\u5e7f\u544a\u7d20\u6750\u751f\u6210\u4efb\u52a1"),
       mode: raw.mode === "video" ? "video" : "image",
       status,
       prompt: firstText(raw.prompt, raw.raw_input, raw.rawInput),
@@ -1328,6 +1436,7 @@
       }, raw.cancellation || {}),
       analysis,
       businessTaskFields,
+      lightweightDisplay,
       workflowStory,
       preview: {
         status: preview.status,
@@ -1364,6 +1473,16 @@
       id: firstText(raw.id, raw.taskId, raw.task_id),
       title: firstText(raw.title, raw.prompt, raw.raw_input, "\u672a\u547d\u540d\u4efb\u52a1"),
       prompt: firstText(raw.prompt, raw.raw_input, raw.rawInput),
+      shortTaskSummary: safeBusinessText(firstText(
+        raw.short_task_summary,
+        raw.shortTaskSummary,
+        raw.result_description,
+        raw.resultDescription,
+        raw.output_description,
+        raw.outputDescription,
+        raw.prompt_summary,
+        raw.promptSummary,
+      )),
       mode: raw.mode === "video" ? "video" : "image",
       status,
       statusLabel: firstText(raw.statusLabel, raw.status_label, status),
@@ -1391,8 +1510,8 @@
       return [
         {
           id: "mock_task_001",
-          title: "\u539f\u521b\u65b0\u80fd\u6e90\u8f7f\u8dd1\u5e7f\u544a\u56fe\u751f\u6210\u4efb\u52a1",
-          prompt: "\u751f\u6210\u4e00\u5f20\u9ad8\u7aef\u539f\u521b\u65b0\u80fd\u6e90\u8f7f\u8dd1\u6237\u5916\u5e7f\u544a\u56fe\uff0c\u5915\u9633\u57ce\u5e02\u6216\u81ea\u7136\u666f\u89c2\u573a\u666f\uff0c\u5546\u4e1a\u6d77\u62a5\u8d28\u611f\uff0c9:16 \u7ad6\u7248\u3002",
+          title: "\u539f\u521b\u5e7f\u544a\u7d20\u6750\u751f\u6210\u4efb\u52a1",
+          prompt: "\u751f\u6210\u4e00\u7ec4\u9ad8\u7aef\u539f\u521b\u5e7f\u544a\u7d20\u6750\uff0c\u6839\u636e\u5f53\u524d prompt \u89c4\u5212\u4e3b\u4f53\u3001\u573a\u666f\u548c\u753b\u5e45\uff0c9:16 \u7ad6\u7248\u3002",
           status: "waiting_approval",
           statusLabel: "\u7b49\u5f85\u786e\u8ba4",
           mode: "image",
@@ -1442,10 +1561,10 @@
       const previews = createMockPreviewItems(1);
       return {
         taskId: taskId || "mock_task_001",
-        title: "\u539f\u521b\u65b0\u80fd\u6e90\u8f7f\u8dd1\u5e7f\u544a\u56fe\u751f\u6210\u4efb\u52a1",
+        title: "\u539f\u521b\u5e7f\u544a\u7d20\u6750\u751f\u6210\u4efb\u52a1",
         mode: "image",
         status: "waiting_approval",
-        prompt: "\u751f\u6210\u4e00\u5f20\u9ad8\u7aef\u539f\u521b\u65b0\u80fd\u6e90\u8f7f\u8dd1\u6237\u5916\u5e7f\u544a\u56fe\uff0c\u5915\u9633\u57ce\u5e02\u6216\u81ea\u7136\u666f\u89c2\u573a\u666f\uff0c\u5546\u4e1a\u6d77\u62a5\u8d28\u611f\uff0c9:16 \u7ad6\u7248\u3002",
+        prompt: "\u751f\u6210\u4e00\u7ec4\u9ad8\u7aef\u539f\u521b\u5e7f\u544a\u7d20\u6750\uff0c\u6839\u636e\u5f53\u524d prompt \u89c4\u5212\u4e3b\u4f53\u3001\u573a\u666f\u548c\u753b\u5e45\uff0c9:16 \u7ad6\u7248\u3002",
         referenceImages: [],
         options: clone(DEFAULT_OPTIONS),
         createdAt: nowIso(),
@@ -1462,14 +1581,13 @@
         },
         analysis: {
           status: "done",
-          intentSummary: "\u751f\u6210\u4e00\u5f20\u4e2d\u6027\u539f\u521b\u65b0\u80fd\u6e90\u8f7f\u8dd1\u5e7f\u544a\u56fe\uff0c\u5f3a\u8c03\u5915\u9633\u73af\u5883\u3001\u5546\u4e1a\u6d77\u62a5\u8d28\u611f\u548c\u9ad8\u7aef\u6237\u5916\u5c55\u793a\u6548\u679c\u3002",
+          intentSummary: "\u751f\u6210\u4e00\u7ec4\u4e2d\u6027\u539f\u521b\u5e7f\u544a\u7d20\u6750\uff0c\u5f3a\u8c03\u6e05\u6670\u4e3b\u4f53\u3001\u5408\u9002\u573a\u666f\u3001\u5546\u4e1a\u8d28\u611f\u548c\u753b\u5e45\u6bd4\u4f8b\u3002",
           referenceSummary: "\u5f53\u524d\u6837\u672c\u4efb\u52a1\u672a\u63d0\u4f9b\u771f\u5b9e\u53c2\u8003\u56fe\uff0c\u7cfb\u7edf\u6839\u636e\u81ea\u7136\u8bed\u8a00 prompt \u751f\u6210\u6267\u884c\u9884\u89c8\u3002\u8be5\u6837\u672c\u4e3a\u4e2d\u6027\u6f14\u793a\u6570\u636e\uff0c\u4e0d\u5305\u542b\u771f\u5b9e\u54c1\u724c\u6216\u5ba2\u6237\u5408\u4f5c\u6697\u793a\u3002",
           lockedElements: [
-            "\u4e3b\u4f53\uff1a\u539f\u521b\u65b0\u80fd\u6e90\u8f7f\u8dd1",
-            "\u573a\u666f\uff1a\u5915\u9633\u57ce\u5e02\u6216\u81ea\u7136\u666f\u89c2",
-            "\u65f6\u95f4\uff1a\u5915\u9633",
-            "\u5149\u6548\uff1a\u6696\u8272\u5929\u5149\u3001\u8f66\u8eab\u53cd\u5c04",
-            "\u98ce\u683c\uff1a\u9ad8\u7aef\u6237\u5916\u5e7f\u544a\u3001\u5546\u4e1a\u6d77\u62a5\u8d28\u611f",
+            "\u4e3b\u4f53\uff1a\u539f\u521b\u5e7f\u544a\u4e3b\u4f53",
+            "\u573a\u666f\uff1a\u7531\u5f53\u524d prompt \u51b3\u5b9a",
+            "\u753b\u5e45\uff1a\u6cbf\u7528\u5f53\u524d\u6bd4\u4f8b\u8bbe\u7f6e",
+            "\u98ce\u683c\uff1a\u5546\u4e1a\u5e7f\u544a\u7d20\u6750",
             "\u6bd4\u4f8b\uff1a9:16 \u7ad6\u7248",
           ],
         },

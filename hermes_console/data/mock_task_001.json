@@ -6,6 +6,8 @@
   "prompt": "生成一张高端原创新能源轿跑户外广告图，夕阳城市或自然景观场景，商业海报质感，9:16 竖版。",
   "message": "生成完成",
   "summary": "该任务用于演示 Hermes Console 如何把自然语言广告需求拆解为执行预览、Manual Gate、单张 real-run、安全结果回写与 Console 展示闭环。样本为中性原创内容，不包含真实品牌、LOGO 或客户合作暗示。",
+  "short_task_summary": "生成一组原创广告图。",
+  "result_description": "生成一组原创广告图。",
   "loadedAt": "2026-06-06T10:24:00.000Z",
   "cacheHit": false,
   "fallbackChain": [

@@ -7,6 +7,8 @@
     "task_type": "image",
     "status": "succeeded",
     "statusLabel": "生成完成",
+    "short_task_summary": "生成一组原创广告图。",
+    "result_description": "生成一组原创广告图。",
     "real_run": true,
     "output_count": 1,
     "manual_gate_confirmed": true,

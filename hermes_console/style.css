@@ -652,6 +652,122 @@ p {
   gap: 14px;
 }
 
+.light-task-flow {
+  display: grid;
+  gap: 18px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 22px;
+  box-shadow: var(--shadow-soft);
+}
+
+.light-task-head {
+  display: grid;
+  gap: 7px;
+}
+
+.light-task-head h2 {
+  color: #0f172a;
+  font-size: 24px;
+  line-height: 1.26;
+  letter-spacing: 0;
+}
+
+.light-task-head p,
+.light-result-copy p,
+.light-next-step {
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.light-status-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.light-status-grid span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #334155;
+  padding: 9px 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.light-status-grid strong {
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.light-result-area {
+  display: grid;
+  gap: 12px;
+}
+
+.light-result-grid {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  align-items: start;
+}
+
+.video-result-panel {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 14px;
+}
+
+.video-result-panel video {
+  width: min(100%, 420px);
+  border-radius: 8px;
+  background: #0f172a;
+}
+
+.failure-review-lite {
+  display: grid;
+  gap: 5px;
+  border: 1px solid #fed7aa;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #9a3412;
+  padding: 12px;
+}
+
+.failure-review-lite strong {
+  color: #7c2d12;
+}
+
+.advanced-info {
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.74);
+  padding: 12px 14px;
+}
+
+.advanced-info > summary {
+  cursor: pointer;
+  color: #334155;
+  font-size: 14px;
+  font-weight: 850;
+}
+
+.advanced-info-body {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+
 .workflow-step {
   position: relative;
   display: grid;
@@ -2194,6 +2310,7 @@ p {
   .output-meta-panel,
   .real-run-result-summary,
   .story-note-grid,
+  .light-status-grid,
   .manual-gate-row,
   .manual-gate-field-grid {
     grid-template-columns: 1fr;

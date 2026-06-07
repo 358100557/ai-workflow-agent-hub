@@ -390,16 +390,8 @@ function renderRecentTasks() {
           <div class="recent-title">${escapeText(task.title)}</div>
           <div class="recent-meta-row">
             <span class="mini-status ${statusClass(task.status)}">${escapeText(displayStatusLabel(task.status, task.statusLabel))}</span>
-            <span>${escapeText(formatLoadedAt(task.updatedAt || task.loadedAt))}</span>
+            ${task.outputCount ? `<span>${escapeText(task.mode === "video" ? `${task.outputCount} 个视频` : `${task.outputCount} 张图片`)}</span>` : ""}
           </div>
-          ${task.realRun ? `
-            <div class="recent-meta-row recent-run-row">
-              <span>单张 real-run</span>
-              ${task.outputCount === 1 ? "<span>1 张</span>" : ""}
-              ${task.manualGateConfirmed ? "<span>已确认</span>" : ""}
-            </div>
-          ` : ""}
-          <div class="recent-source">${escapeText(dataSourceName(task.dataSource))}${task.cacheHit ? " · 缓存" : task.isFallback ? " · 回退" : ""}</div>
         </div>
       </div>
     </article>
@@ -407,26 +399,23 @@ function renderRecentTasks() {
 }
 
 function renderHeader() {
-  const executionCopy = executionStatusCopy(viewModel);
+  const lightweight = lightweightTaskDisplay();
   elements.taskTitle.textContent = viewModel.title;
-  elements.taskPromptSummary.textContent = viewModel.prompt || "等待输入新的创作任务。";
-  elements.statusBadge.textContent = executionCopy.primary;
+  elements.taskPromptSummary.textContent = lightweight.taskLine;
+  elements.statusBadge.textContent = lightweight.statusLabel;
   elements.statusBadge.className = `status-badge ${statusClass(viewModel.status)}`;
   if (elements.executionStatusBadges) {
-    const badgeElements = executionCopy.badges.map((badge) => {
-      const element = document.createElement("span");
-      element.className = `execution-status-pill ${badge.className}`;
-      element.textContent = badge.label;
-      return element;
-    });
-    elements.executionStatusBadges.replaceChildren(...badgeElements);
+    elements.executionStatusBadges.hidden = true;
+    elements.executionStatusBadges.replaceChildren();
   }
+  if (elements.dataSourceBadge) elements.dataSourceBadge.hidden = true;
+  if (elements.dataSourceMeta) elements.dataSourceMeta.hidden = true;
   updateDataSourceBadge();
 }
 
 function renderComposer() {
   elements.composerPrompt.value = viewModel.composer.draftPrompt;
-  elements.composerPrompt.placeholder = "生成一张高端原创新能源轿跑户外广告图，夕阳城市或自然景观场景，商业海报质感，9:16 竖版";
+  elements.composerPrompt.placeholder = "描述你想生成的广告素材，例如主体、场景、风格和画幅比例。";
   elements.modelSelector.value = displayModel(viewModel.options.model);
   if (!elements.modelSelector.value) {
     elements.modelSelector.value = "GPT Image 2.0";
@@ -450,6 +439,296 @@ function renderComposer() {
   `).join("");
 }
 
+function firstDisplayText(...values) {
+  for (const value of values) {
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return "";
+}
+
+function displayPromptExcerpt(value) {
+  const text = String(value || "").replace(/\s+/g, " ").trim();
+  if (!text) return "";
+  return text.length > 72 ? `${text.slice(0, 69)}...` : text;
+}
+
+function isVideoTask() {
+  return viewModel && viewModel.mode === "video";
+}
+
+function aspectRatioValue() {
+  const lightweight = viewModel && viewModel.lightweightDisplay ? viewModel.lightweightDisplay : {};
+  return firstDisplayText(
+    lightweight.aspectRatio,
+    viewModel && viewModel.options && viewModel.options.aspectRatio,
+    viewModel && viewModel.businessTaskFields && viewModel.businessTaskFields.outputAspectRatio
+  );
+}
+
+function orientationText(aspectRatio) {
+  const ratio = String(aspectRatio || "").trim();
+  if (!ratio) return "";
+  const parts = ratio.split(":").map((part) => Number(part));
+  if (parts.length === 2 && parts.every((part) => Number.isFinite(part) && part > 0)) {
+    return parts[0] < parts[1] ? "竖版" : parts[0] > parts[1] ? "横版" : "方图";
+  }
+  if (ratio.includes("竖")) return "竖版";
+  if (ratio.includes("横")) return "横版";
+  return "";
+}
+
+function durationSecondsValue() {
+  const lightweight = viewModel && viewModel.lightweightDisplay ? viewModel.lightweightDisplay : {};
+  const duration = Number(lightweight.durationSeconds || viewModel && viewModel.durationSeconds || 0);
+  return Number.isFinite(duration) && duration > 0 ? duration : 0;
+}
+
+function safeOutputSources() {
+  const outputSummary = viewModel && viewModel.result && viewModel.result.outputSummary ? viewModel.result.outputSummary : {};
+  return [
+    outputSummary.safeOutputs,
+    viewModel && viewModel.result && viewModel.result.outputs,
+  ].filter(Boolean);
+}
+
+function imageOutputCount() {
+  if (viewModel && viewModel.result && Array.isArray(viewModel.result.items) && viewModel.result.items.length) {
+    return viewModel.result.items.length;
+  }
+  return safeOutputSources()
+    .flatMap((outputs) => collectOutputEntries(outputs || {}))
+    .filter((entry) => isImageOutput(entry.value))
+    .length;
+}
+
+function videoOutputEntries() {
+  const entries = [];
+  for (const outputs of safeOutputSources()) {
+    for (const entry of collectOutputEntries(outputs || {})) {
+      const value = String(entry.value || "").trim();
+      if (/^(safe|placeholder):\/\//.test(value) || /^https?:\/\//.test(value) || /^data:video\//.test(value) || /\.mp4(\?|$)/i.test(value)) {
+        entries.push({ label: entry.label, value });
+      }
+    }
+  }
+  return entries.filter((entry, index, list) => list.findIndex((item) => item.value === entry.value) === index);
+}
+
+function webTaskUrlValue() {
+  const lightweight = viewModel && viewModel.lightweightDisplay ? viewModel.lightweightDisplay : {};
+  const outputSummary = viewModel && viewModel.result && viewModel.result.outputSummary ? viewModel.result.outputSummary : {};
+  const statusInfo = outputSummary.statusInfo || outputSummary.status_info || {};
+  return firstDisplayText(
+    lightweight.webTaskUrl,
+    statusInfo.web_task_url,
+    statusInfo.webTaskUrl,
+    viewModel && viewModel.webTaskUrl
+  );
+}
+
+function taskSummaryText() {
+  const lightweight = viewModel && viewModel.lightweightDisplay ? viewModel.lightweightDisplay : {};
+  const result = viewModel && viewModel.result ? viewModel.result : {};
+  const business = viewModel && viewModel.businessTaskFields ? viewModel.businessTaskFields : {};
+  const fallback = isVideoTask() ? "视频已生成完毕。" : "图片已生成完毕。";
+  return firstDisplayText(
+    lightweight.resultDescription,
+    lightweight.outputDescription,
+    lightweight.shortTaskSummary,
+    lightweight.taskSummary,
+    lightweight.safeSummary,
+    lightweight.promptSummary,
+    result.summary,
+    result.message,
+    business.executionSummary,
+    displayPromptExcerpt(viewModel && viewModel.prompt),
+    fallback
+  ) || fallback;
+}
+
+function taskLineText() {
+  const ratio = aspectRatioValue();
+  const orientation = orientationText(ratio);
+  if (isVideoTask()) {
+    const duration = durationSecondsValue();
+    if (duration && ratio) return `根据自然语言需求生成 ${duration} 秒 ${ratio} ${orientation ? `${orientation}` : ""}短视频。`;
+    if (ratio) return `根据自然语言需求生成 ${ratio} ${orientation ? `${orientation}` : ""}短视频。`;
+    if (duration) return `根据自然语言需求生成 ${duration} 秒短视频。`;
+    return "根据自然语言需求生成短视频。";
+  }
+  if (ratio) return `根据自然语言需求生成 ${ratio} ${orientation ? `${orientation}` : ""}广告素材。`;
+  return "根据自然语言需求生成广告素材。";
+}
+
+function lightweightStatusLabel() {
+  const lightweight = viewModel && viewModel.lightweightDisplay ? viewModel.lightweightDisplay : {};
+  const status = String(viewModel && viewModel.status || "").toLowerCase();
+  const resultStatus = String(viewModel && viewModel.result && viewModel.result.status || "").toLowerCase();
+  const manualWebSucceeded = String(lightweight.manualWebStatus || "").toLowerCase() === "succeeded";
+  if (isVideoTask() && manualWebSucceeded && !lightweight.completedVideoLinkObtainedByHermes) {
+    return "网页端已生成成功，直连链接待解析";
+  }
+  if (status === "failed" || resultStatus === "failed") return "生成失败";
+  if (status === "running" || resultStatus === "running") return "生成中";
+  if (status === "succeeded" || resultStatus === "ready" || resultStatus === "succeeded") return "已完成";
+  if (status === "waiting_approval" || status === "preview_ready") return "等待确认";
+  if (status === "draft") return "草稿";
+  return displayStatusLabel(status, "处理中");
+}
+
+function lightweightTaskDisplay() {
+  const ratio = aspectRatioValue();
+  const duration = durationSecondsValue();
+  const images = imageOutputCount();
+  const videoEntries = videoOutputEntries();
+  const webTaskUrl = webTaskUrlValue();
+  const lightweight = viewModel && viewModel.lightweightDisplay ? viewModel.lightweightDisplay : {};
+  const manualWebSucceeded = String(lightweight.manualWebStatus || "").toLowerCase() === "succeeded";
+  return {
+    taskLine: taskLineText(),
+    statusLabel: lightweightStatusLabel(),
+    summary: taskSummaryText(),
+    aspectRatio: ratio,
+    durationSeconds: duration,
+    imageCount: images,
+    videoEntries,
+    webTaskUrl,
+    manualWebSucceeded,
+    completedVideoLink: Boolean(lightweight.completedVideoLinkObtainedByHermes || videoEntries.length),
+    parserPending: Boolean(lightweight.parserNeedsFixOrExternalLinkOnly || (manualWebSucceeded && !videoEntries.length)),
+  };
+}
+
+function statusRowsHtml(display) {
+  const rows = [`<span><strong>状态：</strong>${escapeText(display.statusLabel)}</span>`];
+  if (isVideoTask()) {
+    rows.push(`<span><strong>输出：</strong>${escapeText(display.durationSeconds ? `${display.durationSeconds} 秒视频` : "短视频")}</span>`);
+    if (display.aspectRatio) rows.push(`<span><strong>视频比例：</strong>${escapeText(display.aspectRatio)}</span>`);
+  } else {
+    rows.push(`<span><strong>输出：</strong>${escapeText(`${display.imageCount || 0} 张图片`)}</span>`);
+    if (display.aspectRatio) rows.push(`<span><strong>图片比例：</strong>${escapeText(display.aspectRatio)}</span>`);
+  }
+  return `<div class="light-status-grid">${rows.slice(0, 3).join("")}</div>`;
+}
+
+function imageResultAreaHtml() {
+  if (viewModel.result && Array.isArray(viewModel.result.items) && viewModel.result.items.length) {
+    return `
+      <div class="result-grid light-result-grid">
+        ${viewModel.result.items.map((item, index) => `
+          <button class="result-thumb" type="button" data-action="open-result" data-index="${index}" aria-label="打开结果图片">
+            <img src="${escapeText(item.url)}" alt="${escapeText(item.title || `结果图片 ${index + 1}`)}" />
+            <span class="zoom-icon" aria-hidden="true">↗</span>
+          </button>
+        `).join("")}
+      </div>
+    `;
+  }
+  return renderSafeOutputs(resultOutputMeta().safeOutputs, { emptyText: "暂无图片结果" });
+}
+
+function videoResultAreaHtml(display) {
+  if (display.videoEntries.length) {
+    const firstVideo = display.videoEntries[0];
+    const canPreview = /^https?:\/\//.test(firstVideo.value) || /^data:video\//.test(firstVideo.value);
+    return `
+      <div class="video-result-panel">
+        ${canPreview ? `<video controls src="${escapeText(firstVideo.value)}"></video>` : ""}
+        <a class="secondary-button" href="${escapeText(firstVideo.value)}" target="_blank" rel="noreferrer">打开视频</a>
+      </div>
+    `;
+  }
+  if (display.webTaskUrl) {
+    return `
+      <div class="video-result-panel">
+        <a class="secondary-button" href="${escapeText(display.webTaskUrl)}" target="_blank" rel="noreferrer">打开网页任务</a>
+      </div>
+    `;
+  }
+  if (viewModel.failureReview && String(viewModel.failureReview.status || "").toLowerCase() !== "no_failure") {
+    return `
+      <div class="failure-review-lite">
+        <strong>${escapeText(viewModel.failureReview.summary || "任务未完成，已生成安全复盘。")}</strong>
+        <span>${escapeText(viewModel.failureReview.safeReason || viewModel.failureReview.businessImpact || "建议查看失败复盘后，再决定是否重新生成。")}</span>
+      </div>
+    `;
+  }
+  return `<p class="empty-note compact">暂无视频结果</p>`;
+}
+
+function prefixedResultText(prefix, summary) {
+  const text = String(summary || "").trim();
+  if (!text || text === prefix || text.startsWith(prefix)) return prefix;
+  return `${prefix}${text}`;
+}
+
+function resultIntroText(display) {
+  if (isVideoTask()) {
+    if (display.videoEntries.length) return prefixedResultText("视频已生成完毕。", display.summary);
+    if (display.manualWebSucceeded || display.parserPending) {
+      return "视频已在网页端生成成功，Hermes 当前暂未获取直连视频链接，已保留网页任务入口。";
+    }
+    if (display.statusLabel === "生成失败") return "任务未完成，已生成安全复盘。";
+    return display.summary;
+  }
+  if (display.statusLabel === "生成失败") return "任务未完成，已生成安全复盘。";
+  return prefixedResultText("图片已生成完毕。", display.summary);
+}
+
+function nextActionText(display) {
+  if (isVideoTask()) {
+    if (display.videoEntries.length) return "如需调整场景、镜头节奏、主体细节或画面风格，随时告诉我。";
+    if (display.manualWebSucceeded || display.parserPending) return "如需查看结果，请打开网页任务；如需继续完善，可先修复 result parser。";
+    if (display.statusLabel === "生成失败") return "建议查看失败复盘后，再决定是否重新生成。";
+    return "如需调整场景、镜头节奏、主体细节或画面风格，随时告诉我。";
+  }
+  if (display.statusLabel === "生成失败") return "建议查看失败复盘后，再决定是否重新生成。";
+  return "如需调整风格或基于某张图生成视频，请告诉我。";
+}
+
+function renderLightweightTaskFlow() {
+  const display = lightweightTaskDisplay();
+  return `
+    <section class="light-task-flow" aria-label="轻量任务结果展示">
+      <div class="light-task-head">
+        <h2>${escapeText(viewModel.title)}</h2>
+        <p>${escapeText(display.taskLine)}</p>
+      </div>
+      ${statusRowsHtml(display)}
+      <div class="light-result-copy">
+        <p>${escapeText(resultIntroText(display))}</p>
+      </div>
+      <section class="light-result-area" aria-label="结果区">
+        ${isVideoTask() ? videoResultAreaHtml(display) : imageResultAreaHtml()}
+      </section>
+      <p class="light-next-step">${escapeText(nextActionText(display))}</p>
+    </section>
+  `;
+}
+
+function renderAdvancedInformation() {
+  const steps = [
+    renderTaskInputStep(),
+    renderWorkflowStoryStep(),
+    renderDataStatusStep(),
+    renderAnalysisStep(),
+    renderApplyPreviewStep(),
+    renderManualGatePreviewStep(),
+    renderExecutionStep(),
+    renderResultStep(),
+    renderFailureReviewStep(),
+  ].filter(Boolean);
+
+  return `
+    <details class="advanced-info">
+      <summary>高级信息</summary>
+      <div class="advanced-info-body">
+        ${steps.join("")}
+      </div>
+    </details>
+  `;
+}
+
 function stepHtml({ number, title, kicker, state, body }) {
   return `
     <section class="workflow-step ${state || ""}">
@@ -468,18 +747,10 @@ function stepHtml({ number, title, kicker, state, body }) {
 }
 
 function renderTimeline() {
-  const steps = [
-    renderTaskInputStep(),
-    renderWorkflowStoryStep(),
-    renderDataStatusStep(),
-    renderAnalysisStep(),
-    renderApplyPreviewStep(),
-    renderManualGatePreviewStep(),
-    renderExecutionStep(),
-    renderResultStep(),
-    renderFailureReviewStep(),
-  ].filter(Boolean);
-  elements.workflowTimeline.innerHTML = steps.join("");
+  elements.workflowTimeline.innerHTML = `
+    ${renderLightweightTaskFlow()}
+    ${renderAdvancedInformation()}
+  `;
 }
 
 function workflowStory() {
@@ -1549,17 +1820,16 @@ function startParsing({ failureMode = "" } = {}) {
 
     viewModel.analysis = {
       status: "done",
-      intentSummary: "生成一张中性原创新能源轿跑广告图，强调夕阳环境、商业海报质感和高端户外展示效果。",
+      intentSummary: "生成一组中性原创广告素材，强调清晰主体、合适场景、画幅比例和商业质感。",
       referenceSummary: viewModel.referenceImages.length
         ? `已读取 ${viewModel.referenceImages.length} 张本地参考缩略图，仅用于前端演示展示，不包含真实品牌素材。`
         : "当前样本任务未提供真实参考图，系统根据自然语言 prompt 生成执行预览。",
       lockedElements: [
-        "主体：原创新能源轿跑",
-        "场景：夕阳城市或自然景观",
-        "时间：夕阳",
-        "光效：暖色天光、车身反射",
-        "风格：高端户外广告、商业海报质感",
-        "比例：9:16 竖版",
+        "主体：原创广告主体",
+        "场景：由当前任务描述决定",
+        "画幅：沿用当前比例设置",
+        "风格：商业广告素材",
+        "约束：不使用真实品牌或真实公司名",
       ],
     };
 
