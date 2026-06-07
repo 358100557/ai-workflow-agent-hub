@@ -1,0 +1,20 @@
+{
+  "schema_version": "13V-8C",
+  "task_id": "mock_video_task_001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "ok": true,
+  "status": "succeeded",
+  "completed_video_link_obtained_by_hermes": false,
+  "direct_video_url": null,
+  "web_task_url_preserved": true,
+  "status_info": {
+    "status": "succeeded",
+    "web_task_url": "safe://web-task/example"
+  },
+  "safe_outputs": {
+    "videos": []
+  },
+  "parser_needs_fix_or_external_link_only": true,
+  "raw_blocked": true
+}

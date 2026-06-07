@@ -1,0 +1,34 @@
+{
+  "schema_version": "13V-8C",
+  "task_id": "mock_video_task_001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "ok": false,
+  "status": "failed",
+  "completed_video_link_obtained_by_hermes": false,
+  "direct_video_url": null,
+  "web_task_url_preserved": false,
+  "status_info": {
+    "status": "failed",
+    "web_task_url": null
+  },
+  "safe_outputs": {
+    "videos": []
+  },
+  "raw_blocked": true,
+  "errors": [
+    {
+      "code": "SAFE_PROVIDER_REJECTED",
+      "message": "Safe status follow-up did not expose a completed video link."
+    }
+  ],
+  "failure_review": {
+    "summary": "Safe follow-up could not obtain a completed video link.",
+    "safe_reason": "The safe status artifact reports a failed status.",
+    "next_action": "Use parser mapping diagnostics before attempting any later extraction phase.",
+    "retryable": false,
+    "error_codes": [
+      "SAFE_PROVIDER_REJECTED"
+    ]
+  }
+}

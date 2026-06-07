@@ -1,0 +1,16 @@
+{
+  "schema_version": "13V-8C",
+  "task_id": "mock_video_task_001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "status": "succeeded",
+  "manual_web_status": "succeeded",
+  "safe_outputs": {
+    "videos": []
+  },
+  "status_info": {
+    "status": "succeeded",
+    "web_task_url": "safe://web-task/example"
+  },
+  "raw_blocked": true
+}

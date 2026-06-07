@@ -1,0 +1,32 @@
+{
+  "schema_version": "13V-8C",
+  "task_id": "mock_video_task_001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "ok": true,
+  "status": "succeeded",
+  "completed_video_link_obtained_by_hermes": true,
+  "direct_video_url": "safe://video-result/example.mp4",
+  "web_task_url_preserved": true,
+  "status_info": {
+    "status": "succeeded",
+    "web_task_url": "safe://web-task/example"
+  },
+  "safe_outputs": {
+    "videos": [
+      {
+        "url": "safe://video-result/example.mp4",
+        "type": "video_link",
+        "duration_seconds": 5,
+        "aspect_ratio": "9:16",
+        "mime_type": "video/mp4",
+        "width": 1080,
+        "height": 1920,
+        "thumbnail_url": "safe://video-result/example-thumbnail.jpg",
+        "web_task_url": "safe://web-task/example",
+        "status": "succeeded"
+      }
+    ]
+  },
+  "raw_blocked": true
+}
