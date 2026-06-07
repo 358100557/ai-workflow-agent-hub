@@ -4,6 +4,7 @@ const path = require("path");
 const { validatePreflight } = require("./preflightValidator");
 
 const SCHEMA_VERSION = "13V-6A";
+const FOLLOW_UP_SCHEMA_VERSION = "13V-7A";
 const DEFAULT_TASK_ID = "mock_video_task_001";
 const OUTPUT_BASE_URL = "https://xyq.jianying.com";
 
@@ -205,6 +206,49 @@ function findSafeUrl(value) {
   return "";
 }
 
+function findSafeVideoUrl(value) {
+  if (!value || typeof value !== "object") return "";
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findSafeVideoUrl(item);
+      if (found) return found;
+    }
+    return "";
+  }
+  for (const [key, child] of Object.entries(value)) {
+    const keyText = String(key).toLowerCase();
+    if (typeof child === "string" && /^https?:\/\//.test(child)) {
+      const valueText = child.toLowerCase();
+      const keyLooksVideo = keyText.includes("video") || keyText.includes("media") || keyText.includes("download");
+      const valueLooksVideo = /\.(mp4|mov|webm|m3u8)(\?|$)/i.test(child);
+      if (keyLooksVideo || valueLooksVideo) return child;
+    }
+    const found = findSafeVideoUrl(child);
+    if (found) return found;
+  }
+  return "";
+}
+
+function findStatusText(value) {
+  if (!value || typeof value !== "object") return "";
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findStatusText(item);
+      if (found) return found;
+    }
+    return "";
+  }
+  for (const [key, child] of Object.entries(value)) {
+    const keyText = String(key).toLowerCase();
+    if (typeof child === "string" && (keyText === "status" || keyText.endsWith("_status"))) {
+      return child.toLowerCase();
+    }
+    const found = findStatusText(child);
+    if (found) return found;
+  }
+  return "";
+}
+
 function sanitizeWebTaskUrl(value) {
   if (!value || typeof value !== "string") return "";
   try {
@@ -214,6 +258,16 @@ function sanitizeWebTaskUrl(value) {
   } catch (_error) {
     return "";
   }
+}
+
+function normalizeFollowUpStatusName(statusText, hasVideo) {
+  if (hasVideo) return "succeeded";
+  const status = String(statusText || "").toLowerCase();
+  if (["success", "succeeded", "completed", "complete", "done"].includes(status)) return "running";
+  if (["queued", "pending", "created"].includes(status)) return "queued";
+  if (["running", "processing", "generating", "in_progress"].includes(status)) return "running";
+  if (["failed", "error", "canceled", "cancelled"].includes(status)) return "failed";
+  return "running";
 }
 
 function normalizeXiaoyunqueVideoResult(rawResult) {
@@ -308,6 +362,115 @@ function buildSafeVideoFailureReview(error) {
   };
 }
 
+function normalizeXiaoyunqueVideoStatus(rawStatus) {
+  const webTaskUrl = sanitizeWebTaskUrl(rawStatus?.web_task_url || rawStatus?.web_thread_link || "");
+  const videoUrl = findSafeVideoUrl(rawStatus?.messages || rawStatus?.entries || rawStatus?.safe_messages || rawStatus);
+  const statusText = findStatusText(rawStatus);
+  const status = normalizeFollowUpStatusName(statusText, Boolean(videoUrl));
+  const threadId = rawStatus?.thread_id || "";
+  const runId = rawStatus?.run_id || "";
+
+  return {
+    schema_version: FOLLOW_UP_SCHEMA_VERSION,
+    task_id: DEFAULT_TASK_ID,
+    external_task_id: runId || threadId || "safe-external-task-placeholder",
+    status,
+    video_url: status === "failed" ? "" : videoUrl,
+    web_task_url: webTaskUrl,
+    duration_seconds: 5,
+    aspect_ratio: "9:16",
+    thumbnail_url: "",
+    safe_message:
+      status === "succeeded"
+        ? "A safe completed video result is available."
+        : status === "failed"
+          ? "The existing video task status query returned a safe failed status."
+          : "The existing video task is still waiting for completion.",
+  };
+}
+
+function buildSafeVideoStatusFollowUp(normalizedStatus) {
+  const status = normalizedStatus.status || "running";
+  const hasVideo = status === "succeeded" && Boolean(normalizedStatus.video_url);
+  const failed = status === "failed";
+  const video = hasVideo
+    ? {
+        type: "video_link",
+        url: normalizedStatus.video_url,
+        duration_seconds: normalizedStatus.duration_seconds,
+        aspect_ratio: normalizedStatus.aspect_ratio,
+        mime_type: "video/mp4",
+        thumbnail_url: normalizedStatus.thumbnail_url || "",
+        web_task_url: normalizedStatus.web_task_url || "",
+        status,
+      }
+    : null;
+  const failureReview = failed
+    ? {
+        summary: "The existing video task did not produce a safe completed result during follow-up.",
+        safe_reason: "SAFE_VIDEO_STATUS_FAILED",
+        next_action: "Review the web task privately and decide whether a controlled retry should be planned later.",
+        retryable: false,
+        error_codes: ["SAFE_VIDEO_STATUS_FAILED"],
+      }
+    : null;
+
+  return {
+    schema_version: FOLLOW_UP_SCHEMA_VERSION,
+    task_id: normalizedStatus.task_id || DEFAULT_TASK_ID,
+    skill_type: "video_generation",
+    video_task_type: "text_to_video",
+    ok: !failed,
+    status,
+    items: video ? [video] : [],
+    safe_outputs: {
+      videos: video ? [video] : [],
+    },
+    status_info: {
+      status,
+      safe_message: normalizedStatus.safe_message || "Safe video status follow-up completed.",
+      web_task_url: normalizedStatus.web_task_url || "",
+    },
+    warnings: [],
+    errors: failed
+      ? [
+          {
+            code: "SAFE_VIDEO_STATUS_FAILED",
+            message: "Video status follow-up failed without exposing raw details.",
+          },
+        ]
+      : [],
+    failure_review: failureReview,
+    raw_blocked: true,
+  };
+}
+
+async function followUpXiaoyunqueVideoStatus(input) {
+  const threadId = input?.thread_id || "";
+  if (!threadId) throw new Error("SAFE_THREAD_ID_REQUIRED");
+  const accessKey = loadXiaoyunqueAccessKey();
+  const response = await postJson(
+    `${OUTPUT_BASE_URL}/api/biz/v1/skill/get_thread`,
+    {
+      thread_id: threadId,
+      run_id: input?.run_id || "",
+      after_seq: Number(input?.after_seq || 0),
+    },
+    accessKey
+  );
+  const data = parseOpenApiResponse(response);
+  const normalized = normalizeXiaoyunqueVideoStatus({
+    ...data,
+    thread_id: threadId,
+    run_id: input?.run_id || "",
+    web_task_url: input?.web_task_url || "",
+  });
+  return {
+    normalized,
+    safe_adapter_result: buildSafeVideoStatusFollowUp(normalized),
+  };
+}
+
 async function runControlledSingleVideoRealRun(input) {
   const request = buildControlledVideoRealRunRequest(input);
   const preflightInput = buildPreflightInput(request);
@@ -337,4 +500,7 @@ module.exports = {
   normalizeXiaoyunqueVideoResult,
   buildSafeVideoAdapterResult,
   buildSafeVideoFailureReview,
+  followUpXiaoyunqueVideoStatus,
+  normalizeXiaoyunqueVideoStatus,
+  buildSafeVideoStatusFollowUp,
 };

@@ -1,0 +1,26 @@
+{
+  "schema_version": "13V-7A",
+  "task_id": "mock_video_task_001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "ok": false,
+  "status": "failed",
+  "safe_outputs": {
+    "videos": []
+  },
+  "status_info": {
+    "status": "failed",
+    "safe_message": "Video status follow-up failed without exposing raw details.",
+    "web_task_url": "https://xyq.jianying.com/home?tab_name=integrated-agent&thread_id=skill_3d83bbff-315a-45e1-9557-8a53e1ab1aa3"
+  },
+  "failure_review": {
+    "summary": "The existing video task status follow-up did not complete safely.",
+    "safe_reason": "SAFE_PROVIDER_REJECTED",
+    "next_action": "Review the existing web task privately before planning any later action.",
+    "retryable": false,
+    "error_codes": [
+      "SAFE_PROVIDER_REJECTED"
+    ]
+  },
+  "raw_blocked": true
+}

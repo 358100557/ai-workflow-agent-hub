@@ -80,3 +80,9 @@ This phase does not add:
 - provider UI
 - multi-provider fallback
 - StoryboardAgent
+
+## 8. Phase 13V-7A Status Follow-up Relation
+
+Phase 13V-7A may query the existing Phase 13V-6A task state through the status-query path only.
+
+It must not submit a new task, retry the existing task, write raw status payloads, or expose credentials.

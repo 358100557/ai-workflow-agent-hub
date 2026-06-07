@@ -1,0 +1,16 @@
+{
+  "schema_version": "13V-7A",
+  "task_id": "mock_video_task_001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "failure_review": {
+    "summary": "The existing video task status follow-up did not complete safely.",
+    "safe_reason": "SAFE_PROVIDER_REJECTED",
+    "next_action": "Review the existing web task privately before planning any later action.",
+    "retryable": false,
+    "error_codes": [
+      "SAFE_PROVIDER_REJECTED"
+    ]
+  },
+  "raw_blocked": true
+}

@@ -193,3 +193,9 @@ The mock adapter returns `VideoSafeAdapterResult`, status placeholders, and safe
 Phase 13V-6A writes only safe result files for the controlled single-video real-run smoke.
 
 Raw provider responses, request details, headers, local paths, and Access Key values remain blocked from `safe_result`, `safe_adapter_result`, `status`, and `failure_review`.
+
+## 16. Phase 13V-7A Status Follow-up Result Note
+
+Phase 13V-7A writes only safe follow-up status files for the existing controlled single-video task.
+
+Follow-up artifacts may update safe status, safe web task links, safe video links, and safe failure review only. Raw status payloads remain blocked.

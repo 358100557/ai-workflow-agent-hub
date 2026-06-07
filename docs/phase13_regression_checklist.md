@@ -102,3 +102,9 @@ The smoke path validates safe video status and adapter result shapes without cha
 Phase 13V-6A adds a separate controlled single-video real-run verification.
 
 The Phase 13 image-generation baseline remains unchanged. Batch video, image-to-video real-run, UI direct provider calls, and raw result exposure remain blocked.
+
+## 13. Phase 13V Status Follow-up Note
+
+Phase 13V-7A adds separate verification for controlled status follow-up on the existing Phase 13V-6A video task.
+
+The follow-up path must query status only, avoid new submissions, and keep raw status payloads out of repository artifacts.
