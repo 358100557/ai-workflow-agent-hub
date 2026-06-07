@@ -1,0 +1,16 @@
+{
+  "schema_version": "14-5A",
+  "batch_id": "batch_image_demo_001",
+  "total_items": 4,
+  "success_count": 0,
+  "failed_count": 4,
+  "safe_outputs_image_count": 0,
+  "failed_items_count": 4,
+  "counts_consistent": true,
+  "safe_result_status": "failed",
+  "safe_adapter_result_status": "failed",
+  "status_json_status": "failed",
+  "status_consistent": true,
+  "all_failed_items_have_failure_review": true,
+  "raw_blocked": true
+}

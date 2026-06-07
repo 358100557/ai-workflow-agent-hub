@@ -1,0 +1,98 @@
+{
+  "schema_version": "14-5A",
+  "batch_id": "batch_image_demo_001",
+  "total_items": 4,
+  "failed_count": 4,
+  "failure_reason": "EMPTY_OUTPUT",
+  "items": [
+    {
+      "item_id": "item_001",
+      "status": "failed",
+      "failure_reason": "EMPTY_OUTPUT",
+      "safe_reason": "EMPTY_OUTPUT",
+      "next_action": "Review the item prompt and safe execution settings before any future controlled rerun.",
+      "reference_summary": {
+        "reference_count": 1,
+        "standard_roles": [
+          "style_reference"
+        ],
+        "custom_roles_count": 1,
+        "reference_intent_present": true,
+        "layout_constraints_present": true,
+        "reference_policy_present": true,
+        "postprocess_policy_present": false
+      },
+      "retryable": false,
+      "error_codes": [
+        "EMPTY_OUTPUT"
+      ]
+    },
+    {
+      "item_id": "item_002",
+      "status": "failed",
+      "failure_reason": "EMPTY_OUTPUT",
+      "safe_reason": "EMPTY_OUTPUT",
+      "next_action": "Review the item prompt and safe execution settings before any future controlled rerun.",
+      "reference_summary": {
+        "reference_count": 1,
+        "standard_roles": [
+          "scene_reference"
+        ],
+        "custom_roles_count": 1,
+        "reference_intent_present": true,
+        "layout_constraints_present": true,
+        "reference_policy_present": true,
+        "postprocess_policy_present": false
+      },
+      "retryable": false,
+      "error_codes": [
+        "EMPTY_OUTPUT"
+      ]
+    },
+    {
+      "item_id": "item_003",
+      "status": "failed",
+      "failure_reason": "EMPTY_OUTPUT",
+      "safe_reason": "EMPTY_OUTPUT",
+      "next_action": "Review the item prompt and safe execution settings before any future controlled rerun.",
+      "reference_summary": {
+        "reference_count": 1,
+        "standard_roles": [
+          "composition_reference"
+        ],
+        "custom_roles_count": 1,
+        "reference_intent_present": true,
+        "layout_constraints_present": true,
+        "reference_policy_present": true,
+        "postprocess_policy_present": false
+      },
+      "retryable": false,
+      "error_codes": [
+        "EMPTY_OUTPUT"
+      ]
+    },
+    {
+      "item_id": "item_004",
+      "status": "failed",
+      "failure_reason": "EMPTY_OUTPUT",
+      "safe_reason": "EMPTY_OUTPUT",
+      "next_action": "Review the item prompt and safe execution settings before any future controlled rerun.",
+      "reference_summary": {
+        "reference_count": 1,
+        "standard_roles": [
+          "lighting_reference"
+        ],
+        "custom_roles_count": 1,
+        "reference_intent_present": true,
+        "layout_constraints_present": true,
+        "reference_policy_present": true,
+        "postprocess_policy_present": false
+      },
+      "retryable": false,
+      "error_codes": [
+        "EMPTY_OUTPUT"
+      ]
+    }
+  ],
+  "raw_blocked": true
+}

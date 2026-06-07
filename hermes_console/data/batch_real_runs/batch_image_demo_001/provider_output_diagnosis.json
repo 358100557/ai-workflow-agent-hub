@@ -1,0 +1,27 @@
+{
+  "schema_version": "14-5A",
+  "batch_id": "batch_image_demo_001",
+  "diagnosis_type": "provider_output_empty",
+  "observed_failure_reason": "EMPTY_OUTPUT",
+  "likely_issue": "provider_or_adapter_returned_no_safe_image_outputs",
+  "possible_causes": [
+    "PROVIDER_RETURN_SCHEMA_MISMATCH",
+    "ADAPTER_OUTPUT_MAPPING_MISSING",
+    "SAFE_OUTPUT_COLLECTION_MISSING",
+    "ITEM_EXECUTOR_RETURNED_EMPTY",
+    "ARTIFACT_PATH_NOT_CAPTURED",
+    "PROVIDER_EXECUTION_FAILED_WITHOUT_SAFE_OUTPUT",
+    "UNKNOWN_EMPTY_OUTPUT"
+  ],
+  "requires_raw_result": false,
+  "requires_retry": false,
+  "requires_provider_call": false,
+  "requires_mapping_fix": true,
+  "recommended_next_steps": [
+    "Check existing single-image real-run safe output contract.",
+    "Compare batch wrapper expected output shape with single-image executor safe result shape.",
+    "Add safe output mapping test using existing safe artifacts only.",
+    "Do not retry until output mapping is verified."
+  ],
+  "raw_blocked": true
+}

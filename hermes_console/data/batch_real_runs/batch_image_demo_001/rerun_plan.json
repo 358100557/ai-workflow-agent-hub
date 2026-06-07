@@ -1,0 +1,16 @@
+{
+  "schema_version": "14-5A",
+  "batch_id": "batch_image_demo_001",
+  "rerun_allowed": false,
+  "rerun_scope": "item_only_after_mapping_fix",
+  "auto_retry": false,
+  "requires_provider_output_mapping_fix": true,
+  "failed_items": [
+    "item_001",
+    "item_002",
+    "item_003",
+    "item_004"
+  ],
+  "next_action": "diagnose provider output mapping before any rerun",
+  "raw_blocked": true
+}
