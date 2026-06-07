@@ -1,0 +1,227 @@
+{
+  "schema_version": "14-4A",
+  "batch_id": "batch_image_demo_001",
+  "task_type": "batch_image_generation",
+  "title": "Controlled Original Outdoor Ad Image Batch Real-run",
+  "short_task_summary": "Generate four original outdoor ad images.",
+  "mode": "controlled_real_run",
+  "manual_gate": {
+    "required": true,
+    "confirmed": true,
+    "confirmed_by": "local_user"
+  },
+  "batch_status": "ready_to_execute",
+  "batch_constraints": {
+    "initial_max_batch_items": 4,
+    "limit_scope": "phase14_mvp_preview_mock_first_controlled_real_run",
+    "initial_max_reference_assets_per_item": 4,
+    "reference_limit_scope": "phase14_3b_reference_semantics_schema_preflight_mock",
+    "allow_batch_video": false,
+    "allow_auto_retry": false,
+    "allow_multi_provider": false,
+    "ui_direct_provider": false,
+    "expose_raw_result": false,
+    "concurrency_limit": 1
+  },
+  "items": [
+    {
+      "item_id": "item_001",
+      "item_index": 0,
+      "item_skill_type": "image_generation",
+      "item_status": "ready_to_execute",
+      "prompt": "生成一张中性原创山间公路户外广告图，清晰主体，9:16 竖版商业海报构图，自然光，高级质感。",
+      "aspect_ratio": "9:16",
+      "output_count": 1,
+      "reference_intent": "Use the reference semantics only as safe style and composition guidance.",
+      "reference_assets": [
+        {
+          "asset_id": "ref_style_001",
+          "type": "unknown",
+          "standard_role": "style_reference",
+          "custom_role": "outdoor campaign mood reference",
+          "description": "Safe semantic style reference without raw file payload.",
+          "placement": "reference_only",
+          "priority": 1,
+          "required": false,
+          "preserve": [
+            "clean commercial mood"
+          ],
+          "allow_change": [
+            "background details",
+            "lighting intensity"
+          ],
+          "constraints": {}
+        }
+      ],
+      "layout_constraints": {
+        "composition": "single_subject_vertical_ad",
+        "main_subject": "original campaign subject",
+        "crop_policy": "balanced_padding"
+      },
+      "reference_policy": {
+        "preserve_product_structure": false,
+        "allow_background_change": true,
+        "allow_lighting_change": true
+      },
+      "constraints": {
+        "allow_video": false,
+        "allow_auto_retry": false,
+        "expose_raw_result": false,
+        "initial_max_reference_assets_per_item": 4,
+        "reference_limit_scope": "phase14_3b_reference_semantics_schema_preflight_mock"
+      },
+      "safe_outputs": {},
+      "failure_review": null
+    },
+    {
+      "item_id": "item_002",
+      "item_index": 1,
+      "item_skill_type": "image_generation",
+      "item_status": "ready_to_execute",
+      "prompt": "生成一张中性原创湖畔雪山户外广告图，开阔自然场景，9:16 竖版，主体完整，画面干净。",
+      "aspect_ratio": "9:16",
+      "output_count": 1,
+      "reference_intent": "Scene semantics guide the background mood; no raw reference payload is provided.",
+      "reference_assets": [
+        {
+          "asset_id": "ref_scene_001",
+          "type": "unknown",
+          "standard_role": "scene_reference",
+          "custom_role": "open natural background mood reference",
+          "description": "Safe semantic scene reference.",
+          "placement": "background",
+          "priority": 1,
+          "required": false,
+          "preserve": [
+            "open landscape feeling"
+          ],
+          "allow_change": [
+            "weather",
+            "foreground details"
+          ],
+          "constraints": {}
+        }
+      ],
+      "layout_constraints": {
+        "composition": "subject_integrated_with_background",
+        "background_source": "ref_scene_001",
+        "main_subject": "original campaign subject"
+      },
+      "reference_policy": {
+        "allow_background_change": true,
+        "allow_subject_reposition": true
+      },
+      "constraints": {
+        "allow_video": false,
+        "allow_auto_retry": false,
+        "expose_raw_result": false,
+        "initial_max_reference_assets_per_item": 4,
+        "reference_limit_scope": "phase14_3b_reference_semantics_schema_preflight_mock"
+      },
+      "safe_outputs": {},
+      "failure_review": null
+    },
+    {
+      "item_id": "item_003",
+      "item_index": 2,
+      "item_skill_type": "image_generation",
+      "item_status": "ready_to_execute",
+      "prompt": "生成一张中性原创沙漠峡谷户外广告图，强烈空间层次，9:16 竖版，商业广告质感。",
+      "aspect_ratio": "9:16",
+      "output_count": 1,
+      "reference_intent": "Composition and color semantics guide the result without direct reference files.",
+      "reference_assets": [
+        {
+          "asset_id": "ref_composition_001",
+          "type": "unknown",
+          "standard_role": "composition_reference",
+          "custom_role": "wide canyon depth composition",
+          "description": "Safe semantic composition reference.",
+          "placement": "full_frame",
+          "priority": 1,
+          "required": false,
+          "preserve": [
+            "depth",
+            "vertical composition"
+          ],
+          "allow_change": [
+            "subject styling",
+            "foreground texture"
+          ],
+          "constraints": {}
+        }
+      ],
+      "layout_constraints": {
+        "composition": "deep_vertical_landscape_ad",
+        "anchor_position": "center",
+        "negative_space": "upper_third"
+      },
+      "reference_policy": {
+        "preserve_color": false,
+        "allow_lighting_change": true
+      },
+      "constraints": {
+        "allow_video": false,
+        "allow_auto_retry": false,
+        "expose_raw_result": false,
+        "initial_max_reference_assets_per_item": 4,
+        "reference_limit_scope": "phase14_3b_reference_semantics_schema_preflight_mock"
+      },
+      "safe_outputs": {},
+      "failure_review": null
+    },
+    {
+      "item_id": "item_004",
+      "item_index": 3,
+      "item_skill_type": "image_generation",
+      "item_status": "ready_to_execute",
+      "prompt": "生成一张中性原创森林木屋户外广告图，温暖自然氛围，9:16 竖版，主体清晰，适合商业展示。",
+      "aspect_ratio": "9:16",
+      "output_count": 1,
+      "reference_intent": "Material and lighting semantics are retained for safe summary only.",
+      "reference_assets": [
+        {
+          "asset_id": "ref_lighting_001",
+          "type": "unknown",
+          "standard_role": "lighting_reference",
+          "custom_role": "warm natural light reference",
+          "description": "Safe semantic lighting reference.",
+          "placement": "reference_only",
+          "priority": 1,
+          "required": false,
+          "preserve": [
+            "warm natural mood"
+          ],
+          "allow_change": [
+            "background objects",
+            "camera angle"
+          ],
+          "constraints": {}
+        }
+      ],
+      "layout_constraints": {
+        "composition": "cozy_outdoor_vertical_ad",
+        "main_subject": "original campaign subject",
+        "crop_policy": "balanced_padding"
+      },
+      "reference_policy": {
+        "allow_background_change": true,
+        "allow_lighting_change": true
+      },
+      "constraints": {
+        "allow_video": false,
+        "allow_auto_retry": false,
+        "expose_raw_result": false,
+        "initial_max_reference_assets_per_item": 4,
+        "reference_limit_scope": "phase14_3b_reference_semantics_schema_preflight_mock"
+      },
+      "safe_outputs": {},
+      "failure_review": null
+    }
+  ],
+  "estimated_outputs": {
+    "image_count": 4
+  },
+  "warnings": [],
+  "blocked_reasons": []
+}

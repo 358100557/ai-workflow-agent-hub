@@ -1,0 +1,15 @@
+{
+  "schema_version": "14-4A",
+  "item_id": "item_004",
+  "item_index": 3,
+  "failure_review": {
+    "summary": "Controlled batch item did not complete.",
+    "safe_reason": "EMPTY_OUTPUT",
+    "next_action": "Review the item prompt and safe execution settings before any future controlled rerun.",
+    "retryable": false,
+    "error_codes": [
+      "EMPTY_OUTPUT"
+    ]
+  },
+  "raw_blocked": true
+}

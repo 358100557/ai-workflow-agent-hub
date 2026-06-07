@@ -1,0 +1,11 @@
+{
+  "schema_version": "14-4A",
+  "batch_id": "batch_image_demo_001",
+  "status": "failed",
+  "safe_to_display": true,
+  "total_items": 4,
+  "success_count": 0,
+  "failed_count": 4,
+  "raw_blocked": true,
+  "updated_at": "2026-06-07T13:09:03.773Z"
+}

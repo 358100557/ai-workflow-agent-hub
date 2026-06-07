@@ -1,0 +1,35 @@
+{
+  "schema_version": "14-4A",
+  "item_id": "item_004",
+  "item_index": 3,
+  "item_skill_type": "image_generation",
+  "status": "failed",
+  "output_count": 0,
+  "aspect_ratio": "9:16",
+  "safe_outputs": {
+    "images": []
+  },
+  "reference_intent": "Material and lighting semantics are retained for safe summary only.",
+  "reference_summary": {
+    "reference_count": 1,
+    "standard_roles": [
+      "lighting_reference"
+    ],
+    "custom_roles_count": 1,
+    "reference_intent_present": true,
+    "layout_constraints_present": true,
+    "reference_policy_present": true,
+    "postprocess_policy_present": false
+  },
+  "failure_review": {
+    "summary": "Controlled batch item did not complete.",
+    "safe_reason": "EMPTY_OUTPUT",
+    "next_action": "Review the item prompt and safe execution settings before any future controlled rerun.",
+    "retryable": false,
+    "error_codes": [
+      "EMPTY_OUTPUT"
+    ]
+  },
+  "raw_blocked": true,
+  "updated_at": "2026-06-07T13:09:03.767Z"
+}

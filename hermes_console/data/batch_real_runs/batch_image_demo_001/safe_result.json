@@ -1,0 +1,76 @@
+{
+  "schema_version": "14-4A",
+  "batch_id": "batch_image_demo_001",
+  "ok": false,
+  "status": "failed",
+  "total_items": 4,
+  "success_count": 0,
+  "failed_count": 4,
+  "safe_outputs": {
+    "images": []
+  },
+  "failed_items": [
+    {
+      "item_id": "item_001",
+      "item_index": 0,
+      "item_skill_type": "image_generation",
+      "status": "failed",
+      "failure_review": {
+        "summary": "Controlled batch item did not complete.",
+        "safe_reason": "EMPTY_OUTPUT",
+        "next_action": "Review the item prompt and safe execution settings before any future controlled rerun.",
+        "retryable": false,
+        "error_codes": [
+          "EMPTY_OUTPUT"
+        ]
+      }
+    },
+    {
+      "item_id": "item_002",
+      "item_index": 1,
+      "item_skill_type": "image_generation",
+      "status": "failed",
+      "failure_review": {
+        "summary": "Controlled batch item did not complete.",
+        "safe_reason": "EMPTY_OUTPUT",
+        "next_action": "Review the item prompt and safe execution settings before any future controlled rerun.",
+        "retryable": false,
+        "error_codes": [
+          "EMPTY_OUTPUT"
+        ]
+      }
+    },
+    {
+      "item_id": "item_003",
+      "item_index": 2,
+      "item_skill_type": "image_generation",
+      "status": "failed",
+      "failure_review": {
+        "summary": "Controlled batch item did not complete.",
+        "safe_reason": "EMPTY_OUTPUT",
+        "next_action": "Review the item prompt and safe execution settings before any future controlled rerun.",
+        "retryable": false,
+        "error_codes": [
+          "EMPTY_OUTPUT"
+        ]
+      }
+    },
+    {
+      "item_id": "item_004",
+      "item_index": 3,
+      "item_skill_type": "image_generation",
+      "status": "failed",
+      "failure_review": {
+        "summary": "Controlled batch item did not complete.",
+        "safe_reason": "EMPTY_OUTPUT",
+        "next_action": "Review the item prompt and safe execution settings before any future controlled rerun.",
+        "retryable": false,
+        "error_codes": [
+          "EMPTY_OUTPUT"
+        ]
+      }
+    }
+  ],
+  "raw_blocked": true,
+  "updated_at": "2026-06-07T13:09:03.768Z"
+}
