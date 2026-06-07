@@ -1,0 +1,33 @@
+{
+  "schema_version": "14-5C",
+  "batch_id": "batch_image_demo_001",
+  "rerun_recommended": true,
+  "rerun_allowed_now": false,
+  "rerun_scope": "item_only_after_mapping_fix_and_operator_confirmation",
+  "auto_retry": false,
+  "requires_manual_confirmation": true,
+  "requires_provider_call": true,
+  "requires_new_real_run": true,
+  "requires_mapping_fix": false,
+  "reason": "Existing safe artifacts still contain no mapped images after safe output mapper reconciliation.",
+  "blockers": [
+    "manual_confirmation_required_before_rerun",
+    "no_auto_retry_allowed",
+    "new_provider_call_required_for_rerun"
+  ],
+  "prerequisites": [
+    "batch_preflight_accepted",
+    "operator_confirms_item_only_scope",
+    "safe_output_mapping_enabled",
+    "raw_result_blocked"
+  ],
+  "safety_checks_required": [
+    "manual_gate_confirmed",
+    "batch_video_blocked",
+    "concurrency_limit_checked",
+    "no_auto_retry",
+    "safe_outputs_only"
+  ],
+  "next_action": "Prepare a controlled item-only rerun plan, but do not execute automatically.",
+  "raw_blocked": true
+}

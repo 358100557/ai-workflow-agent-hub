@@ -1,0 +1,26 @@
+{
+  "schema_version": "14-5C",
+  "batch_id": "batch_image_demo_001",
+  "allowed_rerun_type": "controlled_item_only_rerun",
+  "disallowed_rerun_types": [
+    "auto_retry",
+    "batch_video_rerun",
+    "ui_direct_provider_rerun",
+    "unbounded_batch_rerun"
+  ],
+  "required_before_rerun": [
+    "manual_confirmation",
+    "batch_preflight_accepted",
+    "initial_max_batch_items_or_configured_limit_checked",
+    "provider_capability_checked",
+    "safe_output_mapping_enabled",
+    "raw_result_blocked"
+  ],
+  "failed_items": [
+    "item_001",
+    "item_002",
+    "item_003",
+    "item_004"
+  ],
+  "raw_blocked": true
+}

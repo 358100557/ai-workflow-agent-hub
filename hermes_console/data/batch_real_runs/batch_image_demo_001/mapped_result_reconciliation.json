@@ -1,0 +1,88 @@
+{
+  "schema_version": "14-5C",
+  "batch_id": "batch_image_demo_001",
+  "source_phase": "14-4A",
+  "mapper_phase": "14-5B",
+  "total_items": 4,
+  "mapped_success_count": 0,
+  "mapped_failed_count": 4,
+  "mapped_status": "failed",
+  "mapped_safe_outputs": {
+    "images": []
+  },
+  "mapped_failed_items": [
+    {
+      "item_id": "item_001",
+      "mapping_status": "mapped_empty_output",
+      "failure_reason": "EMPTY_OUTPUT",
+      "safe_reason": "EMPTY_OUTPUT",
+      "reference_summary": {
+        "reference_count": 1,
+        "standard_roles": [
+          "style_reference"
+        ],
+        "custom_roles_count": 1,
+        "reference_intent_present": true,
+        "layout_constraints_present": true,
+        "reference_policy_present": true,
+        "postprocess_policy_present": false
+      }
+    },
+    {
+      "item_id": "item_002",
+      "mapping_status": "mapped_empty_output",
+      "failure_reason": "EMPTY_OUTPUT",
+      "safe_reason": "EMPTY_OUTPUT",
+      "reference_summary": {
+        "reference_count": 1,
+        "standard_roles": [
+          "scene_reference"
+        ],
+        "custom_roles_count": 1,
+        "reference_intent_present": true,
+        "layout_constraints_present": true,
+        "reference_policy_present": true,
+        "postprocess_policy_present": false
+      }
+    },
+    {
+      "item_id": "item_003",
+      "mapping_status": "mapped_empty_output",
+      "failure_reason": "EMPTY_OUTPUT",
+      "safe_reason": "EMPTY_OUTPUT",
+      "reference_summary": {
+        "reference_count": 1,
+        "standard_roles": [
+          "composition_reference"
+        ],
+        "custom_roles_count": 1,
+        "reference_intent_present": true,
+        "layout_constraints_present": true,
+        "reference_policy_present": true,
+        "postprocess_policy_present": false
+      }
+    },
+    {
+      "item_id": "item_004",
+      "mapping_status": "mapped_empty_output",
+      "failure_reason": "EMPTY_OUTPUT",
+      "safe_reason": "EMPTY_OUTPUT",
+      "reference_summary": {
+        "reference_count": 1,
+        "standard_roles": [
+          "lighting_reference"
+        ],
+        "custom_roles_count": 1,
+        "reference_intent_present": true,
+        "layout_constraints_present": true,
+        "reference_policy_present": true,
+        "postprocess_policy_present": false
+      }
+    }
+  ],
+  "counts_consistent": true,
+  "previous_safe_result_status": "failed",
+  "previous_safe_adapter_result_status": "failed",
+  "previous_failure_reason": "EMPTY_OUTPUT",
+  "raw_blocked": true
+}
