@@ -44,3 +44,9 @@ Hermes did not obtain a direct `video_url` from the current status follow-up. Th
 - Add a field-name-only diagnostic mode that records paths, not values.
 - Let Console read-only display show safe web task link plus manual web status first.
 - If a direct video URL is required, design safe result extraction in a separate phase.
+
+## 7. Phase 13V-8B Field-name-only Relation
+
+Phase 13V-8B implements the field-name-only diagnostic mode recommended here.
+
+It records safe artifact field paths and candidate parser field names only; it does not record values or raw provider responses.

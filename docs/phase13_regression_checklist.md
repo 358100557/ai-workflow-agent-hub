@@ -120,3 +120,9 @@ The reconciliation is an artifact and parser-diagnosis note only; it does not su
 Phase 13V-8A adds safe result parser diagnosis based only on existing safe artifacts.
 
 It does not call status query again, does not submit work, and does not store raw result or raw status files.
+
+## 16. Phase 13V Safe Field-name Diagnostic Note
+
+Phase 13V-8B adds safe field-name-only diagnostics for video parser work.
+
+The diagnostic reads existing safe artifacts only and records field paths without recording field values.

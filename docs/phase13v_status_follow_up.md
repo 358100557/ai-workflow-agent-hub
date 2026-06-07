@@ -91,3 +91,9 @@ This does not change the Phase 13V-7A automated follow-up result: Hermes still d
 Phase 13V-8A diagnoses the parser gap using safe artifacts only.
 
 It does not run status query again, does not submit a new task, and does not store raw response payloads.
+
+## 12. Phase 13V-8B Field-name-only Diagnostic
+
+Phase 13V-8B reads existing safe artifacts and records field paths only.
+
+It keeps the 13V-7A follow-up status unchanged and does not perform a new status query.
