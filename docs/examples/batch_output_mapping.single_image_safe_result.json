@@ -1,0 +1,16 @@
+{
+  "schema_version": "14-5B",
+  "item_id": "item_001",
+  "status": "success",
+  "aspect_ratio": "9:16",
+  "safe_outputs": {
+    "images": [
+      {
+        "url": "safe://batch-image/item_001.png",
+        "type": "image",
+        "aspect_ratio": "9:16"
+      }
+    ]
+  },
+  "raw_blocked": true
+}

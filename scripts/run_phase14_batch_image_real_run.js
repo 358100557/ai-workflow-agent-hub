@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
 const { validateBatchPreflight } = require("./batchPreflightValidator");
+const { mapItemSafeImageOutputs } = require("./batchImageSafeOutputMapper");
 
 const WORKSPACE_ROOT = path.resolve(__dirname, "..");
 const BATCH_ID = "batch_image_demo_001";
@@ -400,6 +401,14 @@ function runSingleImageItem(item) {
     fs.rmSync(runtimeRoot, { recursive: true, force: true });
     const review = buildFailureReview(item, "SAFE_BATCH_ITEM_TIMEOUT");
     return buildFailedItemResult(item, review, finishedAt);
+  }
+
+  const mappedSafeImages = mapItemSafeImageOutputs(item.item_id, bridgeResult, {
+    aspect_ratio: item.aspect_ratio,
+  });
+  if (mappedSafeImages.length > 0) {
+    fs.rmSync(runtimeRoot, { recursive: true, force: true });
+    return buildSuccessItemResult(item, mappedSafeImages[0].url, finishedAt);
   }
 
   if (bridgeResult.ok === true && bridgeResult.imagePath) {

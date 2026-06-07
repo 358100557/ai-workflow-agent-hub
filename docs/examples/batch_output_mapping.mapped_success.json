@@ -1,0 +1,16 @@
+{
+  "schema_version": "14-5B",
+  "item_id": "item_001",
+  "status": "success",
+  "mapped_images": [
+    {
+      "item_id": "item_001",
+      "url": "safe://batch-image/item_001.png",
+      "type": "image",
+      "aspect_ratio": "9:16",
+      "source": "safe_output_mapping",
+      "source_path": "safe_outputs.images[0].url"
+    }
+  ],
+  "raw_blocked": true
+}

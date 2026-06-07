@@ -1,0 +1,17 @@
+{
+  "schema_version": "14-5B",
+  "item_id": "item_001",
+  "status": "success",
+  "adapter_result": {
+    "safe_outputs": {
+      "images": [
+        {
+          "url": "placeholder://batch-image/item_001_adapter.png",
+          "type": "image",
+          "aspect_ratio": "9:16"
+        }
+      ]
+    }
+  },
+  "raw_blocked": true
+}

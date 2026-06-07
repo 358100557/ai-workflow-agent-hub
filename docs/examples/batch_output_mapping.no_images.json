@@ -1,0 +1,14 @@
+{
+  "schema_version": "14-5B",
+  "item_id": "item_001",
+  "status": "failed",
+  "safe_outputs": {
+    "images": []
+  },
+  "expected_mapping": {
+    "status": "failed",
+    "failure_reason": "EMPTY_OUTPUT",
+    "mapped_images": []
+  },
+  "raw_blocked": true
+}
