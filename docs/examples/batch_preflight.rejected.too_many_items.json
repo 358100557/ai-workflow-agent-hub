@@ -1,0 +1,88 @@
+{
+  "schema_version": "14-2A",
+  "limit_note": "initial_max_batch_items=4 is a temporary Phase 14 MVP safety threshold, not a permanent Hermes batch limit.",
+  "batch_task": {
+    "schema_version": "14-1A",
+    "batch_id": "batch_image_preflight_too_many_001",
+    "task_type": "batch_image_generation",
+    "mode": "preflight",
+    "manual_gate": {
+      "required": true,
+      "confirmed": true
+    },
+    "batch_constraints": {
+      "initial_max_batch_items": 4,
+      "limit_scope": "phase14_mvp_preview_mock_first_controlled_real_run",
+      "allow_batch_video": false,
+      "allow_auto_retry": false,
+      "allow_multi_provider": false,
+      "ui_direct_provider": false,
+      "expose_raw_result": false
+    },
+    "items": [
+      {
+        "item_id": "too_many_item_001",
+        "item_index": 0,
+        "item_skill_type": "image_generation",
+        "item_status": "preflight",
+        "prompt": "Create an original outdoor ad image variation one.",
+        "aspect_ratio": "9:16",
+        "output_count": 1
+      },
+      {
+        "item_id": "too_many_item_002",
+        "item_index": 1,
+        "item_skill_type": "image_generation",
+        "item_status": "preflight",
+        "prompt": "Create an original outdoor ad image variation two.",
+        "aspect_ratio": "9:16",
+        "output_count": 1
+      },
+      {
+        "item_id": "too_many_item_003",
+        "item_index": 2,
+        "item_skill_type": "image_generation",
+        "item_status": "preflight",
+        "prompt": "Create an original outdoor ad image variation three.",
+        "aspect_ratio": "9:16",
+        "output_count": 1
+      },
+      {
+        "item_id": "too_many_item_004",
+        "item_index": 3,
+        "item_skill_type": "image_generation",
+        "item_status": "preflight",
+        "prompt": "Create an original outdoor ad image variation four.",
+        "aspect_ratio": "9:16",
+        "output_count": 1
+      },
+      {
+        "item_id": "too_many_item_005",
+        "item_index": 4,
+        "item_skill_type": "image_generation",
+        "item_status": "preflight",
+        "prompt": "Create an original outdoor ad image variation five.",
+        "aspect_ratio": "9:16",
+        "output_count": 1
+      }
+    ]
+  },
+  "provider_capability": {
+    "capability_id": "static_batch_image_mvp"
+  },
+  "execution_context": {
+    "requested_mode": "preflight",
+    "is_batch_request": true
+  },
+  "safety_policy": {
+    "requires_safe_outputs": true
+  },
+  "expected_result": {
+    "ok": false,
+    "status": "rejected",
+    "safe_to_execute": false,
+    "reason_codes": [
+      "BATCH_ITEM_COUNT_EXCEEDED"
+    ]
+  }
+}

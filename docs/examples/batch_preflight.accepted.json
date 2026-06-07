@@ -1,0 +1,102 @@
+{
+  "schema_version": "14-2A",
+  "batch_task": {
+    "schema_version": "14-1A",
+    "batch_id": "batch_image_preflight_accepted_001",
+    "task_type": "batch_image_generation",
+    "title": "Original Outdoor Ad Image Batch Preflight",
+    "short_task_summary": "Generate a set of outdoor ad images.",
+    "mode": "preflight",
+    "manual_gate": {
+      "required": true,
+      "confirmed": true
+    },
+    "batch_status": "preflight_ready",
+    "batch_constraints": {
+      "initial_max_batch_items": 4,
+      "limit_scope": "phase14_mvp_preview_mock_first_controlled_real_run",
+      "allow_batch_video": false,
+      "allow_auto_retry": false,
+      "allow_multi_provider": false,
+      "ui_direct_provider": false,
+      "expose_raw_result": false
+    },
+    "items": [
+      {
+        "item_id": "accepted_item_001",
+        "item_index": 0,
+        "item_skill_type": "image_generation",
+        "item_status": "preflight",
+        "prompt": "Create an original vertical outdoor ad image with a clean subject and natural light.",
+        "aspect_ratio": "9:16",
+        "output_count": 1,
+        "reference_images": [],
+        "safe_outputs": {},
+        "failure_review": null
+      },
+      {
+        "item_id": "accepted_item_002",
+        "item_index": 1,
+        "item_skill_type": "image_generation",
+        "item_status": "preflight",
+        "prompt": "Create an original vertical outdoor ad image with open space and a clear campaign layout.",
+        "aspect_ratio": "9:16",
+        "output_count": 1,
+        "reference_images": [],
+        "safe_outputs": {},
+        "failure_review": null
+      },
+      {
+        "item_id": "accepted_item_003",
+        "item_index": 2,
+        "item_skill_type": "image_generation",
+        "item_status": "preflight",
+        "prompt": "Create an original vertical outdoor ad image with a refined subject display and balanced background.",
+        "aspect_ratio": "9:16",
+        "output_count": 1,
+        "reference_images": [],
+        "safe_outputs": {},
+        "failure_review": null
+      },
+      {
+        "item_id": "accepted_item_004",
+        "item_index": 3,
+        "item_skill_type": "image_generation",
+        "item_status": "preflight",
+        "prompt": "Create an original vertical outdoor ad image with a minimal product-focused composition.",
+        "aspect_ratio": "9:16",
+        "output_count": 1,
+        "reference_images": [],
+        "safe_outputs": {},
+        "failure_review": null
+      }
+    ]
+  },
+  "provider_capability": {
+    "capability_id": "static_batch_image_mvp",
+    "supports_batch_image": true,
+    "supported_item_skill_types": [
+      "image_generation"
+    ],
+    "supported_aspect_ratios": [
+      "9:16"
+    ]
+  },
+  "execution_context": {
+    "requested_mode": "preflight",
+    "is_batch_request": true,
+    "requested_item_count": 4
+  },
+  "safety_policy": {
+    "requires_safe_outputs": true,
+    "allow_sensitive_fields": false
+  },
+  "expected_result": {
+    "ok": true,
+    "status": "accepted",
+    "safe_to_execute": true,
+    "reason_codes": [
+      "BATCH_PREFLIGHT_ACCEPTED"
+    ]
+  }
+}
