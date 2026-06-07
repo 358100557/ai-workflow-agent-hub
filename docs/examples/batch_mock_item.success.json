@@ -1,0 +1,21 @@
+{
+  "schema_version": "14-3A",
+  "item_id": "batch_mock_item_001",
+  "item_index": 0,
+  "item_skill_type": "image_generation",
+  "status": "success",
+  "output_count": 1,
+  "aspect_ratio": "9:16",
+  "safe_outputs": {
+    "images": [
+      {
+        "url": "safe://mock-batch-image/batch_mock_item_001.png",
+        "type": "image_link",
+        "item_id": "batch_mock_item_001",
+        "aspect_ratio": "9:16"
+      }
+    ]
+  },
+  "failure_review": null,
+  "raw_blocked": true
+}

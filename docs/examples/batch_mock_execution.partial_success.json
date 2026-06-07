@@ -1,0 +1,237 @@
+{
+  "schema_version": "14-3A",
+  "batch_id": "batch_mock_execution_001",
+  "mode": "mock",
+  "ok": true,
+  "status": "partial_success",
+  "preflight_result": {
+    "schema_version": "14-2A",
+    "ok": true,
+    "status": "accepted",
+    "safe_to_execute": true,
+    "reason_codes": [
+      "BATCH_PREFLIGHT_ACCEPTED"
+    ]
+  },
+  "execution_plan": {
+    "schema_version": "14-3A",
+    "batch_id": "batch_mock_execution_001",
+    "mode": "mock",
+    "total_items": 4,
+    "planned_items": [
+      {
+        "item_id": "batch_mock_item_001",
+        "item_index": 0,
+        "item_skill_type": "image_generation",
+        "output_count": 1,
+        "aspect_ratio": "9:16"
+      },
+      {
+        "item_id": "batch_mock_item_002",
+        "item_index": 1,
+        "item_skill_type": "image_generation",
+        "output_count": 1,
+        "aspect_ratio": "9:16"
+      },
+      {
+        "item_id": "batch_mock_item_003",
+        "item_index": 2,
+        "item_skill_type": "image_generation",
+        "output_count": 1,
+        "aspect_ratio": "9:16"
+      },
+      {
+        "item_id": "batch_mock_item_004",
+        "item_index": 3,
+        "item_skill_type": "image_generation",
+        "output_count": 1,
+        "aspect_ratio": "9:16"
+      }
+    ],
+    "initial_max_batch_items": 4,
+    "limit_scope": "phase14_mvp_preview_mock_first_controlled_real_run",
+    "manual_gate_confirmed": true,
+    "preflight_status": "accepted",
+    "real_run_blocked": true,
+    "provider_called": false
+  },
+  "total_items": 4,
+  "item_results": [
+    {
+      "schema_version": "14-3A",
+      "item_id": "batch_mock_item_001",
+      "item_index": 0,
+      "item_skill_type": "image_generation",
+      "status": "success",
+      "output_count": 1,
+      "aspect_ratio": "9:16",
+      "safe_outputs": {
+        "images": [
+          {
+            "url": "safe://mock-batch-image/batch_mock_item_001.png",
+            "type": "image_link",
+            "item_id": "batch_mock_item_001",
+            "aspect_ratio": "9:16"
+          }
+        ]
+      },
+      "failure_review": null,
+      "raw_blocked": true
+    },
+    {
+      "schema_version": "14-3A",
+      "item_id": "batch_mock_item_002",
+      "item_index": 1,
+      "item_skill_type": "image_generation",
+      "status": "success",
+      "output_count": 1,
+      "aspect_ratio": "9:16",
+      "safe_outputs": {
+        "images": [
+          {
+            "url": "safe://mock-batch-image/batch_mock_item_002.png",
+            "type": "image_link",
+            "item_id": "batch_mock_item_002",
+            "aspect_ratio": "9:16"
+          }
+        ]
+      },
+      "failure_review": null,
+      "raw_blocked": true
+    },
+    {
+      "schema_version": "14-3A",
+      "item_id": "batch_mock_item_003",
+      "item_index": 2,
+      "item_skill_type": "image_generation",
+      "status": "success",
+      "output_count": 1,
+      "aspect_ratio": "9:16",
+      "safe_outputs": {
+        "images": [
+          {
+            "url": "safe://mock-batch-image/batch_mock_item_003.png",
+            "type": "image_link",
+            "item_id": "batch_mock_item_003",
+            "aspect_ratio": "9:16"
+          }
+        ]
+      },
+      "failure_review": null,
+      "raw_blocked": true
+    },
+    {
+      "schema_version": "14-3A",
+      "item_id": "batch_mock_item_004",
+      "item_index": 3,
+      "item_skill_type": "image_generation",
+      "status": "failed",
+      "output_count": 0,
+      "aspect_ratio": "9:16",
+      "safe_outputs": {
+        "images": []
+      },
+      "failure_review": {
+        "summary": "Mock batch item did not complete.",
+        "safe_reason": "Mock item marked failed for smoke coverage.",
+        "next_action": "Review the item request before a future controlled execution.",
+        "retryable": false,
+        "error_codes": [
+          "MOCK_BATCH_ITEM_FAILED"
+        ]
+      },
+      "raw_blocked": true
+    }
+  ],
+  "success_count": 3,
+  "failed_count": 1,
+  "safe_outputs": {
+    "images": [
+      {
+        "url": "safe://mock-batch-image/batch_mock_item_001.png",
+        "type": "image_link",
+        "item_id": "batch_mock_item_001",
+        "aspect_ratio": "9:16"
+      },
+      {
+        "url": "safe://mock-batch-image/batch_mock_item_002.png",
+        "type": "image_link",
+        "item_id": "batch_mock_item_002",
+        "aspect_ratio": "9:16"
+      },
+      {
+        "url": "safe://mock-batch-image/batch_mock_item_003.png",
+        "type": "image_link",
+        "item_id": "batch_mock_item_003",
+        "aspect_ratio": "9:16"
+      }
+    ]
+  },
+  "failed_items": [
+    {
+      "item_id": "batch_mock_item_004",
+      "item_index": 3,
+      "item_skill_type": "image_generation",
+      "status": "failed",
+      "failure_review": {
+        "summary": "Mock batch item did not complete.",
+        "safe_reason": "Mock item marked failed for smoke coverage.",
+        "next_action": "Review the item request before a future controlled execution.",
+        "retryable": false,
+        "error_codes": [
+          "MOCK_BATCH_ITEM_FAILED"
+        ]
+      }
+    }
+  ],
+  "batch_safe_result": {
+    "schema_version": "14-3A",
+    "batch_id": "batch_mock_execution_001",
+    "ok": true,
+    "status": "partial_success",
+    "total_items": 4,
+    "success_count": 3,
+    "failed_count": 1,
+    "safe_outputs": {
+      "images": [
+        {
+          "url": "safe://mock-batch-image/batch_mock_item_001.png",
+          "type": "image_link",
+          "item_id": "batch_mock_item_001",
+          "aspect_ratio": "9:16"
+        },
+        {
+          "url": "safe://mock-batch-image/batch_mock_item_002.png",
+          "type": "image_link",
+          "item_id": "batch_mock_item_002",
+          "aspect_ratio": "9:16"
+        },
+        {
+          "url": "safe://mock-batch-image/batch_mock_item_003.png",
+          "type": "image_link",
+          "item_id": "batch_mock_item_003",
+          "aspect_ratio": "9:16"
+        }
+      ]
+    },
+    "failed_items": [
+      {
+        "item_id": "batch_mock_item_004",
+        "item_index": 3,
+        "item_skill_type": "image_generation",
+        "status": "failed",
+        "failure_review": {
+          "summary": "Mock batch item did not complete.",
+          "safe_reason": "Mock item marked failed for smoke coverage.",
+          "next_action": "Review the item request before a future controlled execution.",
+          "retryable": false,
+          "error_codes": [
+            "MOCK_BATCH_ITEM_FAILED"
+          ]
+        }
+      }
+    ],
+    "raw_blocked": true
+  },
+  "raw_blocked": true
+}
