@@ -86,3 +86,9 @@ This phase does not add:
 Phase 13V-7A may query the existing Phase 13V-6A task state through the status-query path only.
 
 It must not submit a new task, retry the existing task, write raw status payloads, or expose credentials.
+
+## 9. Phase 13V-7B Manual Web Reconciliation Relation
+
+Phase 13V-7B records manual web confirmation that the existing Phase 13V-6A task succeeded on the web page.
+
+Hermes still must not fabricate a direct video link when the automated parser has not extracted one.

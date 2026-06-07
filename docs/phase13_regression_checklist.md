@@ -108,3 +108,9 @@ The Phase 13 image-generation baseline remains unchanged. Batch video, image-to-
 Phase 13V-7A adds separate verification for controlled status follow-up on the existing Phase 13V-6A video task.
 
 The follow-up path must query status only, avoid new submissions, and keep raw status payloads out of repository artifacts.
+
+## 14. Phase 13V Manual Web Reconciliation Note
+
+Phase 13V-7B records manual web success reconciliation for the existing controlled video task.
+
+The reconciliation is an artifact and parser-diagnosis note only; it does not submit a task, retry generation, or change the Phase 13 baseline.

@@ -79,3 +79,9 @@ Phase 13V-7A only follows up on that existing task using the safe web task conte
 Phase 13V-8A may add a read-only Console status view or notification design.
 
 Those later steps must still keep raw results, credentials, batch video, provider UI selection, and direct UI calls out of scope unless a separate controlled phase explicitly enables them.
+
+## 10. Phase 13V-7B Manual Web Reconciliation
+
+Phase 13V-7B records that manual web checking confirmed the existing task succeeded on the web page.
+
+This does not change the Phase 13V-7A automated follow-up result: Hermes still did not obtain a completed direct video link and the status-query parser needs diagnosis.

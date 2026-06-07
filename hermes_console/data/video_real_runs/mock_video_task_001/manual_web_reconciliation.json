@@ -1,0 +1,21 @@
+{
+  "schema_version": "13V-7B",
+  "task_id": "mock_video_task_001",
+  "skill_type": "video_generation",
+  "video_task_type": "text_to_video",
+  "manual_web_status": "succeeded",
+  "hermes_follow_up_status": "failed",
+  "hermes_follow_up_reason": "SAFE_PROVIDER_REJECTED",
+  "completed_video_link_obtained_by_hermes": false,
+  "safe_web_task_link_preserved": true,
+  "direct_video_url": null,
+  "status_query_parser_needs_fix": true,
+  "new_submit_triggered": false,
+  "retry_triggered": false,
+  "raw_blocked": true,
+  "notes": [
+    "Manual web check confirmed the video task completed on the web page.",
+    "Hermes did not obtain a completed video link from current status follow-up.",
+    "Do not fabricate a direct video URL; diagnose status query/parser in a later phase."
+  ]
+}
