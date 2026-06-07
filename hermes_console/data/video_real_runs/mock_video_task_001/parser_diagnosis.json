@@ -1,0 +1,31 @@
+{
+  "schema_version": "13V-8A",
+  "task_id": "mock_video_task_001",
+  "manual_web_status": "succeeded",
+  "hermes_follow_up_status": "failed",
+  "hermes_follow_up_reason": "SAFE_PROVIDER_REJECTED",
+  "completed_video_link_obtained_by_hermes": false,
+  "safe_web_task_link_preserved": true,
+  "direct_video_url": null,
+  "diagnosis": {
+    "likely_issue": "status_query_or_parser_did_not_extract_completed_video_link",
+    "possible_causes": [
+      "status_query returned no completed video field",
+      "status_query response schema differs from expected parser mapping",
+      "web task succeeded but wrapper status endpoint does not expose direct video url",
+      "Hermes parser only checked limited field names",
+      "status query may need a different thread/task id field"
+    ],
+    "parser_needs_fix": true,
+    "requires_new_submit": false,
+    "requires_retry": false,
+    "requires_raw_result_storage": false
+  },
+  "recommended_next_steps": [
+    "Add safe parser field mapping candidates for video_url/result_url/download_url/asset_url if available in safe response.",
+    "Add a no-raw diagnostic mode that records only field names, not values.",
+    "Keep web_task_url as safe fallback display link.",
+    "Do not fabricate direct video_url."
+  ],
+  "raw_blocked": true
+}

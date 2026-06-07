@@ -85,3 +85,9 @@ Those later steps must still keep raw results, credentials, batch video, provide
 Phase 13V-7B records that manual web checking confirmed the existing task succeeded on the web page.
 
 This does not change the Phase 13V-7A automated follow-up result: Hermes still did not obtain a completed direct video link and the status-query parser needs diagnosis.
+
+## 11. Phase 13V-8A Parser Diagnosis
+
+Phase 13V-8A diagnoses the parser gap using safe artifacts only.
+
+It does not run status query again, does not submit a new task, and does not store raw response payloads.

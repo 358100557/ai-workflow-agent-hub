@@ -114,3 +114,9 @@ The follow-up path must query status only, avoid new submissions, and keep raw s
 Phase 13V-7B records manual web success reconciliation for the existing controlled video task.
 
 The reconciliation is an artifact and parser-diagnosis note only; it does not submit a task, retry generation, or change the Phase 13 baseline.
+
+## 15. Phase 13V Result Parser Diagnosis Note
+
+Phase 13V-8A adds safe result parser diagnosis based only on existing safe artifacts.
+
+It does not call status query again, does not submit work, and does not store raw result or raw status files.

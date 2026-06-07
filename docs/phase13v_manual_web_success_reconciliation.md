@@ -63,3 +63,9 @@ Hermes must not fabricate a direct `video_url`. The safe web task link remains t
 The next phase should diagnose status-query result parsing and safe Console read-only display.
 
 That work should analyze which status-query or web task fields contain the completed result, then map only safe fields into Hermes artifacts.
+
+## 8. Phase 13V-8A Parser Diagnosis Relation
+
+Phase 13V-8A performs the parser diagnosis suggested above using safe artifacts only.
+
+It records likely parser and status-query mapping causes without fetching or storing raw provider responses.
