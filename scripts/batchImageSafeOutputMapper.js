@@ -7,6 +7,8 @@ const imageArrayPaths = [
   "file_outputs.images",
 ];
 
+const rerunPolicy = require("./batchRerunPolicy");
+
 const directImageFields = new Set(["image_url", "image_path"]);
 const imageItemFields = new Set(["url", "path", "image_url", "image_path"]);
 const DEFAULT_SKILL_TYPE = "image_generation";
@@ -60,7 +62,7 @@ function normalizeItemStatus(status) {
   const normalized = String(status || "").toLowerCase();
   if (["success", "succeeded", "completed", "done"].includes(normalized)) return "success";
   if (["failed", "error", "timeout", "cancelled", "canceled"].includes(normalized)) return "failed";
-  if (["running", "processing"].includes(normalized)) return "running";
+  if (["running", "processing", "queued", "pending"].includes(normalized)) return "running";
   if (["created", "preview_ready", "waiting_approval", "skipped"].includes(normalized)) return normalized;
   return "created";
 }
@@ -154,23 +156,23 @@ function buildItemInput(itemSafeResult, itemId) {
 
 function buildMappedError(itemSafeResult, createdAt) {
   if (itemSafeResult?.error && typeof itemSafeResult.error === "object") {
-    return {
+    return rerunPolicy.decorateBatchItemError({
       message: itemSafeResult.error.message || "Safe output mapping failed.",
       raw_status: itemSafeResult.error.raw_status || itemSafeResult.error.rawStatus || itemSafeResult.status || "failed",
-      retryable: Boolean(itemSafeResult.error.retryable),
+      retryable: typeof itemSafeResult.error.retryable === "boolean" ? itemSafeResult.error.retryable : undefined,
       provider: itemSafeResult.error.provider || DEFAULT_PROVIDER,
       skill: itemSafeResult.error.skill || itemSafeResult.item_skill_type || DEFAULT_SKILL_TYPE,
       created_at: itemSafeResult.error.created_at || itemSafeResult.error.createdAt || createdAt,
-    };
+    });
   }
-  return {
+  return rerunPolicy.decorateBatchItemError({
     message: itemSafeResult?.failure_reason || "No safe image output was available for this item.",
     raw_status: itemSafeResult?.status || "empty_output",
-    retryable: Boolean(itemSafeResult?.retryable),
+    retryable: typeof itemSafeResult?.retryable === "boolean" ? itemSafeResult.retryable : undefined,
     provider: DEFAULT_PROVIDER,
     skill: itemSafeResult?.item_skill_type || DEFAULT_SKILL_TYPE,
     created_at: createdAt,
-  };
+  });
 }
 
 function pathHasBlockedTerm(sourcePath) {
@@ -326,7 +328,7 @@ function buildMappedItemSafeResult(itemSafeResult, mappedImages, options = {}) {
   };
 
   if (images.length > 0) {
-    return {
+    return rerunPolicy.ensureItemRetryMetadata({
       ...base,
       status: "success",
       output_count: images.length,
@@ -340,24 +342,39 @@ function buildMappedItemSafeResult(itemSafeResult, mappedImages, options = {}) {
         previous_failure_review_preserved: Boolean(itemSafeResult?.failure_review),
         mapped_image_count: images.length,
       },
-    };
+    }, {
+      provider: DEFAULT_PROVIDER,
+      skill: itemSafeResult?.item_skill_type || DEFAULT_SKILL_TYPE,
+      created_at: createdAt,
+    });
   }
+  const error = buildMappedError({ ...itemSafeResult, failure_reason: "EMPTY_OUTPUT" }, createdAt);
 
-  return {
+  return rerunPolicy.ensureItemRetryMetadata({
     ...base,
     status: "failed",
     output_count: 0,
     safe_outputs: { images: [], assets: [] },
     output_assets: [],
     failure_reason: "EMPTY_OUTPUT",
-    error: buildMappedError({ ...itemSafeResult, failure_reason: "EMPTY_OUTPUT" }, createdAt),
-    retryable: Boolean(itemSafeResult?.retryable),
+    error,
+    retryable: error.retryable,
+    retry_decision: error.retry_decision,
+    rerun_allowed_automatically: error.rerun_allowed_automatically,
     failure_review: buildDefaultFailureReview(itemSafeResult),
-  };
+  }, {
+    provider: DEFAULT_PROVIDER,
+    skill: itemSafeResult?.item_skill_type || DEFAULT_SKILL_TYPE,
+    created_at: createdAt,
+  });
 }
 
 function buildMappedBatchSafeResult(batchSafeResult, itemMappedResults, options = {}) {
-  const results = Array.isArray(itemMappedResults) ? itemMappedResults : [];
+  const results = (Array.isArray(itemMappedResults) ? itemMappedResults : []).map((item) => rerunPolicy.ensureItemRetryMetadata(item, {
+    provider: DEFAULT_PROVIDER,
+    skill: item?.item_skill_type || DEFAULT_SKILL_TYPE,
+    created_at: options.created_at,
+  }));
   const successItems = results.filter((item) => normalizeItemStatus(item.item_status || item.status) === "success");
   const failedItems = results.filter((item) => normalizeItemStatus(item.item_status || item.status) === "failed");
   const statusCounts = summarizeItemStatuses(results);
@@ -391,20 +408,15 @@ function buildMappedBatchSafeResult(batchSafeResult, itemMappedResults, options 
       item_status: normalizeItemStatus(item.item_status || item.status),
       status: normalizeItemStatus(item.item_status || item.status),
       retryable: Boolean(item.retryable),
+      retry_decision: item.retry_decision || null,
+      rerun_allowed_automatically: Boolean(item.rerun_allowed_automatically),
+      retry_count: Number(item.retry_count || 0),
     })),
     semantic_summary: {
       semantic_warnings: Array.from(new Set(results.flatMap((item) => item.semantic_summary?.semantic_warnings || []))),
     },
-    failed_items: failedItems.map((item) => ({
-      item_id: item.item_id,
-      item_index: item.item_index,
-      item_skill_type: item.item_skill_type,
-      item_status: normalizeItemStatus(item.item_status || item.status),
-      status: normalizeItemStatus(item.item_status || item.status),
-      error: item.error || null,
-      retryable: Boolean(item.retryable),
-      failure_review: item.failure_review,
-    })),
+    failed_items: rerunPolicy.buildFailedItemSummaries(failedItems),
+    ...rerunPolicy.buildBatchRerunFields(results),
     raw_blocked: true,
   };
 }
@@ -436,4 +448,9 @@ module.exports = {
   buildMappedItemSafeResult,
   buildMappedBatchSafeResult,
   diagnoseEmptyOutputMapping,
+  classifyBatchItemError: rerunPolicy.classifyBatchItemError,
+  isRetryableBatchItemError: rerunPolicy.isRetryableBatchItemError,
+  mergeRerunBatchResults: rerunPolicy.mergeRerunBatchResults,
+  buildBatchRerunFields: rerunPolicy.buildBatchRerunFields,
+  buildRerunPolicy: rerunPolicy.buildRerunPolicy,
 };

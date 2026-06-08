@@ -1,6 +1,7 @@
 const { validateBatchPreflight } = require("./batchPreflightValidator");
+const rerunPolicy = require("./batchRerunPolicy");
 
-const SCHEMA_VERSION = "14-5E";
+const SCHEMA_VERSION = "14-5F";
 const DEFAULT_LIMIT_SCOPE = "phase14_mvp_preview_mock_first_controlled_real_run";
 const DEFAULT_SKILL_TYPE = "image_generation";
 const DEFAULT_MOCK_PROVIDER = "mock_batch_image";
@@ -176,14 +177,14 @@ function buildOutputAssets(images, itemId, batchId) {
 }
 
 function buildItemError(item, reason, createdAt, retryable = false) {
-  return {
+  return rerunPolicy.decorateBatchItemError({
     message: reason || "Mock batch item did not complete.",
     raw_status: reason || "mock_failed",
     retryable: Boolean(retryable),
     provider: DEFAULT_MOCK_PROVIDER,
     skill: item?.item_skill_type || DEFAULT_SKILL_TYPE,
     created_at: createdAt,
-  };
+  });
 }
 
 function buildReferenceSummary(item) {
@@ -276,7 +277,7 @@ function buildMockBatchItemResult(item, outcome) {
   const outputAssets = buildOutputAssets(images, itemId, "batch_mock_unknown");
   const error = isSuccess ? null : buildItemError(item, "mock_failed", createdAt, false);
 
-  return {
+  return rerunPolicy.ensureItemRetryMetadata({
     schema_version: SCHEMA_VERSION,
     item_id: itemId,
     item_index: itemIndex,
@@ -300,11 +301,19 @@ function buildMockBatchItemResult(item, outcome) {
     failure_review: failureReview,
     raw_blocked: true,
     updated_at: createdAt,
-  };
+  }, {
+    provider: DEFAULT_MOCK_PROVIDER,
+    skill: item?.item_skill_type || DEFAULT_SKILL_TYPE,
+    created_at: createdAt,
+  });
 }
 
 function buildMockBatchSafeResult(batchTask, itemResults) {
-  const results = Array.isArray(itemResults) ? itemResults : [];
+  const results = (Array.isArray(itemResults) ? itemResults : []).map((item) => rerunPolicy.ensureItemRetryMetadata(item, {
+    provider: DEFAULT_MOCK_PROVIDER,
+    skill: item?.item_skill_type || DEFAULT_SKILL_TYPE,
+    created_at: item?.updated_at,
+  }));
   const successItems = results.filter((item) => normalizeItemStatus(item.item_status || item.status) === "success");
   const failedItems = results.filter((item) => normalizeItemStatus(item.item_status || item.status) === "failed");
   const safeImages = successItems.flatMap((item) => item.safe_outputs && Array.isArray(item.safe_outputs.images) ? item.safe_outputs.images : []);
@@ -334,20 +343,15 @@ function buildMockBatchSafeResult(batchTask, itemResults) {
       item_status: normalizeItemStatus(item.item_status || item.status),
       status: normalizeItemStatus(item.item_status || item.status),
       retryable: Boolean(item.retryable),
+      retry_decision: item.retry_decision || null,
+      rerun_allowed_automatically: Boolean(item.rerun_allowed_automatically),
+      retry_count: Number(item.retry_count || 0),
     })),
     semantic_summary: {
       semantic_warnings: Array.from(new Set(results.flatMap((item) => item.semantic_summary?.semantic_warnings || []))),
     },
-    failed_items: failedItems.map((item) => ({
-      item_id: item.item_id,
-      item_index: item.item_index,
-      item_skill_type: item.item_skill_type,
-      item_status: normalizeItemStatus(item.item_status || item.status),
-      status: normalizeItemStatus(item.item_status || item.status),
-      error: item.error || null,
-      retryable: Boolean(item.retryable),
-      failure_review: item.failure_review,
-    })),
+    failed_items: rerunPolicy.buildFailedItemSummaries(failedItems),
+    ...rerunPolicy.buildBatchRerunFields(results),
     raw_blocked: true,
   };
 }
@@ -402,7 +406,13 @@ function runMockBatchImageExecution(batchTask, options = {}) {
       failed_count: rejectedSafeResult.failed_count,
       running_count: 0,
       safe_outputs: rejectedSafeResult.safe_outputs,
+      output_assets: rejectedSafeResult.output_assets,
       failed_items: rejectedSafeResult.failed_items,
+      failed_item_ids: rejectedSafeResult.failed_item_ids,
+      retryable_items: rejectedSafeResult.retryable_items,
+      non_retryable_items: rejectedSafeResult.non_retryable_items,
+      manual_review_items: rejectedSafeResult.manual_review_items,
+      rerun_policy: rejectedSafeResult.rerun_policy,
       batch_safe_result: rejectedSafeResult,
       raw_blocked: true,
     };
@@ -430,6 +440,11 @@ function runMockBatchImageExecution(batchTask, options = {}) {
     safe_outputs: batchSafeResult.safe_outputs,
     output_assets: batchSafeResult.output_assets,
     failed_items: batchSafeResult.failed_items,
+    failed_item_ids: batchSafeResult.failed_item_ids,
+    retryable_items: batchSafeResult.retryable_items,
+    non_retryable_items: batchSafeResult.non_retryable_items,
+    manual_review_items: batchSafeResult.manual_review_items,
+    rerun_policy: batchSafeResult.rerun_policy,
     batch_safe_result: batchSafeResult,
     raw_blocked: true,
   };
@@ -441,4 +456,6 @@ module.exports = {
   buildMockBatchItemResult,
   buildMockBatchSafeResult,
   buildMockBatchFailureReview,
+  classifyBatchItemError: rerunPolicy.classifyBatchItemError,
+  mergeRerunBatchResults: rerunPolicy.mergeRerunBatchResults,
 };

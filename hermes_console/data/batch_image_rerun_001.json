@@ -1,0 +1,767 @@
+{
+  "id": "batch_image_rerun_001",
+  "task_id": "batch_image_rerun_001",
+  "title": "Phase 14-5F Failed Item Rerun Demo",
+  "mode": "image",
+  "task_type": "batch_image_generation",
+  "status": "partial_success",
+  "batch_status": "partial_success",
+  "prompt": "Batch rerun fixture with retryable timeout failure and unknown manual-review failure.",
+  "short_task_summary": "Batch rerun: item_002 recovered, item_004 still needs manual review.",
+  "result_description": "Failed-only rerun preserved success items and did not rerun unknown error automatically.",
+  "output_count": 4,
+  "total_items": 4,
+  "success_count": 3,
+  "failed_count": 1,
+  "running_count": 0,
+  "retryable_count": 0,
+  "manual_review_count": 1,
+  "rerun_supported": true,
+  "real_run": false,
+  "manual_gate_confirmed": true,
+  "createdAt": "2026-06-08T11:20:00.000Z",
+  "updatedAt": "2026-06-08T11:20:00.000Z",
+  "loadedAt": "2026-06-08T11:20:00.000Z",
+  "cacheHit": false,
+  "fallbackChain": [
+    "static_batch_rerun_fixture"
+  ],
+  "business_fields": {
+    "business_goal": "Show failed item rerun policy without a queue system or UI rerun button.",
+    "placement_scenario": "Console read-only failed item rerun fixture",
+    "category": "AIGC batch image workflow",
+    "output_aspect_ratio": "9:16",
+    "reference_image_count": 4,
+    "model_selection": "mock batch rerun policy",
+    "candidate_summary": "4 isolated items with one recovered retryable item and one manual-review item.",
+    "execution_summary": "Failed-only rerun updated item_002 and preserved item_001, item_003, and item_004."
+  },
+  "analysis": {
+    "status": "done",
+    "intentSummary": "Failed item rerun policy check.",
+    "referenceSummary": "Each item retains semantic_summary and item_input through merge.",
+    "lockedElements": [
+      "original success items preserved",
+      "manual_review item not auto-rerun",
+      "unknown error requires human review"
+    ]
+  },
+  "manual_gate": {
+    "status": "confirmed",
+    "mode": "policy_fixture",
+    "scope": "batch_image",
+    "output_count": 4,
+    "confirmed_at": "2026-06-08T11:20:00.000Z",
+    "confirmed_by": "local_user",
+    "note": "Fixture is read-only and does not trigger real-run."
+  },
+  "execution": {
+    "status": "done",
+    "progress": 100,
+    "message": "Batch rerun policy fixture loaded."
+  },
+  "rerun_source_result": {
+    "schema_version": "14-5F",
+    "batch_id": "batch_image_rerun_001",
+    "ok": true,
+    "status": "partial_success",
+    "batch_status": "partial_success",
+    "total_items": 4,
+    "success_count": 2,
+    "failed_count": 2,
+    "running_count": 0,
+    "failed_item_ids": [
+      "item_002",
+      "item_004"
+    ],
+    "retryable_items": [
+      "item_002"
+    ],
+    "non_retryable_items": [],
+    "manual_review_items": [
+      "item_004"
+    ],
+    "retryable_count": 1,
+    "manual_review_count": 1,
+    "rerun_policy": {
+      "supported": true,
+      "modes": [
+        "failed_only",
+        "selected_items"
+      ],
+      "default_mode": "failed_only",
+      "selected_item_ids": [],
+      "auto_rerun_allowed_for": [
+        "retryable_items"
+      ],
+      "manual_review_required_for": [
+        "manual_review_items"
+      ],
+      "notes": "Phase 14-5F supports data-level rerun policy and mock rerun validation. Full UI rerun action is not implemented in this phase."
+    }
+  },
+  "rerun_attempt_result": {
+    "schema_version": "14-5F",
+    "batch_id": "batch_image_rerun_001",
+    "mode": "failed_only",
+    "selected_item_ids": [
+      "item_002"
+    ],
+    "items": [
+      {
+        "schema_version": "14-5F",
+        "item_id": "item_002",
+        "item_index": 1,
+        "item_skill_type": "image_generation",
+        "item_status": "success",
+        "status": "success",
+        "input_summary": "Isolated retryable item 002 prompt.",
+        "safe_outputs": {
+          "images": [
+            {
+              "item_id": "item_002",
+              "url": "safe://mock-rerun/item_002.png",
+              "type": "image_link",
+              "aspect_ratio": "9:16"
+            }
+          ],
+          "assets": [
+            {
+              "asset_id": "item_002_asset_001",
+              "asset_type": "image",
+              "url": "safe://mock-rerun/item_002.png",
+              "display_safe": true,
+              "created_by_skill": "image_generation",
+              "source_task_id": "batch_image_rerun_001",
+              "source_item_id": "item_002",
+              "metadata": {}
+            }
+          ]
+        },
+        "output_assets": [
+          {
+            "asset_id": "item_002_asset_001",
+            "asset_type": "image",
+            "url": "safe://mock-rerun/item_002.png",
+            "display_safe": true,
+            "created_by_skill": "image_generation",
+            "source_task_id": "batch_image_rerun_001",
+            "source_item_id": "item_002",
+            "metadata": {}
+          }
+        ],
+        "error": null,
+        "retryable": false,
+        "semantic_summary": {
+          "intent_type": null,
+          "subject_count": null,
+          "product_count": null,
+          "layout": "single_product_vertical_ad",
+          "reference_roles": [
+            "product_identity"
+          ],
+          "locked_elements": [
+            "product_structure"
+          ],
+          "editable_elements": [
+            "background"
+          ],
+          "negative_constraints": [
+            "do_not_change_product_color"
+          ],
+          "semantic_warnings": []
+        },
+        "raw_blocked": true,
+        "updated_at": "2026-06-08T11:20:00.000Z"
+      }
+    ],
+    "raw_blocked": true
+  },
+  "result": {
+    "schema_version": "14-5F",
+    "batch_id": "batch_image_rerun_001",
+    "ok": true,
+    "status": "partial_success",
+    "batch_status": "partial_success",
+    "summary": "Batch: 4 items / 3 success / 1 failed after failed-only rerun.",
+    "total_items": 4,
+    "success_count": 3,
+    "failed_count": 1,
+    "running_count": 0,
+    "failed_item_ids": [
+      "item_004"
+    ],
+    "retryable_items": [],
+    "non_retryable_items": [],
+    "manual_review_items": [
+      "item_004"
+    ],
+    "retryable_count": 0,
+    "non_retryable_count": 0,
+    "manual_review_count": 1,
+    "rerun_policy": {
+      "supported": true,
+      "modes": [
+        "failed_only",
+        "selected_items"
+      ],
+      "default_mode": "failed_only",
+      "selected_item_ids": [
+        "item_002"
+      ],
+      "auto_rerun_allowed_for": [
+        "retryable_items"
+      ],
+      "manual_review_required_for": [
+        "manual_review_items"
+      ],
+      "notes": "Phase 14-5F supports data-level rerun policy and mock rerun validation. Full UI rerun action is not implemented in this phase."
+    },
+    "rerun_merge": {
+      "mode": "failed_only",
+      "selected_item_ids": [
+        "item_002"
+      ],
+      "applied_item_ids": [
+        "item_002"
+      ],
+      "skipped_manual_review_item_ids": [],
+      "preserved_success_item_ids": [
+        "item_001",
+        "item_003"
+      ],
+      "merged_at": "2026-06-08T11:20:00.000Z"
+    },
+    "items": [
+      {
+        "schema_version": "14-5F",
+        "item_id": "item_001",
+        "item_index": 0,
+        "item_skill_type": "image_generation",
+        "item_status": "success",
+        "status": "success",
+        "input_summary": "Isolated item 001 prompt.",
+        "item_input": {
+          "item_id": "item_001",
+          "item_index": 0,
+          "item_prompt": "Isolated item 001 prompt.",
+          "item_references": [
+            {
+              "asset_id": "ref_001",
+              "type": "image",
+              "standard_role": "style_reference"
+            }
+          ],
+          "aspect_ratio": "9:16",
+          "output_count": 1,
+          "constraints": {}
+        },
+        "safe_outputs": {
+          "images": [
+            {
+              "item_id": "item_001",
+              "url": "safe://mock-rerun/item_001.png",
+              "type": "image_link",
+              "aspect_ratio": "9:16"
+            }
+          ],
+          "assets": []
+        },
+        "output_assets": [],
+        "error": null,
+        "retryable": false,
+        "retry_count": 0,
+        "last_error": null,
+        "retry_history": [],
+        "semantic_summary": {
+          "intent_type": null,
+          "subject_count": null,
+          "product_count": null,
+          "layout": null,
+          "reference_roles": [
+            "style_reference"
+          ],
+          "locked_elements": [],
+          "editable_elements": [],
+          "negative_constraints": [],
+          "semantic_warnings": []
+        },
+        "raw_blocked": true
+      },
+      {
+        "schema_version": "14-5F",
+        "item_id": "item_002",
+        "item_index": 1,
+        "item_skill_type": "image_generation",
+        "item_status": "success",
+        "status": "success",
+        "input_summary": "Isolated retryable item 002 prompt.",
+        "item_input": {
+          "item_id": "item_002",
+          "item_index": 1,
+          "item_prompt": "Isolated retryable item 002 prompt.",
+          "item_references": [
+            {
+              "asset_id": "ref_002",
+              "type": "image",
+              "standard_role": "product_identity"
+            }
+          ],
+          "aspect_ratio": "9:16",
+          "output_count": 1,
+          "constraints": {}
+        },
+        "safe_outputs": {
+          "images": [
+            {
+              "item_id": "item_002",
+              "url": "safe://mock-rerun/item_002.png",
+              "type": "image_link",
+              "aspect_ratio": "9:16"
+            }
+          ],
+          "assets": [
+            {
+              "asset_id": "item_002_asset_001",
+              "asset_type": "image",
+              "url": "safe://mock-rerun/item_002.png",
+              "display_safe": true,
+              "created_by_skill": "image_generation",
+              "source_task_id": "batch_image_rerun_001",
+              "source_item_id": "item_002",
+              "metadata": {}
+            }
+          ]
+        },
+        "output_assets": [
+          {
+            "asset_id": "item_002_asset_001",
+            "asset_type": "image",
+            "url": "safe://mock-rerun/item_002.png",
+            "display_safe": true,
+            "created_by_skill": "image_generation",
+            "source_task_id": "batch_image_rerun_001",
+            "source_item_id": "item_002",
+            "metadata": {}
+          }
+        ],
+        "error": null,
+        "retryable": false,
+        "retry_count": 1,
+        "last_error": {
+          "message": "Provider timeout while generating item_002.",
+          "raw_status": "provider_timeout",
+          "retryable": true,
+          "retry_decision": "auto_retry_allowed",
+          "rerun_allowed_automatically": true,
+          "provider": "mock_batch_image",
+          "skill": "image_generation",
+          "created_at": "2026-06-08T11:10:00.000Z"
+        },
+        "last_rerun_at": "2026-06-08T11:20:00.000Z",
+        "retry_history": [
+          {
+            "attempt": 1,
+            "status": "failed",
+            "message": "Provider timeout while generating item_002.",
+            "raw_status": "provider_timeout",
+            "retryable": true,
+            "retry_decision": "auto_retry_allowed",
+            "rerun_allowed_automatically": true,
+            "created_at": "2026-06-08T11:10:00.000Z"
+          },
+          {
+            "attempt": 2,
+            "status": "success",
+            "created_at": "2026-06-08T11:20:00.000Z"
+          }
+        ],
+        "semantic_summary": {
+          "intent_type": null,
+          "subject_count": null,
+          "product_count": null,
+          "layout": "single_product_vertical_ad",
+          "reference_roles": [
+            "product_identity"
+          ],
+          "locked_elements": [
+            "product_structure"
+          ],
+          "editable_elements": [
+            "background"
+          ],
+          "negative_constraints": [
+            "do_not_change_product_color"
+          ],
+          "semantic_warnings": []
+        },
+        "raw_blocked": true
+      },
+      {
+        "schema_version": "14-5F",
+        "item_id": "item_003",
+        "item_index": 2,
+        "item_skill_type": "image_generation",
+        "item_status": "success",
+        "status": "success",
+        "input_summary": "Isolated item 003 prompt.",
+        "item_input": {
+          "item_id": "item_003",
+          "item_index": 2,
+          "item_prompt": "Isolated item 003 prompt.",
+          "item_references": [
+            {
+              "asset_id": "ref_003",
+              "type": "image",
+              "standard_role": "layout_reference"
+            }
+          ],
+          "aspect_ratio": "9:16",
+          "output_count": 1,
+          "constraints": {}
+        },
+        "safe_outputs": {
+          "images": [
+            {
+              "item_id": "item_003",
+              "url": "safe://mock-rerun/item_003.png",
+              "type": "image_link",
+              "aspect_ratio": "9:16"
+            }
+          ],
+          "assets": []
+        },
+        "output_assets": [],
+        "error": null,
+        "retryable": false,
+        "retry_count": 0,
+        "last_error": null,
+        "retry_history": [],
+        "semantic_summary": {
+          "intent_type": null,
+          "subject_count": null,
+          "product_count": null,
+          "layout": null,
+          "reference_roles": [
+            "layout_reference"
+          ],
+          "locked_elements": [],
+          "editable_elements": [],
+          "negative_constraints": [],
+          "semantic_warnings": []
+        },
+        "raw_blocked": true
+      },
+      {
+        "schema_version": "14-5F",
+        "item_id": "item_004",
+        "item_index": 3,
+        "item_skill_type": "image_generation",
+        "item_status": "failed",
+        "status": "failed",
+        "input_summary": "Isolated unknown-error item 004 prompt.",
+        "item_input": {
+          "item_id": "item_004",
+          "item_index": 3,
+          "item_prompt": "Isolated unknown-error item 004 prompt.",
+          "item_references": [
+            {
+              "asset_id": "ref_004",
+              "type": "image",
+              "standard_role": "lighting_reference"
+            }
+          ],
+          "aspect_ratio": "9:16",
+          "output_count": 1,
+          "constraints": {}
+        },
+        "safe_outputs": {
+          "images": [],
+          "assets": []
+        },
+        "output_assets": [],
+        "error": {
+          "message": "unknown provider response",
+          "raw_status": "unknown",
+          "retryable": false,
+          "retry_decision": "manual_review_required",
+          "rerun_allowed_automatically": false,
+          "retry_reason": "unknown",
+          "provider": "mock_batch_image",
+          "skill": "image_generation",
+          "created_at": "2026-06-08T11:10:00.000Z"
+        },
+        "retryable": false,
+        "retry_decision": "manual_review_required",
+        "rerun_allowed_automatically": false,
+        "retry_count": 0,
+        "last_error": {
+          "message": "unknown provider response",
+          "raw_status": "unknown",
+          "retryable": false,
+          "retry_decision": "manual_review_required",
+          "rerun_allowed_automatically": false,
+          "retry_reason": "unknown",
+          "provider": "mock_batch_image",
+          "skill": "image_generation",
+          "created_at": "2026-06-08T11:10:00.000Z"
+        },
+        "retry_history": [
+          {
+            "attempt": 1,
+            "status": "failed",
+            "message": "unknown provider response",
+            "raw_status": "unknown",
+            "retryable": false,
+            "retry_decision": "manual_review_required",
+            "rerun_allowed_automatically": false,
+            "created_at": "2026-06-08T11:10:00.000Z"
+          }
+        ],
+        "semantic_summary": {
+          "intent_type": null,
+          "subject_count": null,
+          "product_count": null,
+          "layout": null,
+          "reference_roles": [
+            "lighting_reference"
+          ],
+          "locked_elements": [],
+          "editable_elements": [],
+          "negative_constraints": [],
+          "semantic_warnings": []
+        },
+        "raw_blocked": true
+      }
+    ],
+    "item_statuses": [
+      {
+        "item_id": "item_001",
+        "item_index": 0,
+        "item_status": "success",
+        "status": "success",
+        "retryable": false,
+        "retry_decision": null,
+        "rerun_allowed_automatically": false,
+        "retry_count": 0
+      },
+      {
+        "item_id": "item_002",
+        "item_index": 1,
+        "item_status": "success",
+        "status": "success",
+        "retryable": false,
+        "retry_decision": null,
+        "rerun_allowed_automatically": false,
+        "retry_count": 1
+      },
+      {
+        "item_id": "item_003",
+        "item_index": 2,
+        "item_status": "success",
+        "status": "success",
+        "retryable": false,
+        "retry_decision": null,
+        "rerun_allowed_automatically": false,
+        "retry_count": 0
+      },
+      {
+        "item_id": "item_004",
+        "item_index": 3,
+        "item_status": "failed",
+        "status": "failed",
+        "retryable": false,
+        "retry_decision": "manual_review_required",
+        "rerun_allowed_automatically": false,
+        "retry_count": 0
+      }
+    ],
+    "failed_items": [
+      {
+        "item_id": "item_004",
+        "item_index": 3,
+        "item_skill_type": "image_generation",
+        "item_status": "failed",
+        "status": "failed",
+        "error": {
+          "message": "unknown provider response",
+          "raw_status": "unknown",
+          "retryable": false,
+          "retry_decision": "manual_review_required",
+          "rerun_allowed_automatically": false,
+          "retry_reason": "unknown",
+          "provider": "mock_batch_image",
+          "skill": "image_generation",
+          "created_at": "2026-06-08T11:10:00.000Z"
+        },
+        "retryable": false,
+        "retry_decision": "manual_review_required",
+        "rerun_allowed_automatically": false,
+        "retry_count": 0,
+        "last_error": {
+          "message": "unknown provider response",
+          "raw_status": "unknown",
+          "retryable": false,
+          "retry_decision": "manual_review_required",
+          "rerun_allowed_automatically": false,
+          "retry_reason": "unknown",
+          "provider": "mock_batch_image",
+          "skill": "image_generation",
+          "created_at": "2026-06-08T11:10:00.000Z"
+        },
+        "failure_review": {
+          "summary": "Unknown provider response requires manual review.",
+          "safe_reason": "UNKNOWN",
+          "next_action": "Human decision required before any selected-item rerun.",
+          "retryable": false,
+          "error_codes": [
+            "UNKNOWN"
+          ]
+        }
+      }
+    ],
+    "safe_outputs": {
+      "images": [
+        {
+          "item_id": "item_001",
+          "url": "safe://mock-rerun/item_001.png",
+          "type": "image_link",
+          "aspect_ratio": "9:16"
+        },
+        {
+          "item_id": "item_002",
+          "url": "safe://mock-rerun/item_002.png",
+          "type": "image_link",
+          "aspect_ratio": "9:16"
+        },
+        {
+          "item_id": "item_003",
+          "url": "safe://mock-rerun/item_003.png",
+          "type": "image_link",
+          "aspect_ratio": "9:16"
+        }
+      ],
+      "assets": [
+        {
+          "asset_id": "item_002_asset_001",
+          "asset_type": "image",
+          "url": "safe://mock-rerun/item_002.png",
+          "display_safe": true,
+          "created_by_skill": "image_generation",
+          "source_task_id": "batch_image_rerun_001",
+          "source_item_id": "item_002",
+          "metadata": {}
+        }
+      ]
+    },
+    "output_assets": [
+      {
+        "asset_id": "item_002_asset_001",
+        "asset_type": "image",
+        "url": "safe://mock-rerun/item_002.png",
+        "display_safe": true,
+        "created_by_skill": "image_generation",
+        "source_task_id": "batch_image_rerun_001",
+        "source_item_id": "item_002",
+        "metadata": {}
+      }
+    ],
+    "semantic_summary": {
+      "intent_type": null,
+      "subject_count": null,
+      "product_count": null,
+      "layout": null,
+      "reference_roles": [],
+      "locked_elements": [],
+      "editable_elements": [],
+      "negative_constraints": [],
+      "semantic_warnings": []
+    },
+    "raw_blocked": true,
+    "updated_at": "2026-06-08T11:20:00.000Z"
+  },
+  "safe_adapter_result": {
+    "schema_version": "14-5F",
+    "batch_id": "batch_image_rerun_001",
+    "ok": true,
+    "batch_status": "partial_success",
+    "status": "partial_success",
+    "total_items": 4,
+    "success_count": 3,
+    "failed_count": 1,
+    "running_count": 0,
+    "retryable_count": 0,
+    "manual_review_count": 1,
+    "items": [],
+    "failed_items": [
+      {
+        "item_id": "item_004",
+        "item_status": "failed",
+        "status": "failed",
+        "retryable": false,
+        "retry_decision": "manual_review_required",
+        "rerun_allowed_automatically": false
+      }
+    ],
+    "failed_item_ids": [
+      "item_004"
+    ],
+    "retryable_items": [],
+    "non_retryable_items": [],
+    "manual_review_items": [
+      "item_004"
+    ],
+    "rerun_policy": {
+      "supported": true,
+      "modes": [
+        "failed_only",
+        "selected_items"
+      ],
+      "default_mode": "failed_only",
+      "selected_item_ids": [
+        "item_002"
+      ],
+      "auto_rerun_allowed_for": [
+        "retryable_items"
+      ],
+      "manual_review_required_for": [
+        "manual_review_items"
+      ],
+      "notes": "Phase 14-5F supports data-level rerun policy and mock rerun validation. Full UI rerun action is not implemented in this phase."
+    },
+    "safe_outputs": {
+      "images": [],
+      "assets": []
+    },
+    "raw_blocked": true,
+    "updated_at": "2026-06-08T11:20:00.000Z"
+  },
+  "failure_review": {
+    "status": "needs_review",
+    "stage": "batch_rerun_policy",
+    "failure_type": "manual_review_required",
+    "severity": "warning",
+    "business_impact": "Recovered item_002 can be used; item_004 still needs human review.",
+    "summary": "Failed-only rerun recovered the retryable item and skipped the unknown error item.",
+    "possible_causes": [
+      "Unknown provider response may indicate invalid input, schema drift, adapter bug, or unsafe state."
+    ],
+    "next_steps": [
+      "Inspect item_004 last_error before any selected-item rerun.",
+      "Use manual confirmation before rerunning manual_review_items."
+    ],
+    "manual_actions": [
+      "Review item_004 error and item_input."
+    ],
+    "blocked_actions": [
+      "No automatic retry for unknown error.",
+      "No UI rerun button in Phase 14-5F."
+    ],
+    "safe_log_status": {
+      "logsAvailable": false,
+      "executionPlanAvailable": true,
+      "debugArtifactAvailable": false
+    },
+    "loadedAt": "2026-06-08T11:20:00.000Z"
+  }
+}

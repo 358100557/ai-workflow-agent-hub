@@ -3,10 +3,11 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 const { validateBatchPreflight } = require("./batchPreflightValidator");
 const { mapItemSafeImageOutputs } = require("./batchImageSafeOutputMapper");
+const rerunPolicy = require("./batchRerunPolicy");
 
 const WORKSPACE_ROOT = path.resolve(__dirname, "..");
 const BATCH_ID = "batch_image_demo_001";
-const SCHEMA_VERSION = "14-4A";
+const SCHEMA_VERSION = "14-5F";
 const LIMIT_SCOPE = "phase14_mvp_preview_mock_first_controlled_real_run";
 const REFERENCE_LIMIT_SCOPE = "phase14_3b_reference_semantics_schema_preflight_mock";
 const BATCH_DATA_ROOT = path.resolve(WORKSPACE_ROOT, "hermes_console", "data", "batch_real_runs", BATCH_ID);
@@ -192,15 +193,15 @@ function buildOutputAssets(images, itemId, batchId) {
   }));
 }
 
-function buildItemError(item, reason, createdAt, retryable = false) {
-  return {
+function buildItemError(item, reason, createdAt, retryable) {
+  return rerunPolicy.decorateBatchItemError({
     message: reason || "Controlled batch item did not complete.",
     raw_status: reason || "failed",
-    retryable: Boolean(retryable),
+    retryable: typeof retryable === "boolean" ? retryable : undefined,
     provider: LOCAL_PROVIDER_ALIAS,
     skill: item?.item_skill_type || DEFAULT_SKILL_TYPE,
     created_at: createdAt,
-  };
+  });
 }
 
 function buildReferenceSummary(item) {
@@ -465,6 +466,10 @@ function summarizePreflight(result) {
 }
 
 function buildFailureReview(item, reason) {
+  const retryable = rerunPolicy.isRetryableBatchItemError({
+    raw_status: reason || "SAFE_BATCH_ITEM_REAL_RUN_FAILED",
+    message: reason || "SAFE_BATCH_ITEM_REAL_RUN_FAILED",
+  });
   return {
     schema_version: SCHEMA_VERSION,
     item_id: item.item_id,
@@ -473,7 +478,7 @@ function buildFailureReview(item, reason) {
       summary: "Controlled batch item did not complete.",
       safe_reason: reason || "SAFE_BATCH_ITEM_REAL_RUN_FAILED",
       next_action: "Review the item prompt and safe execution settings before any future controlled rerun.",
-      retryable: false,
+      retryable,
       error_codes: [reason || "SAFE_BATCH_ITEM_REAL_RUN_FAILED"],
     },
     raw_blocked: true,
@@ -491,7 +496,7 @@ function buildSuccessItemResult(item, safeImageUrl, finishedAt) {
     },
   ];
   const outputAssets = buildOutputAssets(images, item.item_id, BATCH_ID);
-  return {
+  return rerunPolicy.ensureItemRetryMetadata({
     schema_version: SCHEMA_VERSION,
     item_id: item.item_id,
     item_index: item.item_index,
@@ -516,14 +521,19 @@ function buildSuccessItemResult(item, safeImageUrl, finishedAt) {
     failure_review: null,
     raw_blocked: true,
     updated_at: finishedAt,
-  };
+  }, {
+    provider: LOCAL_PROVIDER_ALIAS,
+    skill: item.item_skill_type || DEFAULT_SKILL_TYPE,
+    created_at: finishedAt,
+  });
 }
 
 function buildFailedItemResult(item, failureReview, finishedAt) {
   const contextIsolation = buildContextIsolation(item);
   const reason = failureReview?.failure_review?.safe_reason || "SAFE_BATCH_ITEM_REAL_RUN_FAILED";
-  const error = buildItemError(item, reason, finishedAt, Boolean(failureReview?.failure_review?.retryable));
-  return {
+  const reviewRetryable = failureReview?.failure_review?.retryable === true ? true : undefined;
+  const error = buildItemError(item, reason, finishedAt, reviewRetryable);
+  return rerunPolicy.ensureItemRetryMetadata({
     schema_version: SCHEMA_VERSION,
     item_id: item.item_id,
     item_index: item.item_index,
@@ -548,7 +558,11 @@ function buildFailedItemResult(item, failureReview, finishedAt) {
     failure_review: failureReview.failure_review,
     raw_blocked: true,
     updated_at: finishedAt,
-  };
+  }, {
+    provider: LOCAL_PROVIDER_ALIAS,
+    skill: item.item_skill_type || DEFAULT_SKILL_TYPE,
+    created_at: finishedAt,
+  });
 }
 
 function runSingleImageItem(item) {
@@ -622,12 +636,17 @@ function runSingleImageItem(item) {
 }
 
 function buildBatchSafeResult(batchTask, itemResults) {
-  const successItems = itemResults.filter((item) => normalizeItemStatus(item.item_status || item.status) === "success");
-  const failedItems = itemResults.filter((item) => normalizeItemStatus(item.item_status || item.status) === "failed");
-  const statusCounts = summarizeItemStatuses(itemResults);
+  const normalizedItemResults = itemResults.map((item) => rerunPolicy.ensureItemRetryMetadata(item, {
+    provider: LOCAL_PROVIDER_ALIAS,
+    skill: item?.item_skill_type || DEFAULT_SKILL_TYPE,
+    created_at: item?.updated_at,
+  }));
+  const successItems = normalizedItemResults.filter((item) => normalizeItemStatus(item.item_status || item.status) === "success");
+  const failedItems = normalizedItemResults.filter((item) => normalizeItemStatus(item.item_status || item.status) === "failed");
+  const statusCounts = summarizeItemStatuses(normalizedItemResults);
   const batchStatus = batchStatusFromCounts(statusCounts);
   const status = legacyStatusFromBatchStatus(batchStatus);
-  const safeImages = successItems.flatMap((item) => item.safe_outputs.images || []);
+  const safeImages = successItems.flatMap((item) => item.safe_outputs?.images || []);
   const outputAssets = buildOutputAssets(safeImages, "batch", batchTask.batch_id);
   return {
     schema_version: SCHEMA_VERSION,
@@ -644,26 +663,21 @@ function buildBatchSafeResult(batchTask, itemResults) {
       assets: outputAssets,
     },
     output_assets: outputAssets,
-    item_statuses: itemResults.map((item) => ({
+    item_statuses: normalizedItemResults.map((item) => ({
       item_id: item.item_id,
       item_index: item.item_index,
       item_status: normalizeItemStatus(item.item_status || item.status),
       status: normalizeItemStatus(item.item_status || item.status),
       retryable: Boolean(item.retryable),
+      retry_decision: item.retry_decision || null,
+      rerun_allowed_automatically: Boolean(item.rerun_allowed_automatically),
+      retry_count: Number(item.retry_count || 0),
     })),
     semantic_summary: {
-      semantic_warnings: Array.from(new Set(itemResults.flatMap((item) => item.semantic_summary?.semantic_warnings || []))),
+      semantic_warnings: Array.from(new Set(normalizedItemResults.flatMap((item) => item.semantic_summary?.semantic_warnings || []))),
     },
-    failed_items: failedItems.map((item) => ({
-      item_id: item.item_id,
-      item_index: item.item_index,
-      item_skill_type: item.item_skill_type,
-      item_status: normalizeItemStatus(item.item_status || item.status),
-      status: normalizeItemStatus(item.item_status || item.status),
-      error: item.error || null,
-      retryable: Boolean(item.retryable),
-      failure_review: item.failure_review,
-    })),
+    failed_items: rerunPolicy.buildFailedItemSummaries(failedItems),
+    ...rerunPolicy.buildBatchRerunFields(normalizedItemResults),
     raw_blocked: true,
     updated_at: nowIso(),
   };
@@ -702,6 +716,14 @@ function writeBatchArtifacts(batchTask, preflightResult, itemResults, batchSafeR
     item_statuses: batchSafeResult.item_statuses,
     semantic_summary: batchSafeResult.semantic_summary,
     failed_items: batchSafeResult.failed_items,
+    failed_item_ids: batchSafeResult.failed_item_ids,
+    retryable_items: batchSafeResult.retryable_items,
+    non_retryable_items: batchSafeResult.non_retryable_items,
+    manual_review_items: batchSafeResult.manual_review_items,
+    retryable_count: batchSafeResult.retryable_count,
+    non_retryable_count: batchSafeResult.non_retryable_count,
+    manual_review_count: batchSafeResult.manual_review_count,
+    rerun_policy: batchSafeResult.rerun_policy,
     raw_blocked: true,
     updated_at: nowIso(),
   };
@@ -715,6 +737,9 @@ function writeBatchArtifacts(batchTask, preflightResult, itemResults, batchSafeR
     success_count: batchSafeResult.success_count,
     failed_count: batchSafeResult.failed_count,
     running_count: batchSafeResult.running_count,
+    retryable_count: batchSafeResult.retryable_count,
+    manual_review_count: batchSafeResult.manual_review_count,
+    rerun_supported: Boolean(batchSafeResult.rerun_policy && batchSafeResult.rerun_policy.supported),
     raw_blocked: true,
     updated_at: nowIso(),
   };
@@ -759,6 +784,8 @@ function main() {
       raw_blocked: true,
       updated_at: nowIso(),
     };
+    const rerunFields = rerunPolicy.buildBatchRerunFields(failedResult.failed_items);
+    Object.assign(failedResult, rerunFields);
     writeBatchArtifacts(batchTask, preflightResult, [], failedResult);
     console.log(JSON.stringify({
       batch_id: batchTask.batch_id,

@@ -1470,6 +1470,8 @@
   function normalizeRecentTask(raw, meta = {}) {
     const status = normalizeTaskStatus(raw.status, raw);
     const outputCount = Number(raw.output_count || raw.outputCount || raw.total_items || raw.totalItems || 0);
+    const retryableCount = Number(raw.retryable_count || raw.retryableCount || 0);
+    const manualReviewCount = Number(raw.manual_review_count || raw.manualReviewCount || 0);
     return {
       id: firstText(raw.id, raw.taskId, raw.task_id),
       title: firstText(raw.title, raw.prompt, raw.raw_input, "\u672a\u547d\u540d\u4efb\u52a1"),
@@ -1493,6 +1495,13 @@
       thumbnailUrl: firstText(raw.thumbnailUrl, raw.thumbnail_url),
       realRun: Boolean(raw.real_run || raw.realRun),
       outputCount: Number.isFinite(outputCount) && outputCount > 0 ? outputCount : 0,
+      batchStatus: firstText(raw.batch_status, raw.batchStatus),
+      totalItems: Number(raw.total_items || raw.totalItems || 0),
+      successCount: Number(raw.success_count || raw.successCount || 0),
+      failedCount: Number(raw.failed_count || raw.failedCount || 0),
+      retryableCount: Number.isFinite(retryableCount) && retryableCount > 0 ? retryableCount : 0,
+      manualReviewCount: Number.isFinite(manualReviewCount) && manualReviewCount > 0 ? manualReviewCount : 0,
+      rerunSupported: Boolean(raw.rerun_supported || raw.rerunSupported || raw.rerun_policy?.supported),
       manualGateConfirmed: Boolean(raw.manual_gate_confirmed || raw.manualGateConfirmed),
       createdAt: firstText(raw.createdAt, raw.created_at),
       updatedAt: firstText(raw.updatedAt, raw.updated_at, raw.createdAt, raw.created_at),
