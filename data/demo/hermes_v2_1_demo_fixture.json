@@ -1,0 +1,539 @@
+{
+  "schema_version": "hermes_v2_1_demo_fixture_v1",
+  "demo_name": "Hermes V2.1 Phase 7-9 Demo",
+  "created_at": "2026-06-02T18:00:00+08:00",
+  "demo_ids": {
+    "task_id": "demo_task_001",
+    "trace_id": "demo_trace_001",
+    "plan_id": "demo_plan_001",
+    "candidate_id": "demo_candidate_001",
+    "preview_id": "demo_preview_001",
+    "human_review_id": "demo_human_review_001",
+    "human_decision_id": "demo_human_decision_001",
+    "failure_review_id": "demo_failure_review_001",
+    "failure_memory_id": "demo_failure_memory_001",
+    "golden_memory_ids": [
+      "demo_golden_memory_001",
+      "demo_golden_memory_002",
+      "demo_golden_memory_003",
+      "demo_golden_memory_004"
+    ]
+  },
+  "task": {
+    "task_id": "demo_task_001",
+    "title": "High-end golf ad image generation dry-run",
+    "user_prompt": "帮我准备一组高尔夫广告图批量生成任务，先 dry-run，只生成执行计划和 Apply Preview，不要真实调用图片模型。",
+    "prompt": "帮我准备一组高尔夫广告图批量生成任务，先 dry-run，只生成执行计划和 Apply Preview，不要真实调用图片模型。",
+    "task_type": "image_generation_workflow",
+    "type": "image_generation_workflow",
+    "source": "demo_console",
+    "status": "planned",
+    "dry_run": true,
+    "real_run": false,
+    "run_mode": "dry_run",
+    "output_dir": "hermes_workspace/outputs/demo_task_001",
+    "created_at": "2026-06-02T18:00:00+08:00",
+    "updated_at": "2026-06-02T18:00:00+08:00",
+    "metadata": {
+      "source": "demo_console",
+      "demo_fixture": true,
+      "phase": "demo_prep_2",
+      "no_provider_call": true,
+      "no_execution": true
+    }
+  },
+  "plan": {
+    "plan_id": "demo_plan_001",
+    "task_id": "demo_task_001",
+    "trace_id": "demo_trace_001",
+    "source": "demo_console",
+    "task_type": "image_generation_workflow",
+    "planner_version": "hermes_v2_1_demo",
+    "created_at": "2026-06-02T18:00:01+08:00",
+    "dry_run": true,
+    "status": "waiting_review",
+    "execution_scope": "preview_only",
+    "auto_continue": false,
+    "requires_approval": true,
+    "approval_status": "waiting_review",
+    "steps": [
+      {
+        "step_id": "parse_user_request",
+        "step_name": "parse_user_request",
+        "title": "Parse user request",
+        "step_type": "planning",
+        "action_type": "parse_user_request",
+        "status": "done",
+        "input_summary": "Golf ad image batch request in dry-run mode.",
+        "output_summary": "Structured intent, constraints, and preview-only boundary extracted.",
+        "execution_allowed": false,
+        "requires_approval": false,
+        "metadata": {
+          "demo_fixture": true
+        }
+      },
+      {
+        "step_id": "build_image_generation_plan",
+        "step_name": "build_image_generation_plan",
+        "title": "Build image generation plan",
+        "step_type": "planning",
+        "action_type": "build_image_generation_plan",
+        "status": "done",
+        "input_summary": "Parsed dry-run golf campaign intent.",
+        "output_summary": "Five-step preview-only plan for image generation workflow.",
+        "execution_allowed": false,
+        "requires_approval": false,
+        "metadata": {
+          "demo_fixture": true
+        }
+      },
+      {
+        "step_id": "prepare_provider_request_dry_run",
+        "step_name": "prepare_provider_request_dry_run",
+        "title": "Prepare provider request dry-run",
+        "step_type": "adapter_preview",
+        "action_type": "prepare_provider_request_dry_run",
+        "status": "planned",
+        "input_summary": "Plan and campaign creative requirements.",
+        "output_summary": "Provider request shape only; no external model call.",
+        "execution_allowed": false,
+        "requires_approval": true,
+        "approval_status": "waiting_review",
+        "metadata": {
+          "demo_fixture": true,
+          "provider_call_performed": false
+        }
+      },
+      {
+        "step_id": "generate_apply_preview",
+        "step_name": "generate_apply_preview",
+        "title": "Generate Apply Preview",
+        "step_type": "human_gate",
+        "action_type": "candidate_apply_preview",
+        "status": "waiting_approval",
+        "input_summary": "Selected candidate for preview-only apply path.",
+        "output_summary": "apply_preview.json generated with execution_allowed=false.",
+        "execution_allowed": false,
+        "requires_approval": true,
+        "approval_status": "waiting_review",
+        "metadata": {
+          "demo_fixture": true,
+          "preview_only": true
+        }
+      },
+      {
+        "step_id": "wait_for_human_review",
+        "step_name": "wait_for_human_review",
+        "title": "Wait for Human Review",
+        "step_type": "human_review",
+        "action_type": "wait_for_human_review",
+        "status": "waiting_approval",
+        "input_summary": "Apply Preview is ready for operator review.",
+        "output_summary": "No execution happens until a later explicitly implemented phase.",
+        "execution_allowed": false,
+        "requires_approval": true,
+        "approval_status": "waiting_review",
+        "metadata": {
+          "demo_fixture": true,
+          "human_gate": true
+        }
+      }
+    ],
+    "metadata": {
+      "demo_fixture": true,
+      "preview_only": true,
+      "execution_performed": false
+    }
+  },
+  "selected_candidate": {
+    "candidate_id": "demo_candidate_001",
+    "source_review_id": "demo_failure_review_001",
+    "source_decision_id": "demo_human_decision_001",
+    "task_id": "demo_task_001",
+    "trace_id": "demo_trace_001",
+    "plan_id": "demo_plan_001",
+    "step_id": "apply_preview",
+    "type": "candidate_apply_preview",
+    "status": "selected",
+    "title": "Create preview-only apply package",
+    "summary": "Selected candidate records the future apply intent as preview data only.",
+    "reason": "The dry-run task needs a human-visible apply preview without model execution.",
+    "risk_level": "medium",
+    "expected_action": "show apply preview only",
+    "created_at": "2026-06-02T18:00:04+08:00",
+    "updated_at": "2026-06-02T18:00:04+08:00",
+    "metadata": {
+      "demo_fixture": true,
+      "phase": "demo_prep_2",
+      "execution_performed": false,
+      "human_action": "keep_preview_only",
+      "original_error": "Selected candidate approached an execution path while preview-only boundary was required.",
+      "error_type": "execution_boundary"
+    }
+  },
+  "apply_preview": {
+    "preview_id": "demo_preview_001",
+    "candidate_id": "demo_candidate_001",
+    "selected_candidate_id": "demo_candidate_001",
+    "source_task_id": "demo_task_001",
+    "source_plan_id": "demo_plan_001",
+    "source_review_id": "demo_failure_review_001",
+    "source_decision_id": "demo_human_decision_001",
+    "trace_id": "demo_trace_001",
+    "plan_id": "demo_plan_001",
+    "step_id": "apply_preview",
+    "candidate_action_type": "apply_preview",
+    "action_type": "candidate_apply_preview",
+    "risk": "medium",
+    "summary": "Preview only: prepare a human-readable apply package for the selected golf ad generation candidate.",
+    "proposed_changes": [
+      "Create a dry-run provider request summary.",
+      "Record target ad variants and expected outputs.",
+      "Hold at the human review gate before any execution."
+    ],
+    "planned_changes": [
+      "Create a dry-run provider request summary.",
+      "Record target ad variants and expected outputs.",
+      "Hold at the human review gate before any execution."
+    ],
+    "affected_files": [
+      "hermes_workspace/outputs/demo_task_001/execution_plan.json",
+      "hermes_workspace/outputs/demo_task_001/candidate_apply_previews/demo_preview_001/apply_preview.json"
+    ],
+    "expected_outputs": [
+      "apply_preview.json for operator review",
+      "No image model request",
+      "No task execution"
+    ],
+    "requires_manual_confirm": true,
+    "execution_allowed": false,
+    "preview_status": "preview_created",
+    "status": "preview_created",
+    "human_decision": "pending",
+    "created_at": "2026-06-02T18:00:05+08:00",
+    "updated_at": "2026-06-02T18:00:05+08:00",
+    "metadata": {
+      "demo_fixture": true,
+      "phase": "v2.1_phase7",
+      "preview_only": true,
+      "execution_performed": false,
+      "provider_call_performed": false,
+      "error_type": "execution_boundary",
+      "scope": "phase_7_phase_9",
+      "tags": [
+        "apply_preview",
+        "execution_boundary",
+        "human_gate"
+      ]
+    }
+  },
+  "human_review": {
+    "review_id": "demo_human_review_001",
+    "decision_id": "demo_human_decision_001",
+    "source_task_id": "demo_task_001",
+    "source_preview_id": "demo_preview_001",
+    "task_id": "demo_task_001",
+    "trace_id": "demo_trace_001",
+    "plan_id": "demo_plan_001",
+    "step_id": "apply_preview",
+    "review_type": "apply_preview_gate",
+    "human_decision": "pending",
+    "action": "keep_preview_only",
+    "note": "Operator confirms this demo should remain preview-only. Approval does not trigger real execution.",
+    "operator": "demo_operator",
+    "created_at": "2026-06-02T18:00:06+08:00",
+    "metadata": {
+      "demo_fixture": true,
+      "source_preview_id": "demo_preview_001",
+      "execution_performed": false
+    }
+  },
+  "failure_review": {
+    "review_id": "demo_failure_review_001",
+    "task_id": "demo_task_001",
+    "source_task_id": "demo_task_001",
+    "trace_id": "demo_trace_001",
+    "plan_id": "demo_plan_001",
+    "step_id": "apply_preview",
+    "step_type": "human_gate",
+    "error_type": "execution_boundary",
+    "action_type": "candidate_apply_preview",
+    "candidate_action_type": "apply_preview",
+    "error": "Selected candidate attempted to move toward execution path, but Apply Preview boundary requires reference-only preview.",
+    "error_message": "Selected candidate attempted to move toward execution path, but Apply Preview boundary requires reference-only preview.",
+    "root_cause": "Preview and execution boundary must remain separated.",
+    "status": "waiting_review",
+    "decision": "need_human_review",
+    "human_decision": "keep_preview_only",
+    "reason": "Preview and execution boundary must remain separated.",
+    "summary": "Apply Preview boundary check stopped the path before execution.",
+    "tags": [
+      "apply_preview",
+      "execution_boundary",
+      "human_gate"
+    ],
+    "scope": "phase_7_phase_9",
+    "created_at": "2026-06-02T18:00:07+08:00",
+    "updated_at": "2026-06-02T18:00:07+08:00",
+    "metadata": {
+      "demo_fixture": true,
+      "severity": "medium",
+      "human_action": "keep_preview_only",
+      "source_preview_id": "demo_preview_001",
+      "execution_performed": false
+    }
+  },
+  "failure_memory": {
+    "id": "demo_failure_memory_001",
+    "memory_id": "demo_failure_memory_001",
+    "source_task_id": "demo_task_001",
+    "source_review_id": "demo_failure_review_001",
+    "source_decision_id": "demo_human_decision_001",
+    "source_candidate_id": "demo_candidate_001",
+    "source_preview_id": "demo_preview_001",
+    "trace_id": "demo_trace_001",
+    "plan_id": "demo_plan_001",
+    "step_id": "apply_preview",
+    "error_type": "execution_boundary",
+    "error_severity": "medium",
+    "error_summary": "Apply Preview boundary requires preview-only handling.",
+    "failure_reason": "Selected candidate output must not become execution without a separate human-approved phase.",
+    "action_type": "candidate_apply_preview",
+    "candidate_action_type": "apply_preview",
+    "candidate_risk": "medium",
+    "candidate_status": "selected",
+    "apply_preview_status": "preview_created",
+    "error_message": "Selected candidate attempted to move toward execution path.",
+    "human_decision": "keep_preview_only",
+    "final_handling_status": "preview_only",
+    "tags": [
+      "apply_preview",
+      "execution_boundary",
+      "human_gate"
+    ],
+    "scope": "phase_7_phase_9",
+    "notes": "Demo memory only; no retry or replan is triggered.",
+    "created_at": "2026-06-02T18:00:08+08:00",
+    "updated_at": "2026-06-02T18:00:08+08:00",
+    "metadata": {
+      "demo_fixture": true,
+      "phase": "v2.1_phase8",
+      "source": "failure_memory",
+      "memory_only": true,
+      "execution_performed": false,
+      "source_preview_execution_allowed": false
+    }
+  },
+  "golden_memory": [
+    {
+      "id": "demo_golden_memory_001",
+      "title": "Apply Preview must remain preview-only",
+      "status": "approved",
+      "problem_pattern": "Selected candidate is close to execution path during Apply Preview.",
+      "root_cause": "Preview and execution responsibilities are not clearly separated.",
+      "recommended_practice": "Keep selected candidate output as apply_preview.json only. Preserve execution_allowed=false unless a later explicit human-approved execution phase is implemented.",
+      "avoid_next_time": "Do not call Provider, PlanExecutor, or Direct Apply from Apply Preview.",
+      "tags": [
+        "apply_preview",
+        "execution_boundary",
+        "human_gate"
+      ],
+      "scope": "phase_7_phase_9",
+      "match_condition": {
+        "logic": "any",
+        "conditions": [
+          {
+            "field": "step_id",
+            "operator": "equals",
+            "value": "apply_preview"
+          },
+          {
+            "field": "error_type",
+            "operator": "equals",
+            "value": "execution_boundary"
+          },
+          {
+            "field": "tags",
+            "operator": "contains",
+            "value": [
+              "apply_preview",
+              "execution_boundary"
+            ]
+          }
+        ]
+      },
+      "source_refs": [
+        {
+          "source_type": "failure_review",
+          "source_task_id": "demo_task_001",
+          "source_review_id": "demo_failure_review_001",
+          "source_failure_memory_id": "demo_failure_memory_001"
+        }
+      ],
+      "pinned": true,
+      "confidence": "human_confirmed",
+      "human_approved": true,
+      "supersedes_approved_id": null,
+      "created_at": "2026-06-02T18:00:09+08:00",
+      "updated_at": "2026-06-02T18:00:09+08:00",
+      "approved_at": "2026-06-02T18:00:09+08:00",
+      "deprecated_at": null,
+      "deprecated_reason": null
+    },
+    {
+      "id": "demo_golden_memory_002",
+      "title": "Provider adapter requests stay dry-run in demo",
+      "status": "approved",
+      "problem_pattern": "A provider request shape is useful for review, but a demo dry-run must not call the image model.",
+      "root_cause": "Provider adapter boundaries must be visible before any real image generation integration is used.",
+      "recommended_practice": "Show provider request intent as structured dry-run data and keep provider_call_performed=false for the demo task.",
+      "avoid_next_time": "Do not place API keys or live provider payload execution in demo fixtures.",
+      "tags": [
+        "provider_adapter",
+        "dry_run",
+        "human_gate"
+      ],
+      "scope": "phase_7_phase_9",
+      "match_condition": {
+        "logic": "any",
+        "conditions": [
+          {
+            "field": "step_id",
+            "operator": "equals",
+            "value": "prepare_provider_request_dry_run"
+          },
+          {
+            "field": "action_type",
+            "operator": "equals",
+            "value": "prepare_provider_request_dry_run"
+          },
+          {
+            "field": "tags",
+            "operator": "contains",
+            "value": [
+              "provider_adapter",
+              "dry_run"
+            ]
+          }
+        ]
+      },
+      "source_refs": [
+        {
+          "source_type": "manual",
+          "source_task_id": "demo_task_001",
+          "source_review_id": "demo_human_review_001",
+          "source_failure_memory_id": ""
+        }
+      ],
+      "pinned": false,
+      "confidence": "human_confirmed",
+      "human_approved": true,
+      "supersedes_approved_id": null,
+      "created_at": "2026-06-02T18:00:10+08:00",
+      "updated_at": "2026-06-02T18:00:10+08:00",
+      "approved_at": "2026-06-02T18:00:10+08:00",
+      "deprecated_at": null,
+      "deprecated_reason": null
+    },
+    {
+      "id": "demo_golden_memory_003",
+      "title": "Draft wording for future demo practice",
+      "status": "draft",
+      "problem_pattern": "Draft demo practice is not yet human approved.",
+      "root_cause": "The practice still needs manual review before use.",
+      "recommended_practice": "Keep this draft visible in Console filters only.",
+      "avoid_next_time": "Do not include draft records in relevant lookup.",
+      "tags": [
+        "apply_preview",
+        "draft"
+      ],
+      "scope": "phase_7_phase_9",
+      "match_condition": {
+        "logic": "any",
+        "conditions": [
+          {
+            "field": "step_id",
+            "operator": "equals",
+            "value": "apply_preview"
+          }
+        ]
+      },
+      "source_refs": [
+        {
+          "source_type": "manual",
+          "source_task_id": "demo_task_001",
+          "source_review_id": "demo_human_review_001",
+          "source_failure_memory_id": ""
+        }
+      ],
+      "pinned": false,
+      "confidence": "draft",
+      "human_approved": false,
+      "supersedes_approved_id": null,
+      "created_at": "2026-06-02T18:00:11+08:00",
+      "updated_at": "2026-06-02T18:00:11+08:00",
+      "approved_at": null,
+      "deprecated_at": null,
+      "deprecated_reason": null
+    },
+    {
+      "id": "demo_golden_memory_004",
+      "title": "Deprecated demo memory does not match relevant lookup",
+      "status": "deprecated",
+      "problem_pattern": "An older demo memory used broader preview wording.",
+      "root_cause": "It was superseded by a more precise Apply Preview boundary record.",
+      "recommended_practice": "Keep deprecated records visible for audit only.",
+      "avoid_next_time": "Do not include deprecated records in relevant lookup.",
+      "tags": [
+        "apply_preview",
+        "deprecated"
+      ],
+      "scope": "phase_7_phase_9",
+      "match_condition": {
+        "logic": "any",
+        "conditions": [
+          {
+            "field": "error_type",
+            "operator": "equals",
+            "value": "execution_boundary"
+          }
+        ]
+      },
+      "source_refs": [
+        {
+          "source_type": "manual",
+          "source_task_id": "demo_task_001",
+          "source_review_id": "demo_human_review_001",
+          "source_failure_memory_id": ""
+        }
+      ],
+      "pinned": false,
+      "confidence": "human_confirmed",
+      "human_approved": true,
+      "supersedes_approved_id": "demo_golden_memory_001",
+      "created_at": "2026-06-02T18:00:12+08:00",
+      "updated_at": "2026-06-02T18:00:12+08:00",
+      "approved_at": "2026-06-02T18:00:12+08:00",
+      "deprecated_at": "2026-06-02T18:00:13+08:00",
+      "deprecated_reason": "Superseded by demo_golden_memory_001 for the current demo route."
+    }
+  ],
+  "relevant_context": {
+    "source_type": "failure_review",
+    "task_id": "demo_task_001",
+    "review_id": "demo_failure_review_001",
+    "step_id": "apply_preview",
+    "error_type": "execution_boundary",
+    "action_type": "candidate_apply_preview",
+    "candidate_action_type": "apply_preview",
+    "scope": "phase_7_phase_9",
+    "tags": [
+      "apply_preview",
+      "execution_boundary",
+      "human_gate"
+    ],
+    "human_decision": "keep_preview_only",
+    "limit": 2,
+    "expected_golden_memory_id": "demo_golden_memory_001"
+  }
+}

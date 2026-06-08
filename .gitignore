@@ -26,3 +26,8 @@ hermes_workspace/
 tasks/feishu_inbox/
 tasks/feishu_done/
 tasks/feishu_failed/
+.env
+.env.local
+*.local.env
+config/secrets.local.json
+_snapshots/
