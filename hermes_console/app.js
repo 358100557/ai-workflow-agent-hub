@@ -611,7 +611,184 @@ function statusRowsHtml(display) {
   return `<div class="light-status-grid">${rows.slice(0, 3).join("")}</div>`;
 }
 
+function batchDisplayValue() {
+  return viewModel && viewModel.result && viewModel.result.batchDisplay
+    ? viewModel.result.batchDisplay
+    : { isBatch: false, items: [], failedItems: [], retryableItems: [], manualReviewItems: [] };
+}
+
+function batchStatusLabel(status) {
+  const labels = {
+    all_success: "全部成功",
+    partial_success: "部分成功",
+    failed: "失败",
+    running: "运行中",
+    skipped: "已跳过",
+    created: "已创建",
+  };
+  const normalized = String(status || "").toLowerCase();
+  return labels[normalized] || status || "未知";
+}
+
+function batchItemStatusLabel(item) {
+  const status = String(item && item.status || "").toLowerCase();
+  if (status === "success" || status === "succeeded" || status === "completed" || status === "done") return "成功";
+  if (status === "running" || status === "processing" || status === "queued" || status === "pending") return "运行中";
+  if (status === "skipped") return "已跳过";
+  if (status === "failed" || status === "error" || status === "timeout") {
+    if (item.manualReview) return "失败 / 需人工判断";
+    if (item.nonRetryable) return "失败 / 不可自动重跑";
+    if (item.retryable) return "失败 / 可重跑";
+    return "失败";
+  }
+  return status || "未知";
+}
+
+function batchItemBadgeClass(item) {
+  const status = String(item && item.status || "").toLowerCase();
+  if (item && item.manualReview) return "manual-review";
+  if (item && item.retryable) return "retryable";
+  if (status === "success" || status === "succeeded" || status === "completed" || status === "done") return "success";
+  if (status === "running" || status === "processing" || status === "queued" || status === "pending") return "running";
+  if (status === "failed" || status === "error" || status === "timeout") return "failed";
+  return "neutral";
+}
+
+function batchErrorText(item) {
+  const message = firstDisplayText(
+    item && item.errorMessage,
+    item && item.rawStatus,
+    item && item.retryDecision
+  );
+  if (!message) return "";
+  return message.length > 96 ? `${message.slice(0, 93)}...` : message;
+}
+
+function batchJsonBlock(value) {
+  const text = JSON.stringify(value || {}, null, 2);
+  return `<pre class="batch-json">${escapeText(text)}</pre>`;
+}
+
+function renderBatchSummary(batch) {
+  return `
+    <section class="batch-summary-panel" aria-label="批量结果摘要">
+      <div class="batch-summary-head">
+        <div>
+          <div class="section-subtitle">批量结果</div>
+          <p>状态：${escapeText(batchStatusLabel(batch.batchStatus))}</p>
+        </div>
+      </div>
+      <div class="batch-metric-grid">
+        <span><strong>共</strong>${escapeText(batch.totalItems || 0)} 项</span>
+        <span><strong>成功</strong>${escapeText(batch.successCount || 0)}</span>
+        <span><strong>失败</strong>${escapeText(batch.failedCount || 0)}</span>
+        <span><strong>运行中</strong>${escapeText(batch.runningCount || 0)}</span>
+        <span><strong>可重跑</strong>${escapeText(batch.retryableCount || 0)}</span>
+        <span><strong>需人工判断</strong>${escapeText(batch.manualReviewCount || 0)}</span>
+      </div>
+    </section>
+  `;
+}
+
+function renderBatchRerunHint(batch) {
+  if (!batch.hasRerunPolicy && !batch.retryableCount && !batch.manualReviewCount) return "";
+  return `
+    <div class="batch-rerun-hint">
+      <strong>重跑安全提示</strong>
+      <span>${escapeText(batch.safetyHint || "自动重跑仅适用于明确可重试项；未知错误需人工判断。")}</span>
+    </div>
+  `;
+}
+
+function renderBatchItemList(batch) {
+  const items = Array.isArray(batch.items) ? batch.items : [];
+  if (!items.length) return `<p class="empty-note compact">暂无批量 item 状态</p>`;
+  const limit = Number(batch.itemLimit || 8);
+  const visibleItems = items.slice(0, limit);
+  const hiddenCount = Math.max(0, items.length - visibleItems.length);
+  return `
+    <section class="batch-item-list" aria-label="批量 item 轻量状态">
+      <div class="section-subtitle">Item 状态</div>
+      ${visibleItems.map((item) => `
+        <div class="batch-item-row">
+          <span class="batch-item-id">${escapeText(item.itemId)}</span>
+          <span class="batch-item-badge ${batchItemBadgeClass(item)}">${escapeText(batchItemStatusLabel(item))}</span>
+          <span>输出 ${escapeText(item.outputCount || 0)} 张</span>
+          <span>retry_count: ${escapeText(item.retryCount || 0)}</span>
+          ${batchErrorText(item) ? `<span class="batch-item-error">${escapeText(batchErrorText(item))}</span>` : ""}
+        </div>
+      `).join("")}
+      ${hiddenCount ? `<p class="empty-note compact">还有 ${escapeText(hiddenCount)} 个 item 未展开显示</p>` : ""}
+    </section>
+  `;
+}
+
+function renderBatchFailedItems(batch) {
+  const failedItems = Array.isArray(batch.failedItems) ? batch.failedItems : [];
+  if (!failedItems.length) return "";
+  return `
+    <section class="batch-failed-panel" aria-label="失败项摘要">
+      <div class="section-subtitle">失败项</div>
+      ${failedItems.map((item) => `
+        <div class="batch-failed-row">
+          <span class="batch-item-id">${escapeText(item.itemId)}</span>
+          <span class="batch-item-badge ${batchItemBadgeClass(item)}">${escapeText(batchItemStatusLabel(item).replace("失败 / ", ""))}</span>
+          <span>${escapeText(batchErrorText(item) || "error")}</span>
+        </div>
+      `).join("")}
+    </section>
+  `;
+}
+
+function renderBatchCollapsedDetails(batch) {
+  return `
+    <div class="batch-detail-stack">
+      <details class="details-panel batch-detail-panel">
+        <summary>查看批量详情</summary>
+        ${batchJsonBlock({
+          batch_status: batch.batchStatus,
+          total_items: batch.totalItems,
+          success_count: batch.successCount,
+          failed_count: batch.failedCount,
+          running_count: batch.runningCount,
+          retryable_items: batch.retryableItems || [],
+          manual_review_items: batch.manualReviewItems || [],
+          failed_item_ids: batch.failedItemIds || [],
+        })}
+      </details>
+      <details class="details-panel batch-detail-panel">
+        <summary>查看重跑策略</summary>
+        ${batchJsonBlock(batch.rerunPolicy || {})}
+      </details>
+      <details class="details-panel batch-detail-panel">
+        <summary>查看语义摘要</summary>
+        ${batchJsonBlock(batch.semanticSummary || {})}
+      </details>
+      <details class="details-panel batch-detail-panel">
+        <summary>查看原始 adapter_result</summary>
+        ${batchJsonBlock(batch.adapterResult || {})}
+      </details>
+    </div>
+  `;
+}
+
+function renderBatchLightweightDisplay(batch) {
+  return `
+    <div class="batch-result-lite">
+      ${renderBatchSummary(batch)}
+      ${renderBatchRerunHint(batch)}
+      ${renderBatchItemList(batch)}
+      ${renderBatchFailedItems(batch)}
+      ${renderBatchCollapsedDetails(batch)}
+    </div>
+  `;
+}
+
 function imageResultAreaHtml() {
+  const batch = batchDisplayValue();
+  if (batch && batch.isBatch) {
+    return renderBatchLightweightDisplay(batch);
+  }
   if (viewModel.result && Array.isArray(viewModel.result.items) && viewModel.result.items.length) {
     return `
       <div class="result-grid light-result-grid">

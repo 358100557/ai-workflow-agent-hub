@@ -664,6 +664,238 @@
     return assets;
   }
 
+  function safeBatchDisplayText(value, limit = 140) {
+    if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") return "";
+    const text = String(value).replace(/\s+/g, " ").trim();
+    if (!text) return "";
+    if (/^[a-zA-Z]:[\\/]/.test(text)) return "";
+    if (text.startsWith("\\\\")) return "";
+    if (text.includes("..")) return "";
+    if (/(api[_-]?key|authorization|credential|secret|token|stdout|stderr|raw[_ -]?payload|process\.env|internal[_ -]?path|absolute[_ -]?path|command|cli)/i.test(text)) return "";
+    return text.length > limit ? `${text.slice(0, limit - 3)}...` : text;
+  }
+
+  function toSafeNumber(value, fallback = 0) {
+    const number = Number(value);
+    return Number.isFinite(number) && number >= 0 ? number : fallback;
+  }
+
+  function firstArray(...values) {
+    return values.find((value) => Array.isArray(value)) || [];
+  }
+
+  function safeStringArray(value) {
+    return Array.isArray(value)
+      ? value.map((item) => safeBatchDisplayText(item, 96)).filter(Boolean)
+      : [];
+  }
+
+  function blockedBatchDebugKey(key) {
+    return /^(api[_-]?key|authorization|credential|secret|token|stdout|stderr|raw[_-]?payload|provider_response|request_body|headers|command|cli)$/i.test(String(key || ""));
+  }
+
+  function sanitizeBatchDebugValue(value, depth = 0) {
+    if (depth > 6) return "[trimmed]";
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      return safeBatchDisplayText(value, 320);
+    }
+    if (Array.isArray(value)) {
+      return value.slice(0, 40).map((item) => sanitizeBatchDebugValue(item, depth + 1));
+    }
+    if (isObject(value)) {
+      const safe = {};
+      for (const [key, child] of Object.entries(value)) {
+        if (blockedBatchDebugKey(key)) continue;
+        const safeChild = sanitizeBatchDebugValue(child, depth + 1);
+        if (safeChild !== "" && safeChild !== undefined) safe[key] = safeChild;
+      }
+      return safe;
+    }
+    return undefined;
+  }
+
+  function batchErrorSummary(item) {
+    const error = isObject(item && item.error) ? item.error : isObject(item && item.last_error) ? item.last_error : {};
+    const review = isObject(item && item.failure_review) ? item.failure_review : {};
+    const message = safeBatchDisplayText(
+      error.message ||
+      error.safe_message ||
+      review.safe_reason ||
+      review.summary ||
+      item && item.failure_reason ||
+      "",
+      120
+    );
+    const rawStatus = safeBatchDisplayText(error.raw_status || error.rawStatus || error.status || review.safe_reason || item && item.status || "", 80);
+    const retryDecision = safeBatchDisplayText(error.retry_decision || item && item.retry_decision || "", 80);
+    return {
+      message: message || rawStatus || "error",
+      rawStatus,
+      retryDecision,
+    };
+  }
+
+  function countBatchItemsByStatus(items) {
+    const counts = {
+      total: items.length,
+      success: 0,
+      failed: 0,
+      running: 0,
+    };
+    for (const item of items) {
+      const status = String(item && (item.item_status || item.status) || "").toLowerCase();
+      if (["success", "succeeded", "completed", "done"].includes(status)) counts.success += 1;
+      else if (["failed", "error", "timeout", "cancelled", "canceled"].includes(status)) counts.failed += 1;
+      else if (["running", "processing", "queued", "pending"].includes(status)) counts.running += 1;
+    }
+    return counts;
+  }
+
+  function itemOutputCount(item) {
+    const explicit = Number(item && (item.output_count !== undefined ? item.output_count : item.outputCount));
+    if (Number.isFinite(explicit) && explicit >= 0) return explicit;
+    const images = firstArray(item && item.safe_outputs && item.safe_outputs.images, item && item.safeOutputs && item.safeOutputs.images);
+    const assets = firstArray(item && item.output_assets, item && item.safe_outputs && item.safe_outputs.assets, item && item.safeOutputs && item.safeOutputs.assets);
+    return Math.max(images.length, assets.length);
+  }
+
+  function normalizeBatchItem(item, index, buckets = {}) {
+    const itemId = safeBatchDisplayText(
+      typeof item === "string" || typeof item === "number"
+        ? item
+        : item && (item.item_id || item.itemId || item.id),
+      80
+    ) || `item_${index + 1}`;
+    const status = safeBatchDisplayText(
+      typeof item === "string" || typeof item === "number"
+        ? "failed"
+        : item && (item.item_status || item.itemStatus || item.status),
+      40
+    ) || "created";
+    const error = batchErrorSummary(item || {});
+    const retryDecision = safeBatchDisplayText(
+      item && (item.retry_decision || item.retryDecision) ||
+      error.retryDecision,
+      80
+    );
+    const manualReview = buckets.manualReview.has(itemId) || retryDecision === "manual_review_required";
+    const nonRetryable = buckets.nonRetryable.has(itemId) || retryDecision === "non_retryable";
+    const retryable = !manualReview && !nonRetryable && (
+      buckets.retryable.has(itemId) ||
+      Boolean(item && (item.rerun_allowed_automatically || item.rerunAllowedAutomatically)) ||
+      (item && item.retryable === true && retryDecision !== "manual_review_required")
+    );
+    return {
+      itemId,
+      itemIndex: toSafeNumber(item && item.item_index, index),
+      status,
+      outputCount: itemOutputCount(item || {}),
+      retryable,
+      manualReview,
+      nonRetryable,
+      retryDecision: retryDecision || (manualReview ? "manual_review_required" : retryable ? "auto_retry_allowed" : ""),
+      errorMessage: error.message,
+      rawStatus: error.rawStatus,
+      retryCount: toSafeNumber(item && (item.retry_count !== undefined ? item.retry_count : item.retryCount), 0),
+      semanticSummary: isObject(item && item.semantic_summary) ? sanitizeBatchDebugValue(item.semantic_summary) : {},
+      retryHistory: Array.isArray(item && item.retry_history) ? sanitizeBatchDebugValue(item.retry_history) : [],
+      debugJson: sanitizeBatchDebugValue(item || {}),
+    };
+  }
+
+  function normalizeBatchDisplay(rawTask, normalizedResult) {
+    const raw = isObject(rawTask) ? rawTask : {};
+    const rawResult = isObject(raw.result) ? raw.result : {};
+    const adapterResult = isObject(raw.safe_adapter_result || raw.adapter_result || raw.adapterResult)
+      ? raw.safe_adapter_result || raw.adapter_result || raw.adapterResult
+      : {};
+    const batchId = safeBatchDisplayText(rawResult.batch_id || adapterResult.batch_id || raw.batch_id || raw.batchId, 96);
+    const taskType = firstText(raw.task_type, raw.taskType).toLowerCase();
+    const batchLike = taskType.includes("batch")
+      || Boolean(batchId)
+      || toSafeNumber(rawResult.total_items || adapterResult.total_items || raw.total_items || raw.totalItems, 0) > 0
+      || Array.isArray(rawResult.items)
+      || Array.isArray(adapterResult.items);
+
+    if (!batchLike) {
+      return {
+        isBatch: false,
+        retryableItems: [],
+        nonRetryableItems: [],
+        manualReviewItems: [],
+        items: [],
+        failedItems: [],
+      };
+    }
+
+    const retryableItems = safeStringArray(firstArray(rawResult.retryable_items, adapterResult.retryable_items, raw.retryable_items));
+    const nonRetryableItems = safeStringArray(firstArray(rawResult.non_retryable_items, adapterResult.non_retryable_items, raw.non_retryable_items));
+    const manualReviewItems = safeStringArray(firstArray(rawResult.manual_review_items, adapterResult.manual_review_items, raw.manual_review_items));
+    const buckets = {
+      retryable: new Set(retryableItems),
+      nonRetryable: new Set(nonRetryableItems),
+      manualReview: new Set(manualReviewItems),
+    };
+    const sourceItems = firstArray(rawResult.items, adapterResult.items, rawResult.item_results, adapterResult.item_results, rawResult.item_statuses, adapterResult.item_statuses);
+    const sourceFailedItems = firstArray(rawResult.failed_items, adapterResult.failed_items);
+    const itemSource = sourceItems.length ? sourceItems : sourceFailedItems;
+    const items = itemSource.map((item, index) => normalizeBatchItem(item, index, buckets));
+    const derivedCounts = countBatchItemsByStatus(items.map((item) => ({
+      item_status: item.status,
+      status: item.status,
+    })));
+    const totalItems = toSafeNumber(rawResult.total_items || adapterResult.total_items || raw.total_items || raw.totalItems, derivedCounts.total);
+    const successCount = toSafeNumber(rawResult.success_count || adapterResult.success_count || raw.success_count || raw.successCount, derivedCounts.success);
+    const failedCount = toSafeNumber(rawResult.failed_count || adapterResult.failed_count || raw.failed_count || raw.failedCount, derivedCounts.failed);
+    const runningCount = toSafeNumber(rawResult.running_count || adapterResult.running_count || raw.running_count || raw.runningCount, derivedCounts.running);
+    const failedItemIds = safeStringArray(firstArray(rawResult.failed_item_ids, adapterResult.failed_item_ids))
+      .concat(sourceFailedItems.map((item) => safeBatchDisplayText(
+        typeof item === "string" || typeof item === "number"
+          ? item
+          : item && (item.item_id || item.itemId),
+        80
+      )).filter(Boolean));
+    const failedItems = items.filter((item) => String(item.status || "").toLowerCase() === "failed" || failedItemIds.includes(item.itemId));
+    const displayRetryableItems = Array.from(new Set(retryableItems.concat(
+      items.filter((item) => item.retryable).map((item) => item.itemId)
+    )));
+    const displayNonRetryableItems = Array.from(new Set(nonRetryableItems.concat(
+      items.filter((item) => item.nonRetryable).map((item) => item.itemId)
+    )));
+    const displayManualReviewItems = Array.from(new Set(manualReviewItems.concat(
+      items.filter((item) => item.manualReview).map((item) => item.itemId)
+    )));
+    const batchStatus = safeBatchDisplayText(rawResult.batch_status || adapterResult.batch_status || raw.batch_status || raw.batchStatus || rawResult.status || normalizedResult && normalizedResult.status, 80);
+    const rerunPolicy = isObject(rawResult.rerun_policy || adapterResult.rerun_policy)
+      ? sanitizeBatchDebugValue(rawResult.rerun_policy || adapterResult.rerun_policy)
+      : {};
+
+    return {
+      isBatch: true,
+      batchId,
+      batchStatus,
+      totalItems,
+      successCount,
+      failedCount,
+      runningCount,
+      retryableCount: toSafeNumber(rawResult.retryable_count || adapterResult.retryable_count || raw.retryable_count || raw.retryableCount, displayRetryableItems.length),
+      manualReviewCount: toSafeNumber(rawResult.manual_review_count || adapterResult.manual_review_count || raw.manual_review_count || raw.manualReviewCount, displayManualReviewItems.length),
+      nonRetryableCount: toSafeNumber(rawResult.non_retryable_count || adapterResult.non_retryable_count || raw.non_retryable_count || raw.nonRetryableCount, displayNonRetryableItems.length),
+      retryableItems: displayRetryableItems,
+      nonRetryableItems: displayNonRetryableItems,
+      manualReviewItems: displayManualReviewItems,
+      failedItemIds: Array.from(new Set(failedItemIds.length ? failedItemIds : failedItems.map((item) => item.itemId))),
+      items,
+      failedItems,
+      itemLimit: 8,
+      hasRerunPolicy: Boolean(Object.keys(rerunPolicy).length || displayRetryableItems.length || displayManualReviewItems.length || displayNonRetryableItems.length),
+      rerunPolicy,
+      safetyHint: "自动重跑仅适用于明确可重试项；未知错误需人工判断。",
+      semanticSummary: sanitizeBatchDebugValue(rawResult.semantic_summary || adapterResult.semantic_summary || {}),
+      adapterResult: sanitizeBatchDebugValue(adapterResult),
+    };
+  }
+
   function resultStatus(rawResult, safeOutputs) {
     const rawStatus = firstText(rawResult && rawResult.status, rawResult && rawResult.result_status, rawResult && rawResult.resultStatus).toLowerCase();
     if (!rawStatus) return Object.keys(safeOutputs).length ? "ready" : "empty";
@@ -1396,8 +1628,10 @@
       executionStatus: raw.execution && raw.execution.status,
     });
     const normalizedResult = normalizeResult(raw.result);
+    const batchDisplay = normalizeBatchDisplay(raw, normalizedResult);
     const result = Object.assign(resultViewFromSafeResult(normalizedResult), {
       outputSummary: normalizeTaskOutputs(raw, outputContext),
+      batchDisplay,
     });
     const selectedPreviewId = firstText(raw.selectedPreviewId, raw.selected_preview_id, preview.selectedPreviewId);
     const businessTaskFields = normalizeBusinessTaskFields(raw, { preview, result });
@@ -1919,6 +2153,7 @@
     normalizeResult,
     sanitizeOutputs,
     normalizeTaskOutputs,
+    normalizeBatchDisplay,
     normalizeWorkflowStory,
     normalizeBusinessTaskFields,
     normalizeManualGateState,
