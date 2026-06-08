@@ -9,6 +9,8 @@ const imageArrayPaths = [
 
 const directImageFields = new Set(["image_url", "image_path"]);
 const imageItemFields = new Set(["url", "path", "image_url", "image_path"]);
+const DEFAULT_SKILL_TYPE = "image_generation";
+const DEFAULT_PROVIDER = "safe_output_mapping";
 const blockedPathTerms = [
   "raw_result",
   "raw_status",
@@ -43,6 +45,132 @@ function getImageOutputCandidateFields() {
 
 function isObject(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function compactObject(value) {
+  return Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined));
+}
+
+function truncateText(value, limit = 180) {
+  const text = String(value || "").replace(/\s+/g, " ").trim();
+  return text.length > limit ? `${text.slice(0, limit - 3)}...` : text;
+}
+
+function normalizeItemStatus(status) {
+  const normalized = String(status || "").toLowerCase();
+  if (["success", "succeeded", "completed", "done"].includes(normalized)) return "success";
+  if (["failed", "error", "timeout", "cancelled", "canceled"].includes(normalized)) return "failed";
+  if (["running", "processing"].includes(normalized)) return "running";
+  if (["created", "preview_ready", "waiting_approval", "skipped"].includes(normalized)) return normalized;
+  return "created";
+}
+
+function summarizeItemStatuses(itemResults) {
+  const counts = {
+    total_items: itemResults.length,
+    success_count: 0,
+    failed_count: 0,
+    running_count: 0,
+    skipped_count: 0,
+    pending_count: 0,
+  };
+  for (const item of itemResults) {
+    const status = normalizeItemStatus(item?.item_status || item?.status);
+    if (status === "success") counts.success_count += 1;
+    else if (status === "failed") counts.failed_count += 1;
+    else if (status === "running") counts.running_count += 1;
+    else if (status === "skipped") counts.skipped_count += 1;
+    else counts.pending_count += 1;
+  }
+  return counts;
+}
+
+function batchStatusFromCounts(counts) {
+  if (counts.total_items === 0) return "failed";
+  if (counts.running_count > 0 || counts.pending_count > 0) return "running";
+  if (counts.success_count === counts.total_items) return "all_success";
+  if (counts.failed_count === counts.total_items) return "failed";
+  if (counts.skipped_count === counts.total_items) return "skipped";
+  if (counts.success_count > 0 && (counts.failed_count > 0 || counts.skipped_count > 0)) return "partial_success";
+  return "failed";
+}
+
+function legacyStatusFromBatchStatus(batchStatus) {
+  if (batchStatus === "all_success") return "success";
+  return batchStatus;
+}
+
+function buildOutputAssets(images, itemId, batchId) {
+  return (Array.isArray(images) ? images : []).map((image, index) => compactObject({
+    asset_id: `${itemId || "item"}_asset_${String(index + 1).padStart(3, "0")}`,
+    asset_type: "image",
+    url: image && image.url,
+    path: image && image.path,
+    display_safe: true,
+    created_by_skill: image?.created_by_skill || DEFAULT_SKILL_TYPE,
+    source_task_id: batchId || null,
+    source_item_id: itemId || image?.item_id || null,
+    metadata: {
+      aspect_ratio: image && image.aspect_ratio,
+      source_path: image && image.source_path,
+    },
+  }));
+}
+
+function buildSemanticSummary(itemSafeResult) {
+  const existing = itemSafeResult?.semantic_summary && typeof itemSafeResult.semantic_summary === "object"
+    ? itemSafeResult.semantic_summary
+    : {};
+  const referenceSummary = itemSafeResult?.reference_summary && typeof itemSafeResult.reference_summary === "object"
+    ? itemSafeResult.reference_summary
+    : {};
+  return {
+    intent_type: existing.intent_type || null,
+    subject_count: Number.isFinite(Number(existing.subject_count)) ? Number(existing.subject_count) : null,
+    product_count: Number.isFinite(Number(existing.product_count)) ? Number(existing.product_count) : null,
+    layout: existing.layout || null,
+    reference_roles: Array.isArray(existing.reference_roles) && existing.reference_roles.length
+      ? existing.reference_roles
+      : Array.isArray(referenceSummary.standard_roles) ? referenceSummary.standard_roles : [],
+    locked_elements: Array.isArray(existing.locked_elements) ? existing.locked_elements : [],
+    editable_elements: Array.isArray(existing.editable_elements) ? existing.editable_elements : [],
+    negative_constraints: Array.isArray(existing.negative_constraints) ? existing.negative_constraints : [],
+    semantic_warnings: Array.isArray(existing.semantic_warnings) ? existing.semantic_warnings : [],
+  };
+}
+
+function buildItemInput(itemSafeResult, itemId) {
+  if (isObject(itemSafeResult?.item_input)) return itemSafeResult.item_input;
+  return {
+    item_id: itemId,
+    item_index: itemSafeResult?.item_index ?? null,
+    item_prompt: String(itemSafeResult?.prompt || itemSafeResult?.item_prompt || ""),
+    item_references: Array.isArray(itemSafeResult?.reference_assets) ? itemSafeResult.reference_assets : [],
+    aspect_ratio: itemSafeResult?.aspect_ratio || null,
+    output_count: Number(itemSafeResult?.output_count || 0),
+    constraints: isObject(itemSafeResult?.constraints) ? itemSafeResult.constraints : {},
+  };
+}
+
+function buildMappedError(itemSafeResult, createdAt) {
+  if (itemSafeResult?.error && typeof itemSafeResult.error === "object") {
+    return {
+      message: itemSafeResult.error.message || "Safe output mapping failed.",
+      raw_status: itemSafeResult.error.raw_status || itemSafeResult.error.rawStatus || itemSafeResult.status || "failed",
+      retryable: Boolean(itemSafeResult.error.retryable),
+      provider: itemSafeResult.error.provider || DEFAULT_PROVIDER,
+      skill: itemSafeResult.error.skill || itemSafeResult.item_skill_type || DEFAULT_SKILL_TYPE,
+      created_at: itemSafeResult.error.created_at || itemSafeResult.error.createdAt || createdAt,
+    };
+  }
+  return {
+    message: itemSafeResult?.failure_reason || "No safe image output was available for this item.",
+    raw_status: itemSafeResult?.status || "empty_output",
+    retryable: Boolean(itemSafeResult?.retryable),
+    provider: DEFAULT_PROVIDER,
+    skill: itemSafeResult?.item_skill_type || DEFAULT_SKILL_TYPE,
+    created_at: createdAt,
+  };
 }
 
 function pathHasBlockedTerm(sourcePath) {
@@ -183,11 +311,17 @@ function buildDefaultFailureReview(itemSafeResult) {
 function buildMappedItemSafeResult(itemSafeResult, mappedImages, options = {}) {
   const images = Array.isArray(mappedImages) ? mappedImages : [];
   const itemId = itemSafeResult?.item_id || options.item_id || "item_unknown";
+  const createdAt = options.created_at || new Date().toISOString();
+  const outputAssets = buildOutputAssets(images, itemId, options.batch_id);
   const { failure_reason: _failureReason, ...safeBase } = isObject(itemSafeResult) ? itemSafeResult : {};
   const base = {
     ...safeBase,
     schema_version: options.schema_version || "14-5B",
     item_id: itemId,
+    item_status: images.length > 0 ? "success" : "failed",
+    input_summary: truncateText(itemSafeResult?.input_summary || itemSafeResult?.prompt || itemSafeResult?.item_prompt),
+    item_input: buildItemInput(itemSafeResult, itemId),
+    semantic_summary: buildSemanticSummary(itemSafeResult),
     raw_blocked: true,
   };
 
@@ -196,7 +330,10 @@ function buildMappedItemSafeResult(itemSafeResult, mappedImages, options = {}) {
       ...base,
       status: "success",
       output_count: images.length,
-      safe_outputs: { images },
+      safe_outputs: { images, assets: outputAssets },
+      output_assets: outputAssets,
+      error: null,
+      retryable: false,
       failure_review: null,
       mapping_diagnostics: {
         previous_status: itemSafeResult?.status || null,
@@ -210,35 +347,62 @@ function buildMappedItemSafeResult(itemSafeResult, mappedImages, options = {}) {
     ...base,
     status: "failed",
     output_count: 0,
-    safe_outputs: { images: [] },
+    safe_outputs: { images: [], assets: [] },
+    output_assets: [],
     failure_reason: "EMPTY_OUTPUT",
+    error: buildMappedError({ ...itemSafeResult, failure_reason: "EMPTY_OUTPUT" }, createdAt),
+    retryable: Boolean(itemSafeResult?.retryable),
     failure_review: buildDefaultFailureReview(itemSafeResult),
   };
 }
 
 function buildMappedBatchSafeResult(batchSafeResult, itemMappedResults, options = {}) {
   const results = Array.isArray(itemMappedResults) ? itemMappedResults : [];
-  const successItems = results.filter((item) => item.status === "success");
-  const failedItems = results.filter((item) => item.status === "failed");
-  const status = failedItems.length === 0 ? "success" : successItems.length === 0 ? "failed" : "partial_success";
+  const successItems = results.filter((item) => normalizeItemStatus(item.item_status || item.status) === "success");
+  const failedItems = results.filter((item) => normalizeItemStatus(item.item_status || item.status) === "failed");
+  const statusCounts = summarizeItemStatuses(results);
+  const batchStatus = batchStatusFromCounts(statusCounts);
+  const status = legacyStatusFromBatchStatus(batchStatus);
+  const outputAssets = buildOutputAssets(
+    successItems.flatMap((item) => item.safe_outputs?.images || []),
+    "batch",
+    batchSafeResult?.batch_id || options.batch_id || "batch_unknown"
+  );
 
   return {
     ...(isObject(batchSafeResult) ? batchSafeResult : {}),
     schema_version: options.schema_version || "14-5B",
     batch_id: batchSafeResult?.batch_id || options.batch_id || "batch_unknown",
     ok: status !== "failed",
+    batch_status: batchStatus,
     status,
-    total_items: results.length,
-    success_count: successItems.length,
-    failed_count: failedItems.length,
+    total_items: statusCounts.total_items,
+    success_count: statusCounts.success_count,
+    failed_count: statusCounts.failed_count,
+    running_count: statusCounts.running_count,
     safe_outputs: {
       images: successItems.flatMap((item) => item.safe_outputs?.images || []),
+      assets: outputAssets,
+    },
+    output_assets: outputAssets,
+    item_statuses: results.map((item) => ({
+      item_id: item.item_id,
+      item_index: item.item_index,
+      item_status: normalizeItemStatus(item.item_status || item.status),
+      status: normalizeItemStatus(item.item_status || item.status),
+      retryable: Boolean(item.retryable),
+    })),
+    semantic_summary: {
+      semantic_warnings: Array.from(new Set(results.flatMap((item) => item.semantic_summary?.semantic_warnings || []))),
     },
     failed_items: failedItems.map((item) => ({
       item_id: item.item_id,
       item_index: item.item_index,
       item_skill_type: item.item_skill_type,
-      status: item.status,
+      item_status: normalizeItemStatus(item.item_status || item.status),
+      status: normalizeItemStatus(item.item_status || item.status),
+      error: item.error || null,
+      retryable: Boolean(item.retryable),
       failure_review: item.failure_review,
     })),
     raw_blocked: true,

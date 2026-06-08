@@ -1,0 +1,404 @@
+{
+  "id": "batch_image_stability_001",
+  "task_id": "batch_image_stability_001",
+  "title": "Phase 14-5E Batch Stability Demo",
+  "mode": "image",
+  "task_type": "batch_image_generation",
+  "status": "partial_success",
+  "batch_status": "partial_success",
+  "prompt": "Batch workflow stability fixture with isolated item prompts, item references, partial success, and safe failure review.",
+  "short_task_summary": "Batch: 4 items / 3 success / 1 failed.",
+  "result_description": "Batch: 4 items / 3 success / 1 failed. Safe adapter result contains item status and failure summary.",
+  "output_count": 4,
+  "total_items": 4,
+  "success_count": 3,
+  "failed_count": 1,
+  "running_count": 0,
+  "real_run": false,
+  "manual_gate_confirmed": true,
+  "loadedAt": "2026-06-08T10:30:00.000Z",
+  "cacheHit": false,
+  "fallbackChain": [
+    "static_batch_stability_fixture"
+  ],
+  "business_fields": {
+    "business_goal": "Show that batch image workflow data can represent item-level status, partial success, and safe failure review.",
+    "placement_scenario": "Console read-only batch stability fixture",
+    "category": "AIGC batch image workflow",
+    "output_aspect_ratio": "9:16",
+    "reference_image_count": 4,
+    "model_selection": "controlled batch image adapter",
+    "candidate_summary": "4 isolated batch items.",
+    "execution_summary": "Batch safe result records 3 success items and 1 failed item."
+  },
+  "analysis": {
+    "status": "done",
+    "intentSummary": "Batch image stability check with lightweight semantic fields.",
+    "referenceSummary": "Each item keeps its own item_input and semantic_summary.",
+    "lockedElements": [
+      "batch_id: batch_image_stability_001",
+      "item-level context isolation",
+      "safe_outputs only"
+    ]
+  },
+  "manual_gate": {
+    "status": "confirmed",
+    "mode": "ready_to_execute",
+    "scope": "single_image",
+    "output_count": 1,
+    "confirmed_at": "2026-06-08T10:30:00.000Z",
+    "confirmed_by": "local_user",
+    "note": "Batch fixture is read-only and does not trigger real-run."
+  },
+  "execution": {
+    "status": "done",
+    "progress": 100,
+    "message": "Batch stability fixture loaded."
+  },
+  "result": {
+    "schema_version": "14-5E",
+    "batch_id": "batch_image_stability_001",
+    "ok": true,
+    "status": "partial_success",
+    "batch_status": "partial_success",
+    "summary": "Batch: 4 items / 3 success / 1 failed.",
+    "total_items": 4,
+    "success_count": 3,
+    "failed_count": 1,
+    "running_count": 0,
+    "safe_outputs": {
+      "images": [
+        "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%209%2016'%3E%3Crect%20width='9'%20height='16'%20fill='%230f172a'/%3E%3Cpath%20d='M0%2011h9v5H0z'%20fill='%231d4ed8'/%3E%3Ccircle%20cx='4.5'%20cy='5.5'%20r='2.3'%20fill='%23f97316'/%3E%3Ctext%20x='1'%20y='14'%20fill='white'%20font-size='.75'%3EBATCH%3C/text%3E%3C/svg%3E"
+      ],
+      "assets": [
+        {
+          "asset_id": "batch_image_stability_001_asset_001",
+          "asset_type": "image",
+          "url": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%209%2016'%3E%3Crect%20width='9'%20height='16'%20fill='%230f172a'/%3E%3Cpath%20d='M0%2011h9v5H0z'%20fill='%231d4ed8'/%3E%3Ccircle%20cx='4.5'%20cy='5.5'%20r='2.3'%20fill='%23f97316'/%3E%3Ctext%20x='1'%20y='14'%20fill='white'%20font-size='.75'%3EBATCH%3C/text%3E%3C/svg%3E",
+          "display_safe": true,
+          "created_by_skill": "image_generation",
+          "source_task_id": "batch_image_stability_001",
+          "source_item_id": "item_001",
+          "metadata": {}
+        }
+      ]
+    },
+    "output_assets": [
+      {
+        "asset_id": "batch_image_stability_001_asset_001",
+        "asset_type": "image",
+        "url": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%209%2016'%3E%3Crect%20width='9'%20height='16'%20fill='%230f172a'/%3E%3Cpath%20d='M0%2011h9v5H0z'%20fill='%231d4ed8'/%3E%3Ccircle%20cx='4.5'%20cy='5.5'%20r='2.3'%20fill='%23f97316'/%3E%3Ctext%20x='1'%20y='14'%20fill='white'%20font-size='.75'%3EBATCH%3C/text%3E%3C/svg%3E",
+        "display_safe": true,
+        "created_by_skill": "image_generation",
+        "source_task_id": "batch_image_stability_001",
+        "source_item_id": "item_001",
+        "metadata": {}
+      }
+    ],
+    "item_statuses": [
+      {
+        "item_id": "item_001",
+        "item_index": 0,
+        "item_status": "success",
+        "status": "success",
+        "retryable": false
+      },
+      {
+        "item_id": "item_002",
+        "item_index": 1,
+        "item_status": "success",
+        "status": "success",
+        "retryable": false
+      },
+      {
+        "item_id": "item_003",
+        "item_index": 2,
+        "item_status": "success",
+        "status": "success",
+        "retryable": false
+      },
+      {
+        "item_id": "item_004",
+        "item_index": 3,
+        "item_status": "failed",
+        "status": "failed",
+        "retryable": true
+      }
+    ],
+    "failed_items": [
+      {
+        "item_id": "item_004",
+        "item_index": 3,
+        "item_skill_type": "image_generation",
+        "item_status": "failed",
+        "status": "failed",
+        "error": {
+          "message": "Safe output was empty for this item.",
+          "raw_status": "empty_output",
+          "retryable": true,
+          "provider": "safe_output_mapping",
+          "skill": "image_generation",
+          "created_at": "2026-06-08T10:30:00.000Z"
+        },
+        "retryable": true,
+        "failure_review": {
+          "summary": "One batch item did not produce a safe output.",
+          "safe_reason": "EMPTY_OUTPUT",
+          "next_action": "Review item_004 before a future controlled rerun.",
+          "retryable": true,
+          "error_codes": [
+            "EMPTY_OUTPUT"
+          ]
+        }
+      }
+    ],
+    "semantic_summary": {
+      "intent_type": null,
+      "subject_count": null,
+      "product_count": null,
+      "layout": null,
+      "reference_roles": [],
+      "locked_elements": [],
+      "editable_elements": [],
+      "negative_constraints": [],
+      "semantic_warnings": []
+    },
+    "raw_blocked": true,
+    "updated_at": "2026-06-08T10:30:00.000Z"
+  },
+  "safe_adapter_result": {
+    "schema_version": "14-5E",
+    "batch_id": "batch_image_stability_001",
+    "ok": true,
+    "batch_status": "partial_success",
+    "status": "partial_success",
+    "total_items": 4,
+    "success_count": 3,
+    "failed_count": 1,
+    "running_count": 0,
+    "items": [
+      {
+        "schema_version": "14-5E",
+        "item_id": "item_001",
+        "item_index": 0,
+        "item_skill_type": "image_generation",
+        "item_status": "success",
+        "status": "success",
+        "input_summary": "Isolated item 001 prompt.",
+        "item_input": {
+          "item_id": "item_001",
+          "item_index": 0,
+          "item_prompt": "Isolated item 001 prompt.",
+          "item_references": [
+            {
+              "asset_id": "ref_001",
+              "type": "image",
+              "standard_role": "style_reference"
+            }
+          ],
+          "aspect_ratio": "9:16",
+          "output_count": 1,
+          "constraints": {}
+        },
+        "safe_outputs": {
+          "images": [],
+          "assets": []
+        },
+        "output_assets": [],
+        "error": null,
+        "retryable": false,
+        "semantic_summary": {
+          "intent_type": null,
+          "subject_count": null,
+          "product_count": null,
+          "layout": null,
+          "reference_roles": [
+            "style_reference"
+          ],
+          "locked_elements": [],
+          "editable_elements": [],
+          "negative_constraints": [],
+          "semantic_warnings": []
+        },
+        "raw_blocked": true
+      },
+      {
+        "schema_version": "14-5E",
+        "item_id": "item_002",
+        "item_index": 1,
+        "item_skill_type": "image_generation",
+        "item_status": "success",
+        "status": "success",
+        "input_summary": "Isolated item 002 prompt.",
+        "item_input": {
+          "item_id": "item_002",
+          "item_index": 1,
+          "item_prompt": "Isolated item 002 prompt.",
+          "item_references": [
+            {
+              "asset_id": "ref_002",
+              "type": "image",
+              "standard_role": "scene_reference"
+            }
+          ],
+          "aspect_ratio": "9:16",
+          "output_count": 1,
+          "constraints": {}
+        },
+        "safe_outputs": {
+          "images": [],
+          "assets": []
+        },
+        "output_assets": [],
+        "error": null,
+        "retryable": false,
+        "semantic_summary": {
+          "intent_type": null,
+          "subject_count": null,
+          "product_count": null,
+          "layout": null,
+          "reference_roles": [
+            "scene_reference"
+          ],
+          "locked_elements": [],
+          "editable_elements": [],
+          "negative_constraints": [],
+          "semantic_warnings": []
+        },
+        "raw_blocked": true
+      },
+      {
+        "schema_version": "14-5E",
+        "item_id": "item_003",
+        "item_index": 2,
+        "item_skill_type": "image_generation",
+        "item_status": "success",
+        "status": "success",
+        "input_summary": "Isolated item 003 prompt.",
+        "item_input": {
+          "item_id": "item_003",
+          "item_index": 2,
+          "item_prompt": "Isolated item 003 prompt.",
+          "item_references": [
+            {
+              "asset_id": "ref_003",
+              "type": "image",
+              "standard_role": "layout_reference"
+            }
+          ],
+          "aspect_ratio": "9:16",
+          "output_count": 1,
+          "constraints": {}
+        },
+        "safe_outputs": {
+          "images": [],
+          "assets": []
+        },
+        "output_assets": [],
+        "error": null,
+        "retryable": false,
+        "semantic_summary": {
+          "intent_type": null,
+          "subject_count": null,
+          "product_count": null,
+          "layout": null,
+          "reference_roles": [
+            "layout_reference"
+          ],
+          "locked_elements": [],
+          "editable_elements": [],
+          "negative_constraints": [],
+          "semantic_warnings": []
+        },
+        "raw_blocked": true
+      },
+      {
+        "schema_version": "14-5E",
+        "item_id": "item_004",
+        "item_index": 3,
+        "item_skill_type": "image_generation",
+        "item_status": "failed",
+        "status": "failed",
+        "input_summary": "Isolated item 004 prompt.",
+        "item_input": {
+          "item_id": "item_004",
+          "item_index": 3,
+          "item_prompt": "Isolated item 004 prompt.",
+          "item_references": [
+            {
+              "asset_id": "ref_004",
+              "type": "image",
+              "standard_role": "lighting_reference"
+            }
+          ],
+          "aspect_ratio": "9:16",
+          "output_count": 1,
+          "constraints": {}
+        },
+        "safe_outputs": {
+          "images": [],
+          "assets": []
+        },
+        "output_assets": [],
+        "error": {
+          "message": "Safe output was empty for this item.",
+          "raw_status": "empty_output",
+          "retryable": true,
+          "provider": "safe_output_mapping",
+          "skill": "image_generation",
+          "created_at": "2026-06-08T10:30:00.000Z"
+        },
+        "retryable": true,
+        "semantic_summary": {
+          "intent_type": null,
+          "subject_count": null,
+          "product_count": null,
+          "layout": null,
+          "reference_roles": [
+            "lighting_reference"
+          ],
+          "locked_elements": [],
+          "editable_elements": [],
+          "negative_constraints": [],
+          "semantic_warnings": []
+        },
+        "raw_blocked": true
+      }
+    ],
+    "safe_outputs": {
+      "images": [],
+      "assets": []
+    },
+    "failed_items": [],
+    "raw_blocked": true
+  },
+  "failure_review": {
+    "status": "needs_review",
+    "stage": "batch_item_result",
+    "failure_type": "partial_success",
+    "severity": "warning",
+    "business_impact": "Successful item outputs remain usable while failed items can be reviewed.",
+    "summary": "Batch completed with partial success and one item-level failure summary.",
+    "possible_causes": [
+      "One item returned no safe image output."
+    ],
+    "next_steps": [
+      "Review failed item context.",
+      "Plan a controlled failed-item rerun in a later phase."
+    ],
+    "manual_actions": [
+      "Inspect item_004 error summary."
+    ],
+    "blocked_actions": [
+      "No automatic retry in Phase 14-5E.",
+      "No real provider call from this fixture."
+    ],
+    "safe_log_status": {
+      "logsAvailable": false,
+      "executionPlanAvailable": true,
+      "debugArtifactAvailable": false
+    },
+    "loadedAt": "2026-06-08T10:30:00.000Z"
+  },
+  "updatedAt": "2026-06-08T10:30:00.000Z"
+}

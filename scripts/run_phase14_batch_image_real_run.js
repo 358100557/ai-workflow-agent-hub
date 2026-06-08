@@ -14,6 +14,12 @@ const SAFE_IMAGE_ROOT = path.resolve(WORKSPACE_ROOT, "output", "hermes_phase14_b
 const RUNTIME_ROOT = path.resolve(WORKSPACE_ROOT, "output", "hermes_phase14_batch_runtime", BATCH_ID);
 const SINGLE_IMAGE_BRIDGE = path.resolve(WORKSPACE_ROOT, "hermes_console", "singleImageRealRunBridge.py");
 const LOCAL_PROVIDER_ALIAS = "local_batch_image_tool_adapter";
+const DEFAULT_SKILL_TYPE = "image_generation";
+
+const PENDING_ITEM_STATUSES = new Set(["created", "preview_ready", "waiting_approval"]);
+const RUNNING_ITEM_STATUSES = new Set(["running", "processing"]);
+const SUCCESS_ITEM_STATUSES = new Set(["success", "succeeded", "completed", "done"]);
+const FAILED_ITEM_STATUSES = new Set(["failed", "error", "timeout", "cancelled", "canceled"]);
 
 function nowIso() {
   return new Date().toISOString();
@@ -36,6 +42,165 @@ function isInsideRoot(targetPath, rootPath) {
 
 function safeItemId(index) {
   return `item_${String(index + 1).padStart(3, "0")}`;
+}
+
+function compactObject(value) {
+  return Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined));
+}
+
+function truncateText(value, limit = 180) {
+  const text = String(value || "").replace(/\s+/g, " ").trim();
+  return text.length > limit ? `${text.slice(0, limit - 3)}...` : text;
+}
+
+function flattenStringList(values) {
+  const result = [];
+  for (const value of values) {
+    if (!Array.isArray(value)) continue;
+    for (const item of value) {
+      const text = String(item || "").trim();
+      if (text && !result.includes(text)) result.push(text);
+    }
+  }
+  return result;
+}
+
+function referenceRoles(item) {
+  const referenceAssets = Array.isArray(item && item.reference_assets) ? item.reference_assets : [];
+  return Array.from(new Set(referenceAssets.map((asset) => asset && asset.standard_role).filter(Boolean)));
+}
+
+function buildSemanticSummary(item, warnings = []) {
+  const referenceAssets = Array.isArray(item && item.reference_assets) ? item.reference_assets : [];
+  const existing = item && item.semantic_summary && typeof item.semantic_summary === "object" ? item.semantic_summary : {};
+  return {
+    intent_type: existing.intent_type || null,
+    subject_count: Number.isFinite(Number(existing.subject_count)) ? Number(existing.subject_count) : null,
+    product_count: Number.isFinite(Number(existing.product_count)) ? Number(existing.product_count) : null,
+    layout: existing.layout || item?.layout_constraints?.composition || null,
+    reference_roles: Array.isArray(existing.reference_roles) && existing.reference_roles.length
+      ? existing.reference_roles
+      : referenceRoles(item),
+    locked_elements: Array.isArray(existing.locked_elements) && existing.locked_elements.length
+      ? existing.locked_elements
+      : flattenStringList(referenceAssets.map((asset) => asset && asset.preserve)),
+    editable_elements: Array.isArray(existing.editable_elements) && existing.editable_elements.length
+      ? existing.editable_elements
+      : flattenStringList(referenceAssets.map((asset) => asset && asset.allow_change)),
+    negative_constraints: Array.isArray(existing.negative_constraints) ? existing.negative_constraints : [],
+    semantic_warnings: Array.from(new Set([
+      ...(Array.isArray(existing.semantic_warnings) ? existing.semantic_warnings : []),
+      ...warnings,
+    ])),
+  };
+}
+
+function buildItemInput(item) {
+  const referenceAssets = Array.isArray(item && item.reference_assets) ? item.reference_assets : [];
+  return {
+    item_id: item.item_id,
+    item_index: item.item_index,
+    item_prompt: String(item.prompt || ""),
+    item_references: referenceAssets.map((asset) => compactObject({
+      asset_id: asset && asset.asset_id,
+      type: asset && asset.type,
+      standard_role: asset && asset.standard_role,
+      custom_role: asset && asset.custom_role,
+      priority: asset && asset.priority,
+      required: asset && asset.required,
+    })),
+    aspect_ratio: item.aspect_ratio || null,
+    output_count: Number(item.output_count || 0),
+    constraints: item && item.constraints && typeof item.constraints === "object" ? item.constraints : {},
+  };
+}
+
+function buildContextIsolation(item, batchTask) {
+  const warnings = [];
+  if (!String(item?.prompt || "").trim()) warnings.push("possible_context_leak");
+  if (!Array.isArray(item?.reference_assets) && Array.isArray(batchTask?.reference_assets)) {
+    warnings.push("possible_reference_reuse");
+  }
+  return {
+    isolated: warnings.length === 0,
+    uses_item_prompt: Boolean(String(item?.prompt || "").trim()),
+    uses_item_references: Array.isArray(item?.reference_assets),
+    item_reference_count: Array.isArray(item?.reference_assets) ? item.reference_assets.length : 0,
+    warnings,
+  };
+}
+
+function normalizeItemStatus(status) {
+  const normalized = String(status || "").toLowerCase();
+  if (SUCCESS_ITEM_STATUSES.has(normalized)) return "success";
+  if (FAILED_ITEM_STATUSES.has(normalized)) return "failed";
+  if (RUNNING_ITEM_STATUSES.has(normalized)) return "running";
+  if (PENDING_ITEM_STATUSES.has(normalized)) return normalized;
+  if (normalized === "skipped") return "skipped";
+  return "created";
+}
+
+function summarizeItemStatuses(itemResults) {
+  const counts = {
+    total_items: itemResults.length,
+    success_count: 0,
+    failed_count: 0,
+    running_count: 0,
+    skipped_count: 0,
+    pending_count: 0,
+  };
+  for (const item of itemResults) {
+    const status = normalizeItemStatus(item.item_status || item.status);
+    if (status === "success") counts.success_count += 1;
+    else if (status === "failed") counts.failed_count += 1;
+    else if (status === "running") counts.running_count += 1;
+    else if (status === "skipped") counts.skipped_count += 1;
+    else counts.pending_count += 1;
+  }
+  return counts;
+}
+
+function batchStatusFromCounts(counts) {
+  if (counts.total_items === 0) return "failed";
+  if (counts.running_count > 0 || counts.pending_count > 0) return "running";
+  if (counts.success_count === counts.total_items) return "all_success";
+  if (counts.failed_count === counts.total_items) return "failed";
+  if (counts.skipped_count === counts.total_items) return "skipped";
+  if (counts.success_count > 0 && (counts.failed_count > 0 || counts.skipped_count > 0)) return "partial_success";
+  return "failed";
+}
+
+function legacyStatusFromBatchStatus(batchStatus) {
+  if (batchStatus === "all_success") return "success";
+  return batchStatus;
+}
+
+function buildOutputAssets(images, itemId, batchId) {
+  return (Array.isArray(images) ? images : []).map((image, index) => compactObject({
+    asset_id: `${itemId || "item"}_asset_${String(index + 1).padStart(3, "0")}`,
+    asset_type: "image",
+    url: image && image.url,
+    path: image && image.path,
+    display_safe: true,
+    created_by_skill: DEFAULT_SKILL_TYPE,
+    source_task_id: batchId || BATCH_ID,
+    source_item_id: itemId || image?.item_id || null,
+    metadata: {
+      aspect_ratio: image && image.aspect_ratio,
+      type: image && image.type,
+    },
+  }));
+}
+
+function buildItemError(item, reason, createdAt, retryable = false) {
+  return {
+    message: reason || "Controlled batch item did not complete.",
+    raw_status: reason || "failed",
+    retryable: Boolean(retryable),
+    provider: LOCAL_PROVIDER_ALIAS,
+    skill: item?.item_skill_type || DEFAULT_SKILL_TYPE,
+    created_at: createdAt,
+  };
 }
 
 function buildReferenceSummary(item) {
@@ -316,26 +481,38 @@ function buildFailureReview(item, reason) {
 }
 
 function buildSuccessItemResult(item, safeImageUrl, finishedAt) {
+  const contextIsolation = buildContextIsolation(item);
+  const images = [
+    {
+      url: safeImageUrl,
+      type: "image_file",
+      item_id: item.item_id,
+      aspect_ratio: item.aspect_ratio,
+    },
+  ];
+  const outputAssets = buildOutputAssets(images, item.item_id, BATCH_ID);
   return {
     schema_version: SCHEMA_VERSION,
     item_id: item.item_id,
     item_index: item.item_index,
-    item_skill_type: "image_generation",
+    item_skill_type: item.item_skill_type || DEFAULT_SKILL_TYPE,
+    item_status: "success",
     status: "success",
+    input_summary: truncateText(item.prompt),
+    item_input: buildItemInput(item),
     output_count: 1,
     aspect_ratio: item.aspect_ratio,
     safe_outputs: {
-      images: [
-        {
-          url: safeImageUrl,
-          type: "image_file",
-          item_id: item.item_id,
-          aspect_ratio: item.aspect_ratio,
-        },
-      ],
+      images,
+      assets: outputAssets,
     },
+    output_assets: outputAssets,
+    error: null,
+    retryable: false,
     reference_intent: item.reference_intent || "",
     reference_summary: buildReferenceSummary(item),
+    semantic_summary: buildSemanticSummary(item, contextIsolation.warnings),
+    context_isolation: contextIsolation,
     failure_review: null,
     raw_blocked: true,
     updated_at: finishedAt,
@@ -343,19 +520,31 @@ function buildSuccessItemResult(item, safeImageUrl, finishedAt) {
 }
 
 function buildFailedItemResult(item, failureReview, finishedAt) {
+  const contextIsolation = buildContextIsolation(item);
+  const reason = failureReview?.failure_review?.safe_reason || "SAFE_BATCH_ITEM_REAL_RUN_FAILED";
+  const error = buildItemError(item, reason, finishedAt, Boolean(failureReview?.failure_review?.retryable));
   return {
     schema_version: SCHEMA_VERSION,
     item_id: item.item_id,
     item_index: item.item_index,
-    item_skill_type: "image_generation",
+    item_skill_type: item.item_skill_type || DEFAULT_SKILL_TYPE,
+    item_status: "failed",
     status: "failed",
+    input_summary: truncateText(item.prompt),
+    item_input: buildItemInput(item),
     output_count: 0,
     aspect_ratio: item.aspect_ratio,
     safe_outputs: {
       images: [],
+      assets: [],
     },
+    output_assets: [],
+    error,
+    retryable: error.retryable,
     reference_intent: item.reference_intent || "",
     reference_summary: buildReferenceSummary(item),
+    semantic_summary: buildSemanticSummary(item, contextIsolation.warnings),
+    context_isolation: contextIsolation,
     failure_review: failureReview.failure_review,
     raw_blocked: true,
     updated_at: finishedAt,
@@ -433,25 +622,46 @@ function runSingleImageItem(item) {
 }
 
 function buildBatchSafeResult(batchTask, itemResults) {
-  const successItems = itemResults.filter((item) => item.status === "success");
-  const failedItems = itemResults.filter((item) => item.status === "failed");
-  const status = failedItems.length === 0 ? "success" : successItems.length === 0 ? "failed" : "partial_success";
+  const successItems = itemResults.filter((item) => normalizeItemStatus(item.item_status || item.status) === "success");
+  const failedItems = itemResults.filter((item) => normalizeItemStatus(item.item_status || item.status) === "failed");
+  const statusCounts = summarizeItemStatuses(itemResults);
+  const batchStatus = batchStatusFromCounts(statusCounts);
+  const status = legacyStatusFromBatchStatus(batchStatus);
+  const safeImages = successItems.flatMap((item) => item.safe_outputs.images || []);
+  const outputAssets = buildOutputAssets(safeImages, "batch", batchTask.batch_id);
   return {
     schema_version: SCHEMA_VERSION,
     batch_id: batchTask.batch_id,
     ok: status !== "failed",
+    batch_status: batchStatus,
     status,
-    total_items: itemResults.length,
-    success_count: successItems.length,
-    failed_count: failedItems.length,
+    total_items: statusCounts.total_items,
+    success_count: statusCounts.success_count,
+    failed_count: statusCounts.failed_count,
+    running_count: statusCounts.running_count,
     safe_outputs: {
-      images: successItems.flatMap((item) => item.safe_outputs.images || []),
+      images: safeImages,
+      assets: outputAssets,
+    },
+    output_assets: outputAssets,
+    item_statuses: itemResults.map((item) => ({
+      item_id: item.item_id,
+      item_index: item.item_index,
+      item_status: normalizeItemStatus(item.item_status || item.status),
+      status: normalizeItemStatus(item.item_status || item.status),
+      retryable: Boolean(item.retryable),
+    })),
+    semantic_summary: {
+      semantic_warnings: Array.from(new Set(itemResults.flatMap((item) => item.semantic_summary?.semantic_warnings || []))),
     },
     failed_items: failedItems.map((item) => ({
       item_id: item.item_id,
       item_index: item.item_index,
       item_skill_type: item.item_skill_type,
-      status: item.status,
+      item_status: normalizeItemStatus(item.item_status || item.status),
+      status: normalizeItemStatus(item.item_status || item.status),
+      error: item.error || null,
+      retryable: Boolean(item.retryable),
       failure_review: item.failure_review,
     })),
     raw_blocked: true,
@@ -477,11 +687,20 @@ function writeBatchArtifacts(batchTask, preflightResult, itemResults, batchSafeR
 
   const safeAdapterResult = {
     schema_version: SCHEMA_VERSION,
+    batch_id: batchTask.batch_id,
     ok: batchSafeResult.ok,
+    batch_status: batchSafeResult.batch_status,
     status: batchSafeResult.status,
+    total_items: batchSafeResult.total_items,
+    success_count: batchSafeResult.success_count,
+    failed_count: batchSafeResult.failed_count,
+    running_count: batchSafeResult.running_count,
     items: itemResults,
     preflight_result: summarizePreflight(preflightResult),
     safe_outputs: batchSafeResult.safe_outputs,
+    output_assets: batchSafeResult.output_assets,
+    item_statuses: batchSafeResult.item_statuses,
+    semantic_summary: batchSafeResult.semantic_summary,
     failed_items: batchSafeResult.failed_items,
     raw_blocked: true,
     updated_at: nowIso(),
@@ -489,11 +708,13 @@ function writeBatchArtifacts(batchTask, preflightResult, itemResults, batchSafeR
   const status = {
     schema_version: SCHEMA_VERSION,
     batch_id: batchTask.batch_id,
+    batch_status: batchSafeResult.batch_status,
     status: batchSafeResult.status,
     safe_to_display: true,
     total_items: batchSafeResult.total_items,
     success_count: batchSafeResult.success_count,
     failed_count: batchSafeResult.failed_count,
+    running_count: batchSafeResult.running_count,
     raw_blocked: true,
     updated_at: nowIso(),
   };
@@ -513,18 +734,28 @@ function main() {
       schema_version: SCHEMA_VERSION,
       batch_id: batchTask.batch_id,
       ok: false,
+      batch_status: "failed",
       status: "failed",
       total_items: batchTask.items.length,
       success_count: 0,
       failed_count: batchTask.items.length,
-      safe_outputs: { images: [] },
-      failed_items: batchTask.items.map((item) => ({
-        item_id: item.item_id,
-        item_index: item.item_index,
-        item_skill_type: item.item_skill_type,
-        status: "failed",
-        failure_review: buildFailureReview(item, "SAFE_BATCH_PREFLIGHT_REJECTED").failure_review,
-      })),
+      running_count: 0,
+      safe_outputs: { images: [], assets: [] },
+      output_assets: [],
+      failed_items: batchTask.items.map((item) => {
+        const failureReview = buildFailureReview(item, "SAFE_BATCH_PREFLIGHT_REJECTED").failure_review;
+        const error = buildItemError(item, "SAFE_BATCH_PREFLIGHT_REJECTED", nowIso(), false);
+        return {
+          item_id: item.item_id,
+          item_index: item.item_index,
+          item_skill_type: item.item_skill_type,
+          item_status: "failed",
+          status: "failed",
+          error,
+          retryable: false,
+          failure_review: failureReview,
+        };
+      }),
       raw_blocked: true,
       updated_at: nowIso(),
     };

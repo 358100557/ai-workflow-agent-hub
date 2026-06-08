@@ -1,5 +1,29 @@
 [
   {
+    "id": "batch_image_stability_001",
+    "title": "Phase 14-5E Batch Stability Demo",
+    "prompt": "Batch workflow stability fixture with isolated item prompts, item references, partial success, and safe failure review.",
+    "mode": "image",
+    "task_type": "batch_image_generation",
+    "status": "partial_success",
+    "statusLabel": "Batch: 4 items / 3 success / 1 failed",
+    "short_task_summary": "Batch: 4 items / 3 success / 1 failed.",
+    "result_description": "Batch adapter result contains item-level status and failure summary.",
+    "real_run": false,
+    "output_count": 4,
+    "total_items": 4,
+    "success_count": 3,
+    "failed_count": 1,
+    "manual_gate_confirmed": true,
+    "createdAt": "2026-06-08T10:30:00.000Z",
+    "updatedAt": "2026-06-08T10:30:00.000Z",
+    "loadedAt": "2026-06-08T10:30:00.000Z",
+    "cacheHit": false,
+    "fallbackChain": [
+      "static_batch_stability_fixture"
+    ]
+  },
+  {
     "id": "mock_task_001",
     "title": "原创新能源轿跑户外广告图生成任务",
     "prompt": "生成一张高端原创新能源轿跑户外广告图，夕阳城市或自然景观场景，商业海报质感，9:16 竖版。",

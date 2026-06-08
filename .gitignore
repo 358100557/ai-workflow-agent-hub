@@ -31,3 +31,6 @@ tasks/feishu_failed/
 *.local.env
 config/secrets.local.json
 _snapshots/
+
+__pycache__/
+*.pyc

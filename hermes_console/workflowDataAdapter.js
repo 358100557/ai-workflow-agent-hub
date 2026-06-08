@@ -340,9 +340,9 @@
     if (rawStatus === "planned") return previewSignal ? "preview_ready" : "parsing";
     if (rawStatus === "preview_created") return "waiting_approval";
     if (rawStatus === "waiting_review") return "waiting_approval";
-    if (rawStatus === "running" || rawStatus === "executing") return "running";
-    if (rawStatus === "done" || rawStatus === "success" || rawStatus === "succeeded") return "succeeded";
-    if (rawStatus === "failed" || rawStatus === "error") return "failed";
+    if (rawStatus === "queued" || rawStatus === "pending" || rawStatus === "processing" || rawStatus === "running" || rawStatus === "executing") return "running";
+    if (rawStatus === "done" || rawStatus === "success" || rawStatus === "succeeded" || rawStatus === "all_success" || rawStatus === "partial_success") return "succeeded";
+    if (rawStatus === "failed" || rawStatus === "error" || rawStatus === "timeout") return "failed";
     if (rawStatus === "cancelled" || rawStatus === "canceled") return "canceled";
     if (rawStatus === "approved") {
       return executionStatus === "running" || executionStatus === "executing"
@@ -532,6 +532,7 @@
     "videos",
     "files",
     "artifacts",
+    "assets",
   ]);
 
   const BLOCKED_RESULT_KEYS = Object.freeze([
@@ -1468,14 +1469,17 @@
 
   function normalizeRecentTask(raw, meta = {}) {
     const status = normalizeTaskStatus(raw.status, raw);
-    const outputCount = Number(raw.output_count || raw.outputCount || 0);
+    const outputCount = Number(raw.output_count || raw.outputCount || raw.total_items || raw.totalItems || 0);
     return {
       id: firstText(raw.id, raw.taskId, raw.task_id),
       title: firstText(raw.title, raw.prompt, raw.raw_input, "\u672a\u547d\u540d\u4efb\u52a1"),
       prompt: firstText(raw.prompt, raw.raw_input, raw.rawInput),
+      taskType: firstText(raw.task_type, raw.taskType),
       shortTaskSummary: safeBusinessText(firstText(
         raw.short_task_summary,
         raw.shortTaskSummary,
+        raw.batch_summary,
+        raw.batchSummary,
         raw.result_description,
         raw.resultDescription,
         raw.output_description,
@@ -1488,7 +1492,7 @@
       statusLabel: firstText(raw.statusLabel, raw.status_label, status),
       thumbnailUrl: firstText(raw.thumbnailUrl, raw.thumbnail_url),
       realRun: Boolean(raw.real_run || raw.realRun),
-      outputCount: outputCount === 1 ? 1 : 0,
+      outputCount: Number.isFinite(outputCount) && outputCount > 0 ? outputCount : 0,
       manualGateConfirmed: Boolean(raw.manual_gate_confirmed || raw.manualGateConfirmed),
       createdAt: firstText(raw.createdAt, raw.created_at),
       updatedAt: firstText(raw.updatedAt, raw.updated_at, raw.createdAt, raw.created_at),
