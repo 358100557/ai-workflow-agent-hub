@@ -1,0 +1,53 @@
+{
+  "scenario_group": null,
+  "scenario_domain": "customer_support",
+  "scenario_family": "after_sales",
+  "scenario_type": "refund_request_handling",
+  "version": "v0.1",
+  "display_name_zh": "客服支持 / 售后处理 / 退款诉求判断",
+  "business_goal": "根据用户诉求和售后规则生成可审核的退款处理建议。",
+  "input_roles": {
+    "@text1": "customer_request",
+    "@text2": "order_context",
+    "@text3": "policy_reference"
+  },
+  "locked_constraints": [
+    "customer_statement",
+    "order_state",
+    "policy_reference"
+  ],
+  "editable_space": [
+    "response_tone",
+    "clarifying_questions",
+    "resolution_path"
+  ],
+  "output_contract": {
+    "format": "support_decision_summary",
+    "max_outputs": 1,
+    "review_required": true
+  },
+  "prompt_strategy": [
+    "policy_grounded_reasoning",
+    "customer_empathy",
+    "decision_and_next_step_split"
+  ],
+  "validation_rules": [
+    "decision_must_reference_policy",
+    "tone_must_remain_professional",
+    "output_count_must_not_exceed_contract"
+  ],
+  "failure_modes": [
+    "policy_misread",
+    "over_promising_refund",
+    "missing_clarifying_question"
+  ],
+  "risk_flags": [
+    "customer_satisfaction_risk",
+    "policy_compliance_risk"
+  ],
+  "recommended_skills": [
+    "support_response_builder",
+    "policy_check",
+    "human_review"
+  ]
+}

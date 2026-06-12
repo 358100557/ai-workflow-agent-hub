@@ -1,0 +1,53 @@
+{
+  "scenario_group": null,
+  "scenario_domain": "data_analysis",
+  "scenario_family": "business_report",
+  "scenario_type": "weekly_sales_analysis",
+  "version": "v0.1",
+  "display_name_zh": "数据分析 / 经营报表 / 周销售分析",
+  "business_goal": "将周销售数据整理为可复盘的经营分析结论。",
+  "input_roles": {
+    "@table1": "weekly_sales_data",
+    "@text1": "business_context",
+    "@text2": "analysis_focus"
+  },
+  "locked_constraints": [
+    "source_data_values",
+    "analysis_period",
+    "metric_definitions"
+  ],
+  "editable_space": [
+    "insight_grouping",
+    "summary_structure",
+    "recommendation_priority"
+  ],
+  "output_contract": {
+    "format": "analysis_report",
+    "max_outputs": 1,
+    "sections": "summary_findings_risks_actions"
+  },
+  "prompt_strategy": [
+    "metric_first_reasoning",
+    "trend_and_exception_split",
+    "actionable_recommendation"
+  ],
+  "validation_rules": [
+    "numbers_must_match_source_data",
+    "insights_must_reference_metrics",
+    "output_count_must_not_exceed_contract"
+  ],
+  "failure_modes": [
+    "metric_miscalculation",
+    "unsupported_conclusion",
+    "missing_business_context"
+  ],
+  "risk_flags": [
+    "data_quality_risk",
+    "unsupported_causality"
+  ],
+  "recommended_skills": [
+    "data_report_builder",
+    "metric_validation",
+    "business_summary_review"
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hermes.local/schemas/scenario_extension.schema.json",
+  "title": "Hermes Scenario Extension Lite",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "scenario_group": {
+      "description": "Optional future-ready grouping field. Phase 20A does not use it for routing.",
+      "type": ["string", "null"]
+    },
+    "scenario_domain": {
+      "description": "Required business domain.",
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "scenario_family": {
+      "description": "Required business family inside a domain.",
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "scenario_type": {
+      "description": "Required concrete scenario type.",
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "version": {
+      "type": "string"
+    },
+    "display_name_zh": {
+      "type": "string"
+    },
+    "business_goal": {
+      "type": "string"
+    },
+    "input_roles": {
+      "type": "object"
+    },
+    "locked_constraints": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "editable_space": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "output_contract": {
+      "type": "object",
+      "required": ["format", "max_outputs"],
+      "properties": {
+        "format": { "type": "string" },
+        "max_outputs": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": true
+    },
+    "prompt_strategy": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "validation_rules": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "failure_modes": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "risk_flags": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "recommended_skills": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  },
+  "required": [
+    "scenario_domain",
+    "scenario_family",
+    "scenario_type",
+    "version",
+    "display_name_zh",
+    "business_goal",
+    "input_roles",
+    "locked_constraints",
+    "editable_space",
+    "output_contract",
+    "prompt_strategy",
+    "validation_rules",
+    "failure_modes",
+    "risk_flags",
+    "recommended_skills"
+  ]
+}

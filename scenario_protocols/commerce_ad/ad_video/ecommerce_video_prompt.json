@@ -1,0 +1,54 @@
+{
+  "scenario_group": null,
+  "scenario_domain": "commerce_ad",
+  "scenario_family": "ad_video",
+  "scenario_type": "ecommerce_video_prompt",
+  "version": "v0.1",
+  "display_name_zh": "广告电商 / 广告视频生产 / 电商视频提示词",
+  "business_goal": "将商品卖点转化为可审阅的视频生成提示词和分镜方向。",
+  "input_roles": {
+    "@asset1": "product_subject",
+    "@text1": "selling_points",
+    "@text2": "motion_direction"
+  },
+  "locked_constraints": [
+    "product_identity",
+    "selling_point_order",
+    "brand_tone"
+  ],
+  "editable_space": [
+    "shot_sequence",
+    "camera_motion",
+    "transition_style",
+    "scene_mood"
+  ],
+  "output_contract": {
+    "format": "video_prompt",
+    "max_outputs": 1,
+    "duration_hint": "user_specified_or_short_ad"
+  },
+  "prompt_strategy": [
+    "shot_by_shot_structure",
+    "product_benefit_mapping",
+    "motion_language_clarity"
+  ],
+  "validation_rules": [
+    "prompt_must_include_product_subject",
+    "shot_order_must_be_reviewable",
+    "output_count_must_not_exceed_contract"
+  ],
+  "failure_modes": [
+    "missing_product_focus",
+    "unclear_motion_plan",
+    "selling_point_mismatch"
+  ],
+  "risk_flags": [
+    "motion_over_complexity",
+    "claim_overstatement"
+  ],
+  "recommended_skills": [
+    "video_prompt_builder",
+    "storyboard_planning",
+    "ad_copy_review"
+  ]
+}

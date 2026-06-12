@@ -1,0 +1,54 @@
+{
+  "scenario_group": null,
+  "scenario_domain": "game_asset",
+  "scenario_family": "concept_art",
+  "scenario_type": "character_concept_image",
+  "version": "v0.1",
+  "display_name_zh": "游戏素材 / 概念设计 / 角色概念图",
+  "business_goal": "把角色设定转化为可供游戏美术评审的角色概念图方向。",
+  "input_roles": {
+    "@text1": "character_brief",
+    "@text2": "world_setting",
+    "@asset1": "style_reference"
+  },
+  "locked_constraints": [
+    "character_identity",
+    "world_setting",
+    "silhouette_direction"
+  ],
+  "editable_space": [
+    "costume_detail",
+    "prop_detail",
+    "pose",
+    "mood"
+  ],
+  "output_contract": {
+    "format": "single_image",
+    "max_outputs": 1,
+    "aspect_ratio": "character_sheet_or_user_specified"
+  },
+  "prompt_strategy": [
+    "character_role_first",
+    "visual_hierarchy",
+    "world_consistency"
+  ],
+  "validation_rules": [
+    "character_role_must_be_clear",
+    "style_reference_must_not_override_identity",
+    "output_count_must_not_exceed_contract"
+  ],
+  "failure_modes": [
+    "identity_blur",
+    "style_reference_overfit",
+    "unusable_silhouette"
+  ],
+  "risk_flags": [
+    "visual_identity_drift",
+    "reference_over_dependency"
+  ],
+  "recommended_skills": [
+    "concept_prompt_builder",
+    "single_image_generation",
+    "art_direction_review"
+  ]
+}

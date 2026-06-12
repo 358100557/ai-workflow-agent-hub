@@ -1,0 +1,59 @@
+{
+  "scenario_group": null,
+  "scenario_domain": "commerce_ad",
+  "scenario_family": "product_image",
+  "scenario_type": "product_replacement",
+  "version": "v0.1",
+  "display_name_zh": "广告电商 / 商品图片生产 / 商品替换图",
+  "business_goal": "保持产品一致性并生成可用于商业广告的商品替换图。",
+  "input_roles": {
+    "@image1": "base_composition",
+    "@image2": "product_sku_lock",
+    "@image3": "scene_or_style_reference"
+  },
+  "locked_constraints": [
+    "product_structure",
+    "product_color",
+    "logo_position",
+    "product_perspective",
+    "base_composition"
+  ],
+  "editable_space": [
+    "background",
+    "lighting",
+    "atmosphere",
+    "minor_interaction_naturalness"
+  ],
+  "output_contract": {
+    "format": "single_image",
+    "max_outputs": 1,
+    "aspect_ratio": "inherit_or_user_specified"
+  },
+  "prompt_strategy": [
+    "explicit_input_role_binding",
+    "locked_vs_editable_split",
+    "commercial_photography_style",
+    "negative_constraints"
+  ],
+  "validation_rules": [
+    "input_roles_must_not_be_confused",
+    "product_must_not_deform",
+    "logo_must_remain_clear",
+    "output_count_must_not_exceed_contract"
+  ],
+  "failure_modes": [
+    "reference_role_confusion",
+    "product_structure_changed",
+    "unexpected_extra_objects",
+    "output_count_exceeded"
+  ],
+  "risk_flags": [
+    "multi_reference_confusion",
+    "product_identity_drift"
+  ],
+  "recommended_skills": [
+    "image_prompt_builder",
+    "single_image_generation",
+    "visual_validation"
+  ]
+}

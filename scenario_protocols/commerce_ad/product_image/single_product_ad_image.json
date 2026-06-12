@@ -1,0 +1,54 @@
+{
+  "scenario_group": null,
+  "scenario_domain": "commerce_ad",
+  "scenario_family": "product_image",
+  "scenario_type": "single_product_ad_image",
+  "version": "v0.1",
+  "display_name_zh": "广告电商 / 商品图片生产 / 单品广告图",
+  "business_goal": "围绕单个商品生成可用于投放和详情页入口的广告图。",
+  "input_roles": {
+    "@asset1": "product_subject",
+    "@text1": "selling_points",
+    "@text2": "style_direction"
+  },
+  "locked_constraints": [
+    "product_identity",
+    "core_selling_point",
+    "brand_tone"
+  ],
+  "editable_space": [
+    "background_style",
+    "light_direction",
+    "composition_density",
+    "supporting_props"
+  ],
+  "output_contract": {
+    "format": "single_image",
+    "max_outputs": 1,
+    "aspect_ratio": "user_specified_or_square"
+  },
+  "prompt_strategy": [
+    "single_subject_emphasis",
+    "commercial_photography_style",
+    "clear_selling_point_mapping"
+  ],
+  "validation_rules": [
+    "product_must_be_primary_subject",
+    "selling_point_must_be_visible",
+    "output_count_must_not_exceed_contract"
+  ],
+  "failure_modes": [
+    "product_not_prominent",
+    "selling_point_lost",
+    "style_too_generic"
+  ],
+  "risk_flags": [
+    "brand_tone_drift",
+    "overcrowded_layout"
+  ],
+  "recommended_skills": [
+    "ad_prompt_builder",
+    "single_image_generation",
+    "commercial_asset_review"
+  ]
+}

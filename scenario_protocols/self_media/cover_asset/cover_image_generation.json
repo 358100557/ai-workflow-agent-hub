@@ -1,0 +1,54 @@
+{
+  "scenario_group": null,
+  "scenario_domain": "self_media",
+  "scenario_family": "cover_asset",
+  "scenario_type": "cover_image_generation",
+  "version": "v0.1",
+  "display_name_zh": "自媒体内容 / 封面素材 / 封面图生成",
+  "business_goal": "根据内容主题生成适合自媒体分发的封面图方向。",
+  "input_roles": {
+    "@text1": "content_topic",
+    "@text2": "audience_positioning",
+    "@asset1": "optional_style_reference"
+  },
+  "locked_constraints": [
+    "content_topic",
+    "audience_positioning",
+    "platform_tone"
+  ],
+  "editable_space": [
+    "visual_metaphor",
+    "color_palette",
+    "layout_density",
+    "headline_space"
+  ],
+  "output_contract": {
+    "format": "single_image",
+    "max_outputs": 1,
+    "aspect_ratio": "platform_specific_or_user_specified"
+  },
+  "prompt_strategy": [
+    "topic_to_visual_metaphor",
+    "audience_readability",
+    "cover_composition"
+  ],
+  "validation_rules": [
+    "topic_must_be_recognizable",
+    "cover_must_have_headline_space",
+    "output_count_must_not_exceed_contract"
+  ],
+  "failure_modes": [
+    "topic_unclear",
+    "layout_too_busy",
+    "audience_mismatch"
+  ],
+  "risk_flags": [
+    "clickbait_overstatement",
+    "platform_tone_drift"
+  ],
+  "recommended_skills": [
+    "cover_prompt_builder",
+    "single_image_generation",
+    "content_asset_review"
+  ]
+}
