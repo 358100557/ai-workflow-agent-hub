@@ -576,7 +576,7 @@ def _parse_args() -> argparse.Namespace:
     run_plan_parser.add_argument("--task-dir", required=True)
     run_plan_parser.add_argument("--dry-run", action="store_true", default=True)
     run_plan_parser.add_argument("--real-run", action="store_true")
-    feishu_parser = subparsers.add_parser("feishu-text", help="Create and dry-run a Hermes task from Feishu text.")
+    feishu_parser = subparsers.add_parser("feishu-text", help="Create a waiting-approval Hermes task from Feishu text.")
     feishu_parser.add_argument("text")
     event_mock_parser = subparsers.add_parser("feishu-event-mock", help="Run a fake Feishu text event locally.")
     event_mock_parser.add_argument("text")
@@ -600,13 +600,13 @@ def main() -> int:
 
         result = handle_feishu_text_message(args.text)
         if result["ok"]:
-            print("Feishu text task created")
+            print("Feishu text task created, waiting approval")
             print(f"task_file: {result['task_file']}")
             print("")
-            print("Hermes dry-run success")
+            print("Hermes waiting_approval")
             print(result["reply"])
             return 0
-        print("Hermes dry-run failed")
+        print("Hermes Feishu task creation failed")
         print(result["reply"])
         return 1
     if args.command == "feishu-event-mock":
@@ -629,7 +629,7 @@ def main() -> int:
         print(result.get("reply_text", ""))
         return 0 if result.get("ok") else 1
     print("用法: python -m hermes.cli run-task path\\to\\task.json")
-    print("用法: python -m hermes.cli feishu-text \"生成一张图，dry-run\"")
+    print("用法: python -m hermes.cli feishu-text \"生成一张图，16:9\"")
     print("用法: python -m hermes.cli feishu-event-mock \"生成一张图，dry-run\"")
     return 2
 
