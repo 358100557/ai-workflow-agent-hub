@@ -78,10 +78,15 @@ function assertNoSensitiveText(label, value) {
       throw new Error(`${label} leaked sensitive marker: ${marker}`);
     }
   }
-  if (/[a-zA-Z]:[\\/]/.test(String(text || ""))) {
+  if (/(^|[^a-zA-Z])[a-zA-Z]:[\\/]/.test(String(text || ""))) {
     throw new Error(`${label} leaked local absolute path`);
   }
-  assertNoPhase21ASensitiveText(label, value);
+  const phase21ACompatibleValue = typeof value === "string"
+    ? String(value).replace(/https?:\/\//gi, "http_url__")
+    : JSON.parse(JSON.stringify(value || {}, (_key, nestedValue) => (
+      typeof nestedValue === "string" ? nestedValue.replace(/https?:\/\//gi, "http_url__") : nestedValue
+    )));
+  assertNoPhase21ASensitiveText(label, phase21ACompatibleValue);
 }
 
 function generatedImagesCountOf(result) {
@@ -158,19 +163,44 @@ function safeFailureSummary(result) {
   return redactSensitiveText(result?.error_summary || result?.failure_summary || "unknown_failure", 80) || "unknown_failure";
 }
 
+function safeResultLinkOf(result) {
+  const link = result?.result_link;
+  if (!isObject(link)) return null;
+  if (link.result_link_available !== true || link.result_link_safe !== true) return null;
+  const url = normalizeText(link.result_url);
+  if (!url) return null;
+  assertNoSensitiveText("phase21b_result_link_url", url);
+  return {
+    result_url: url,
+    result_link_scope: normalizeText(link.result_link_scope || "public"),
+    feishu_mobile_access_may_fail: link.feishu_mobile_access_may_fail === true,
+  };
+}
+
 function buildFeishuResultCallbackMessage(result, callbackType) {
   const summary = safeResultSummary(result);
   const taskId = safeTaskId(result?.task_id);
   let message;
   if (callbackType === "result_success") {
-    message = [
+    const safeResultLink = safeResultLinkOf(result);
+    const successLines = [
       "\u3010Hermes \u4efb\u52a1\u5b8c\u6210\u3011",
       "\u72b6\u6001\uff1a\u6210\u529f",
       "\u6765\u6e90\uff1a\u98de\u4e66\u4efb\u52a1",
       `Task ID\uff1a${taskId}`,
       "\u8f93\u51fa\uff1a1 \u5f20\u56fe\u7247",
       `\u6458\u8981\uff1a${summary}`,
-      "\u8bf4\u660e\uff1a\u7ed3\u679c\u5df2\u751f\u6210\uff0c\u8bf7\u5728 Hermes \u8f93\u51fa\u76ee\u5f55\u67e5\u770b\u3002",
+    ];
+    if (safeResultLink) {
+      successLines.push(`\u67e5\u770b\u7ed3\u679c\uff1a${safeResultLink.result_url}`);
+      if (safeResultLink.result_link_scope === "local_preview" || safeResultLink.feishu_mobile_access_may_fail === true) {
+        successLines.push("\u8bf4\u660e\uff1a\u8be5\u94fe\u63a5\u4e3a\u672c\u5730\u9884\u89c8\u94fe\u63a5\uff0c\u624b\u673a\u7aef\u53ef\u80fd\u65e0\u6cd5\u6253\u5f00\u3002");
+      }
+    } else {
+      successLines.push("\u8bf4\u660e\uff1a\u7ed3\u679c\u5df2\u751f\u6210\uff0c\u8bf7\u5728 Hermes \u8f93\u51fa\u76ee\u5f55\u67e5\u770b\u3002");
+    }
+    message = [
+      ...successLines,
     ].join("\n");
   } else if (callbackType === "result_failed") {
     message = [
