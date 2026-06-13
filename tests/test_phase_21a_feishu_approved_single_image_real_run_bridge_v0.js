@@ -1,5 +1,8 @@
 "use strict";
 
+const fs = require("fs");
+const path = require("path");
+
 const {
   DEFAULT_FEISHU_MESSAGE,
   OUTPUT_COUNT_LIMIT,
@@ -13,18 +16,27 @@ const {
   validateWaitingApprovalSummary,
 } = require("../scripts/phase_21a_feishu_approved_single_image_real_run_bridge");
 
+const ONE_PIXEL_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=",
+  "base64"
+);
+
 function requireCondition(condition, message) {
   if (!condition) throw new Error(message);
 }
 
 function successProviderCounter() {
   const state = { calls: 0 };
-  state.runner = async () => {
+  state.runner = async (_task, runRoot) => {
     state.calls += 1;
+    const generatedDir = path.join(runRoot, "generated");
+    fs.mkdirSync(generatedDir, { recursive: true });
+    const imagePath = path.join(generatedDir, "image-001-planned.png");
+    fs.writeFileSync(imagePath, ONE_PIXEL_PNG);
     return {
       ok: true,
       status: "succeeded",
-      imagePath: "phase21a_safe_mock_image_001",
+      imagePath,
     };
   };
   return state;
@@ -91,8 +103,18 @@ async function testApprovedMockRealRunSucceedsOnce() {
   requireCondition(summary.real_run_called_once === true, "real_run_called_once should be true");
   requireCondition(summary.generated_images_count === 1, "generated image count should be 1");
   requireCondition(summary.outputs_images_length === 1, "adapter output images should be 1");
+  requireCondition(summary.real_provider_image_generated === true, "real provider image generated flag should be true");
+  requireCondition(summary.artifact_persisted === true, "artifact should be persisted");
+  requireCondition(summary.artifact_file_exists === true, "artifact file should exist");
+  requireCondition(summary.artifact_file_size_bytes > 0, "artifact file should be non-empty");
+  requireCondition(summary.artifact_relative_path.startsWith("output/phase21a_feishu_real_runs/"), "artifact should be under phase21a output");
+  requireCondition(summary.result_references_real_artifact === true, "result should reference real artifact");
+  requireCondition(summary.adapter_result_references_real_artifact === true, "adapter_result should reference real artifact");
+  requireCondition(fs.existsSync(path.resolve(__dirname, "..", summary.artifact_relative_path)), "persisted artifact should exist on disk");
   requireCondition(summary.feishu_callback_sent === false, "callback should not be sent");
   requireCondition(summary.frontend_modified === false, "frontend should not be modified");
+  requireCondition(summary.image_uploaded === false, "image upload should not happen");
+  requireCondition(summary.rich_card_sent === false, "rich card should not be sent");
   requireCondition(summary.source_channel === "feishu", "source channel should remain feishu");
 }
 

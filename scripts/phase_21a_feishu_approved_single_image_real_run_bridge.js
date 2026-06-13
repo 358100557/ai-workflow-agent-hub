@@ -23,12 +23,16 @@ const {
   redactSensitiveText,
 } = require("./phase_20e_3b_feishu_inbound_task_draft_builder");
 
+const ROOT = path.resolve(__dirname, "..");
 const PHASE = "21A";
 const REAL_RUN_CONFIRM_ENV = "PHASE_21A_REAL_RUN_CONFIRM";
+const REAL_PROVIDER_CONFIRM_ENV = "PHASE_21A_REAL_PROVIDER_CONFIRM";
 const OUTPUT_COUNT_LIMIT = 1;
 const DEFAULT_PROVIDER = "apimart";
+const PROJECT_ARTIFACT_ROOT = path.resolve(ROOT, "output", "phase21a_feishu_real_runs");
 const DEFAULT_FEISHU_MESSAGE = "\u5e2e\u6211\u751f\u6210\u4e00\u5f20\u865a\u6784\u65b0\u80fd\u6e90\u9ad8\u7ea7\u6c7d\u8f66\u5e7f\u544a\u56fe\uff0c16:9\uff0c\u79d1\u6280\u611f\uff0c\u9ad8\u7ea7\u5546\u4e1a\u6444\u5f71\u98ce\u683c\uff0c\u5148\u8ba9\u6211\u786e\u8ba4\u3002";
 const FALLBACK_PROVIDER_PROMPT = "\u751f\u6210\u4e00\u5f20\u865a\u6784\u65b0\u80fd\u6e90\u9ad8\u7ea7\u6c7d\u8f66\u5e7f\u544a\u56fe\uff0c16:9\uff0c\u79d1\u6280\u611f\uff0c\u9ad8\u7ea7\u5546\u4e1a\u6444\u5f71\u98ce\u683c\u3002";
+const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp"]);
 
 const SENSITIVE_MARKERS = [
   "api_key",
@@ -74,6 +78,21 @@ function safeId(value, fallbackText) {
   const text = normalizeText(value).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80);
   if (text) return text;
   return stableId("phase21a_feishu", fallbackText);
+}
+
+function safeTimestamp(value) {
+  const text = normalizeText(value || nowIso());
+  const compact = text.replace(/[-:.TZ]/g, "").replace(/[^0-9]/g, "").slice(0, 14);
+  return compact || "phase21a_run";
+}
+
+function relativeToProject(filePath) {
+  return path.relative(ROOT, filePath).split(path.sep).join("/");
+}
+
+function realProviderConfirmed() {
+  return String(process.env[REAL_RUN_CONFIRM_ENV] || "").toLowerCase() === "true" ||
+    String(process.env[REAL_PROVIDER_CONFIRM_ENV] || "").toLowerCase() === "true";
 }
 
 function assertNoSensitiveText(label, value) {
@@ -289,6 +308,184 @@ async function writeJson(filePath, value) {
   await fsp.writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, "utf8");
 }
 
+async function listImageFiles(root) {
+  const files = [];
+  async function walk(current) {
+    let entries = [];
+    try {
+      entries = await fsp.readdir(current, { withFileTypes: true });
+    } catch (_error) {
+      return;
+    }
+    for (const entry of entries) {
+      const fullPath = path.join(current, entry.name);
+      if (entry.isDirectory()) {
+        await walk(fullPath);
+      } else if (entry.isFile() && IMAGE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+        const stat = await fsp.stat(fullPath);
+        if (stat.size > 0) files.push({ path: fullPath, size: stat.size, mtimeMs: stat.mtimeMs });
+      }
+    }
+  }
+  await walk(root);
+  return files.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+function buildPhase21AArtifactResult(runTask, runResult, artifact, completedAt) {
+  return {
+    schema_version: "phase_21a_feishu_real_provider_artifact_result_v0",
+    phase: PHASE,
+    task_id: runTask.task_id,
+    source: "feishu",
+    source_channel: "feishu",
+    source_detail: runTask.source_detail,
+    review_status: "approved",
+    safe_to_execute: true,
+    task_status: runResult.final_status || "success",
+    artifact_status: "ready",
+    image_generated: true,
+    generated_images_count: OUTPUT_COUNT_LIMIT,
+    output_count: OUTPUT_COUNT_LIMIT,
+    provider_called: runResult.provider_called === true,
+    provider_call_count: Number(runResult.provider_call_count || 0),
+    real_run_called: runResult.mode === "executed",
+    feishu_callback_sent: false,
+    frontend_modified: false,
+    image_uploaded: false,
+    rich_card_sent: false,
+    batch: false,
+    video: false,
+    fallback_provider: false,
+    outputs: {
+      images: [artifact],
+    },
+    completed_at: completedAt,
+  };
+}
+
+function buildPhase21AArtifactAdapterResult(runTask, runResult, artifact, completedAt) {
+  return {
+    schema_version: "phase_21a_feishu_real_provider_artifact_adapter_result_v0",
+    phase: PHASE,
+    adapter: "phase_21a_real_provider_artifact_persistence",
+    ok: true,
+    status: "success",
+    task_id: runTask.task_id,
+    source: "feishu",
+    source_channel: "feishu",
+    review_status: "approved",
+    task_status: runResult.final_status || "success",
+    artifact_status: "ready",
+    image_generated: true,
+    generated_images_count: OUTPUT_COUNT_LIMIT,
+    output_count: OUTPUT_COUNT_LIMIT,
+    provider_called: runResult.provider_called === true,
+    provider_call_count: Number(runResult.provider_call_count || 0),
+    real_run_called: runResult.mode === "executed",
+    feishu_callback_sent: false,
+    frontend_modified: false,
+    image_uploaded: false,
+    rich_card_sent: false,
+    outputs: {
+      images: [artifact],
+    },
+    safe_outputs: {
+      image_count: OUTPUT_COUNT_LIMIT,
+      images: [artifact.relative_path],
+    },
+    standardized_at: completedAt,
+  };
+}
+
+async function persistRealProviderArtifact(runTask, runResult, prepared, options = {}) {
+  const providerCallCount = Number(runResult.provider_call_count || 0);
+  const generatedCount = Number(runResult.generated_image_count || 0);
+  const shouldPersist = runResult.mode === "executed" &&
+    runResult.final_status === "success" &&
+    generatedCount === OUTPUT_COUNT_LIMIT &&
+    providerCallCount === 1;
+  if (!shouldPersist) {
+    return {
+      artifact_persisted: false,
+      artifact_file_exists: false,
+      artifact_file_size_bytes: 0,
+      artifact_relative_path: "",
+      outputs_images_length: 0,
+      result_references_real_artifact: false,
+      adapter_result_references_real_artifact: false,
+      result_path: "",
+      adapter_result_path: "",
+      block_reason: "run_result_not_successful",
+    };
+  }
+
+  const images = await listImageFiles(prepared.runtime_root);
+  if (images.length !== OUTPUT_COUNT_LIMIT) {
+    return {
+      artifact_persisted: false,
+      artifact_file_exists: false,
+      artifact_file_size_bytes: 0,
+      artifact_relative_path: "",
+      outputs_images_length: 0,
+      result_references_real_artifact: false,
+      adapter_result_references_real_artifact: false,
+      result_path: "",
+      adapter_result_path: "",
+      block_reason: images.length === 0 ? "real_provider_image_missing" : "unexpected_real_provider_image_count",
+    };
+  }
+
+  const sourceImage = images[0];
+  const ext = path.extname(sourceImage.path).toLowerCase() || ".png";
+  const runId = options.artifactRunId || safeTimestamp(runResult.result?.completed_at || options.finishedAt || nowIso());
+  const artifactRoot = path.resolve(options.persistRoot || PROJECT_ARTIFACT_ROOT);
+  const generatedDir = path.join(artifactRoot, runTask.task_id, runId, "generated");
+  const resultDir = path.join(artifactRoot, runTask.task_id, runId);
+  const filename = `image-001${ext}`;
+  const destination = path.join(generatedDir, filename);
+  await fsp.mkdir(generatedDir, { recursive: true });
+  await fsp.copyFile(sourceImage.path, destination);
+  const stat = await fsp.stat(destination);
+  const relativePath = relativeToProject(destination);
+  const artifact = {
+    filename,
+    path: relativePath,
+    relative_path: relativePath,
+    source: "real_provider",
+    is_placeholder: false,
+    persisted: true,
+    file_size_bytes: stat.size,
+  };
+  const completedAt = runResult.result?.completed_at || options.finishedAt || nowIso();
+  const result = buildPhase21AArtifactResult(runTask, runResult, artifact, completedAt);
+  const adapterResult = buildPhase21AArtifactAdapterResult(runTask, runResult, artifact, completedAt);
+  const resultPath = path.join(resultDir, "result.json");
+  const adapterResultPath = path.join(resultDir, "adapter_result.json");
+  await writeJson(resultPath, result);
+  await writeJson(adapterResultPath, adapterResult);
+  assertNoSensitiveText("phase21a_artifact_result", result);
+  assertNoSensitiveText("phase21a_artifact_adapter_result", adapterResult);
+  return {
+    artifact_persisted: true,
+    artifact_file_exists: true,
+    artifact_file_size_bytes: stat.size,
+    artifact_relative_path: relativePath,
+    outputs_images_length: result.outputs.images.length,
+    result_references_real_artifact: result.outputs.images[0]?.relative_path === relativePath &&
+      result.outputs.images[0]?.is_placeholder === false &&
+      result.outputs.images[0]?.persisted === true,
+    adapter_result_references_real_artifact: adapterResult.outputs.images[0]?.relative_path === relativePath &&
+      adapterResult.outputs.images[0]?.is_placeholder === false &&
+      adapterResult.outputs.images[0]?.persisted === true,
+    result_path: relativeToProject(resultPath),
+    adapter_result_path: relativeToProject(adapterResultPath),
+    artifact,
+    result,
+    adapter_result: adapterResult,
+    block_reason: "",
+  };
+}
+
 async function prepareTempTask(task, options = {}) {
   const root = options.workRoot
     ? path.resolve(options.workRoot)
@@ -338,7 +535,7 @@ function buildBlockedRunSummary(flow, reason) {
   return summary;
 }
 
-function summarizeExecutedRun(flow, confirmation, runTask, runResult) {
+function summarizeExecutedRun(flow, confirmation, runTask, runResult, artifactSummary = {}) {
   const adapterImages = Array.isArray(runResult.adapter_result?.safe_outputs?.images)
     ? runResult.adapter_result.safe_outputs.images
     : [];
@@ -349,7 +546,10 @@ function summarizeExecutedRun(flow, confirmation, runTask, runResult) {
     runResult.final_status === "success" &&
     providerCallCount === 1 &&
     generatedCount === OUTPUT_COUNT_LIMIT &&
-    adapterImages.length === OUTPUT_COUNT_LIMIT;
+    artifactSummary.artifact_persisted === true &&
+    artifactSummary.result_references_real_artifact === true &&
+    artifactSummary.adapter_result_references_real_artifact === true &&
+    artifactSummary.outputs_images_length === OUTPUT_COUNT_LIMIT;
   const safeFail = executed &&
     providerCallCount === 1 &&
     runResult.final_status === "failed" &&
@@ -380,20 +580,32 @@ function summarizeExecutedRun(flow, confirmation, runTask, runResult) {
     real_run_called_once: executed && providerCallCount === 1,
     image_generated: generatedCount === OUTPUT_COUNT_LIMIT,
     generated_images_count: generatedCount,
-    outputs_images_length: adapterImages.length,
+    outputs_images_length: artifactSummary.outputs_images_length || adapterImages.length,
     output_count: runResult.output_count,
     output_count_limit: OUTPUT_COUNT_LIMIT,
-    generated_images_count_valid: generatedCount <= OUTPUT_COUNT_LIMIT && adapterImages.length <= OUTPUT_COUNT_LIMIT,
+    generated_images_count_valid: generatedCount <= OUTPUT_COUNT_LIMIT &&
+      (artifactSummary.outputs_images_length || adapterImages.length) <= OUTPUT_COUNT_LIMIT,
+    real_provider_image_generated: generatedCount === OUTPUT_COUNT_LIMIT,
+    artifact_persisted: artifactSummary.artifact_persisted === true,
+    artifact_file_exists: artifactSummary.artifact_file_exists === true,
+    artifact_file_size_bytes: artifactSummary.artifact_file_size_bytes || 0,
+    artifact_relative_path: artifactSummary.artifact_relative_path || "",
+    result_references_real_artifact: artifactSummary.result_references_real_artifact === true,
+    adapter_result_references_real_artifact: artifactSummary.adapter_result_references_real_artifact === true,
+    phase21a_result_path: artifactSummary.result_path || "",
+    phase21a_adapter_result_path: artifactSummary.adapter_result_path || "",
     task_status: runResult.final_status || "unknown",
-    artifact_status: runResult.final_status === "success" ? "ready" : "failed",
+    artifact_status: runResult.final_status === "success" && artifactSummary.artifact_persisted === true ? "ready" : "failed",
     adapter_result_status: runResult.adapter_result?.status || "unknown",
     feishu_callback_sent: false,
     frontend_modified: false,
+    image_uploaded: false,
+    rich_card_sent: false,
     retry_attempted: false,
     batch: false,
     video: false,
     fallback_provider: false,
-    error_summary: runResult.failure_summary || "",
+    error_summary: runResult.failure_summary || artifactSummary.block_reason || "",
     result: success ? "PASS" : safeFail ? "SAFE_FAIL" : "FAIL",
   };
   assertNoSensitiveText("phase21a_executed_summary", summary);
@@ -408,7 +620,7 @@ async function runPhase21A(options = {}) {
   if (options.realRun !== true) {
     return buildBlockedRunSummary(flow, "explicit_real_run_switch_required");
   }
-  if (options.realProvider === true && String(process.env[REAL_RUN_CONFIRM_ENV] || "").toLowerCase() !== "true") {
+  if (options.realProvider === true && !realProviderConfirmed()) {
     return buildBlockedRunSummary(flow, "phase21a_real_run_env_confirm_missing");
   }
 
@@ -427,7 +639,8 @@ async function runPhase21A(options = {}) {
     now: options.now,
     finishedAt: options.finishedAt,
   });
-  return summarizeExecutedRun(flow, confirmation, runTask, runResult);
+  const artifactSummary = await persistRealProviderArtifact(runTask, runResult, prepared, options);
+  return summarizeExecutedRun(flow, confirmation, runTask, runResult, artifactSummary);
 }
 
 function buildImpactChecklist() {
@@ -440,8 +653,8 @@ function buildImpactChecklist() {
     real_run_path: "Reused through Phase 19A2 with explicit approve/manual-confirm/real-run controls and output_count=1.",
     apply_preview: "Reused from Phase 20E-3C; preview still does not execute.",
     manual_gate: "Reused from Phase 20E-3D; approved is explicit and waiting_approval is not auto-promoted.",
-    result_artifacts: "Generated only by existing Phase 19A2 helper in a temp run root for the smoke.",
-    adapter_result: "Generated only by existing Phase 19A2 helper in a temp run root for the smoke.",
+    result_artifacts: "Phase 21A persists the single real provider image and result.json under output/phase21a_feishu_real_runs.",
+    adapter_result: "Phase 21A now writes a project-local adapter_result reference to the persisted real image artifact.",
     execution_plan: "Generated only inside the existing single-image bridge during explicit real-run smoke.",
     frontend_api_contract: "Not modified.",
     frontend_state_ui_flow: "Not modified.",
@@ -460,6 +673,8 @@ module.exports = {
   FALLBACK_PROVIDER_PROMPT,
   OUTPUT_COUNT_LIMIT,
   PHASE,
+  PROJECT_ARTIFACT_ROOT,
+  REAL_PROVIDER_CONFIRM_ENV,
   REAL_RUN_CONFIRM_ENV,
   assertNoSensitiveText,
   buildApprovedConfirmation,
@@ -468,6 +683,7 @@ module.exports = {
   buildImpactChecklist,
   buildPhase21AFlow,
   buildWaitingApprovalSummary,
+  persistRealProviderArtifact,
   providerPromptFromPreview,
   runPhase21A,
   validateApprovedRealRunTask,

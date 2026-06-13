@@ -1,12 +1,21 @@
 "use strict";
 
+const fs = require("fs");
+const path = require("path");
+
 const {
   DEFAULT_PROVIDER,
   PHASE,
+  REAL_PROVIDER_CONFIRM_ENV,
   REAL_RUN_CONFIRM_ENV,
   buildImpactChecklist,
   runPhase21A,
 } = require("./phase_21a_feishu_approved_single_image_real_run_bridge");
+
+const ONE_PIXEL_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=",
+  "base64"
+);
 
 function parseArgs(argv) {
   const args = {
@@ -33,11 +42,17 @@ function parseArgs(argv) {
 }
 
 function mockProviderRunner() {
-  return async () => ({
-    ok: true,
-    status: "succeeded",
-    imagePath: "phase21a_safe_mock_image_001",
-  });
+  return async (_task, runRoot) => {
+    const generatedDir = path.join(runRoot, "generated");
+    fs.mkdirSync(generatedDir, { recursive: true });
+    const imagePath = path.join(generatedDir, "image-001-planned.png");
+    fs.writeFileSync(imagePath, ONE_PIXEL_PNG);
+    return {
+      ok: true,
+      status: "succeeded",
+      imagePath,
+    };
+  };
 }
 
 function printSummary(summary, options = {}) {
@@ -56,18 +71,30 @@ function printSummary(summary, options = {}) {
   console.log(`- generated_images_count: ${summary.generated_images_count}`);
   console.log(`- outputs_images_length: ${summary.outputs_images_length}`);
   console.log(`- output_count: ${summary.output_count}`);
+  console.log(`- real_provider_image_generated: ${summary.real_provider_image_generated}`);
+  console.log(`- artifact_persisted: ${summary.artifact_persisted}`);
+  console.log(`- artifact_file_exists: ${summary.artifact_file_exists}`);
+  console.log(`- artifact_file_size_bytes: ${summary.artifact_file_size_bytes}`);
+  console.log(`- artifact_relative_path: ${summary.artifact_relative_path}`);
+  console.log(`- result_references_real_artifact: ${summary.result_references_real_artifact}`);
+  console.log(`- adapter_result_references_real_artifact: ${summary.adapter_result_references_real_artifact}`);
   console.log(`- task_status: ${summary.task_status}`);
   console.log(`- artifact_status: ${summary.artifact_status}`);
   console.log(`- feishu_callback_sent: ${summary.feishu_callback_sent}`);
   console.log(`- frontend_modified: ${summary.frontend_modified}`);
+  console.log(`- image_uploaded: ${summary.image_uploaded}`);
+  console.log(`- rich_card_sent: ${summary.rich_card_sent}`);
   console.log(`- result: ${summary.result}`);
   if (summary.error_summary) {
     console.log(`- error_summary: ${summary.error_summary}`);
   }
   if (!options.realProvider) {
     console.log("- note: mock provider path; no external Provider call was made.");
-  } else if (String(process.env[REAL_RUN_CONFIRM_ENV] || "").toLowerCase() !== "true") {
-    console.log(`- note: set ${REAL_RUN_CONFIRM_ENV}=true to allow the single real provider smoke.`);
+  } else if (
+    String(process.env[REAL_RUN_CONFIRM_ENV] || "").toLowerCase() !== "true" &&
+    String(process.env[REAL_PROVIDER_CONFIRM_ENV] || "").toLowerCase() !== "true"
+  ) {
+    console.log(`- note: set ${REAL_PROVIDER_CONFIRM_ENV}=true to allow the single real provider smoke.`);
   }
 }
 
