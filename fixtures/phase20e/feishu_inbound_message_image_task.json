@@ -1,0 +1,12 @@
+{
+  "schema": "2.0",
+  "header": {
+    "event_type": "im.message.receive_v1"
+  },
+  "event": {
+    "message": {
+      "message_type": "text",
+      "content": "{\"text\":\"帮我生成一张新能源车高级广告图，16:9，科技感，先让我确认。\"}"
+    }
+  }
+}
