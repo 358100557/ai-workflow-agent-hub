@@ -57,7 +57,7 @@ if (!workflowDataAdapter) {
   throw new Error("HermesWorkflowDataAdapter is required before app.js");
 }
 
-const DEFAULT_TASK_ID = "mock_task_001";
+const DEFAULT_TASK_ID = "phase20e3g_feishu_latest";
 
 let recentTasks = [];
 
@@ -142,6 +142,7 @@ function dataSourceLabel(model) {
 }
 
 function dataSourceName(source) {
+  if (source === "latest_feishu_task") return "Feishu Latest";
   if (source === "api_readonly") return "API";
   if (source === "static_json") return "静态 JSON";
   if (source === "mock") return "模拟数据";
@@ -408,7 +409,7 @@ function renderHeader() {
     elements.executionStatusBadges.hidden = true;
     elements.executionStatusBadges.replaceChildren();
   }
-  if (elements.dataSourceBadge) elements.dataSourceBadge.hidden = true;
+  if (elements.dataSourceBadge) elements.dataSourceBadge.hidden = false;
   if (elements.dataSourceMeta) elements.dataSourceMeta.hidden = true;
   updateDataSourceBadge();
 }
@@ -526,11 +527,33 @@ function webTaskUrlValue() {
   );
 }
 
+function imageResultCountFromDisplay(display = {}) {
+  const count = Number(display && display.imageCount);
+  return Number.isFinite(count) ? count : imageOutputCount();
+}
+
+function hasDisplayImageResult(display = {}) {
+  return imageResultCountFromDisplay(display) > 0;
+}
+
+function isPreviewStateAwaitingImageResult(display = {}) {
+  if (isVideoTask()) return false;
+  const status = String(viewModel && viewModel.status || "").toLowerCase();
+  const approvalStatus = String(viewModel && viewModel.approval && viewModel.approval.status || "").toLowerCase();
+  const resultStatus = String(viewModel && viewModel.result && viewModel.result.status || "").toLowerCase();
+  const waitingForApproval = status === "waiting_approval"
+    || status === "preview_ready"
+    || approvalStatus === "waiting";
+  const resultReady = resultStatus === "ready" || resultStatus === "succeeded";
+  return waitingForApproval && !resultReady && !hasDisplayImageResult(display);
+}
+
 function taskSummaryText() {
   const lightweight = viewModel && viewModel.lightweightDisplay ? viewModel.lightweightDisplay : {};
   const result = viewModel && viewModel.result ? viewModel.result : {};
   const business = viewModel && viewModel.businessTaskFields ? viewModel.businessTaskFields : {};
   const fallback = isVideoTask() ? "视频已生成完毕。" : "图片已生成完毕。";
+  if (isPreviewStateAwaitingImageResult()) return "已生成任务预览，等待人工确认。";
   return firstDisplayText(
     lightweight.resultDescription,
     lightweight.outputDescription,
@@ -801,7 +824,10 @@ function imageResultAreaHtml() {
       </div>
     `;
   }
-  return renderSafeOutputs(resultOutputMeta().safeOutputs, { emptyText: "暂无图片结果" });
+  const emptyText = isPreviewStateAwaitingImageResult({ imageCount: 0 })
+    ? "确认执行后将在这里展示生成结果。"
+    : "暂无图片结果";
+  return renderSafeOutputs(resultOutputMeta().safeOutputs, { emptyText });
 }
 
 function videoResultAreaHtml(display) {
@@ -848,7 +874,13 @@ function resultIntroText(display) {
     if (display.statusLabel === "生成失败") return "任务未完成，已生成安全复盘。";
     return display.summary;
   }
+  if (isPreviewStateAwaitingImageResult(display)) {
+    return "已生成任务预览，等待人工确认。确认执行后将在这里展示生成结果。";
+  }
   if (display.statusLabel === "生成失败") return "任务未完成，已生成安全复盘。";
+  if (!hasDisplayImageResult(display)) {
+    return firstDisplayText(display.summary, "确认执行后将在这里展示生成结果。");
+  }
   return prefixedResultText("图片已生成完毕。", display.summary);
 }
 
@@ -859,6 +891,7 @@ function nextActionText(display) {
     if (display.statusLabel === "生成失败") return "建议查看失败复盘后，再决定是否重新生成。";
     return "如需调整场景、镜头节奏、主体细节或画面风格，随时告诉我。";
   }
+  if (isPreviewStateAwaitingImageResult(display)) return "确认执行后将在这里展示生成结果。";
   if (display.statusLabel === "生成失败") return "建议查看失败复盘后，再决定是否重新生成。";
   return "如需调整风格或基于某张图生成视频，请告诉我。";
 }
